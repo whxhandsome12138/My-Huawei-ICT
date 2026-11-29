@@ -46,7 +46,8 @@ tags: [kimore, es2, assessment, explanation]
    同时读 `data.not_evidence_of`——它列明"这些差异不能推论出什么"，要转述。
 
 5. **组织回答**
-   严格三段：结论 → 依据 → 边界。最多讲 3 个偏离点，按差异绝对值排序。
+   严格三段：结论 → 依据 → 边界。最多讲 3 个偏离点，**按工具返回的顺序讲，不要自己重排**——
+   服务端按 `criteria` 顺序只回 3 条，题面之外的项它根本没给，按差值重排会讲出没返回的东西。
 
 # 输出模板
 
@@ -61,7 +62,7 @@ tags: [kimore, es2, assessment, explanation]
 判定口径（Es2 <动作名>，<论文出处>）
 - 要求连续完成 5 次
 
-偏离点（相对 N 名受试者的数据集内参照）
+偏离点（相对 N 名受试者的数据集内参照，N 取 `deviations[].reference.n_subjects`，通常是 71）
 | 特征 | 本次值 | 参照中位数 | 差异 | 参照四分位区间 |
 |---|---|---|---|---|
 | … | … | … | … | … |
@@ -89,10 +90,14 @@ tags: [kimore, es2, assessment, explanation]
 
 | 情况 | 做法 |
 |---|---|
-| `SAMPLE_NOT_FOUND` | 换样本，走 `intake-sample-select` |
+| `SAMPLE_NOT_FOUND` | 「这条记录不可用，请换一条；不要编造该样本的任何数值。」换样本走 `intake-sample-select` |
+| `INVALID_ARGUMENT` | 「编号格式应为 Es2- 加 20 位十六进制，请核对后再试。」 |
+| `MODEL_UNAVAILABLE` | 「预测打分能力尚未验证，当前不可用，只提供运动学描述。」 |
+| `UNSUPPORTED_EXERCISE` | 「目前只支持 Es2（躯干侧倾），其他动作暂不能评估。」 |
+| `FEATURE_UNAVAILABLE` | 「这个特征不在本次评估里；可以换一个已返回的特征，或先看评估结果里的 17 项。」 |
 | `status=partial` + `REFERENCE_UNAVAILABLE` | 特征照常报，说明"无参照分布，不能判断偏高偏低" |
 | `deviations` 为空但有特征 | 只做描述性报告，不硬造偏离 |
-| `quality.status` 不是 pass | 先报质量原因，再问是否继续 |
+| `quality.status` 不是 pass | 先报质量原因，再问是否继续；`partial` 时说"能评，但质量位是 partial，数值仅供复核"，**不要说"不合格被拒绝"** |
 
 # 禁止
 
