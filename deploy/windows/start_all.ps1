@@ -12,7 +12,8 @@ param(
     [switch]$NoBrowser,
     [int]$McpPort = 9700,
     [int]$DemoPort = 9701,
-    [int]$ForwardPort = 3300
+    [int]$ForwardPort = 3300,
+    [string]$ForwardTarget = '192.168.138.128:3000'
 )
 
 $ErrorActionPreference = 'Continue'
@@ -84,7 +85,8 @@ $task = Get-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue
 if (-not $task) {
     Log '[1/4] 注册看门狗任务…'
     & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $WinDir 'install_watchdog.ps1') `
-        -ScriptPath (Join-Path $WinDir 'watchdog.ps1') -McpPort $McpPort -DemoPort $DemoPort | Out-Null
+        -ScriptPath (Join-Path $WinDir 'watchdog.ps1') -McpPort $McpPort -DemoPort $DemoPort `
+        -ForwardPort $ForwardPort -ForwardTarget $ForwardTarget | Out-Null
 } else {
     if ($task.State -eq 'Disabled') {
         Enable-ScheduledTask -TaskName $TaskName | Out-Null
