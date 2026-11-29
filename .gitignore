@@ -9,6 +9,7 @@ Kimore/
 *.mp4
 *.xlsx
 !eval/*.xlsx
+!eval/cohort_67.csv
 
 # 密钥与本地配置
 .env
