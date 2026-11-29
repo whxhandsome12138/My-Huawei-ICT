@@ -75,7 +75,7 @@
 
 | # | 位置 | 现在写的 | 实际载荷 | 建议 |
 | :-: | :-- | :-- | :-- | :-- |
-| 1 | `agent/system-prompt.md` 规则四 | 依赖 `repetition_completed_expected`（布尔）与 `repetition_count_basis` | **载荷里没有这两个字段**（真实样例与 fixture 都没有） | B 在 v1.0.2 补两个字段（不改数值），或在补上之前把话术改成「计数 6 次，论文要求 5 次」 |
+| 1 | `agent/system-prompt.md` 规则四 | 依赖 `repetition_completed_expected`（布尔）与 `repetition_count_basis` | ~~载荷里没有这两个字段~~ **已由 B 在本次 PR 补上**（内核 1.0.0 → 同版本加字段，数值不变），fixture 已同步刷新 | 保留提示词规则四即可，无需改话术；实测见 [ERROR_CODES.md](ERROR_CODES.md) 第 4 节 |
 | 2 | `skills/S2_assess_explain` 步骤 5 | 「最多 3 个偏离点，按差异绝对值排序」 | 服务端只回 3 条，且按 `criteria` 顺序；模型无法对没返回的排序 | 改成「按返回顺序讲，不要重排」 |
 | 3 | `system-prompt` 数据边界 5 | 「71 名其他受试者」 | 正确（排除本人后 71） | 保持 |
 | 4 | 讲参照规模时 | 「与 76 段比较」 | `n_records=76` 是数据集级，`n_subjects=71` 才是比较对象 | 统一说「71 名其他受试者」 |
