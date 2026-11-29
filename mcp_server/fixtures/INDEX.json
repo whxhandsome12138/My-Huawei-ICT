@@ -11,7 +11,7 @@
       },
       "status": "ok",
       "code": null,
-      "bytes": 1495
+      "bytes": 2064
     },
     {
       "file": "real_assess_success.json",
@@ -21,7 +21,7 @@
       },
       "status": "ok",
       "code": null,
-      "bytes": 7756
+      "bytes": 11399
     },
     {
       "file": "real_assess_observed_label.json",
@@ -32,7 +32,7 @@
       },
       "status": "ok",
       "code": null,
-      "bytes": 1420
+      "bytes": 1793
     },
     {
       "file": "real_explain_deviation.json",
@@ -42,7 +42,7 @@
       },
       "status": "ok",
       "code": null,
-      "bytes": 2410
+      "bytes": 3251
     },
     {
       "file": "real_query_criteria.json",
@@ -52,7 +52,7 @@
       },
       "status": "ok",
       "code": null,
-      "bytes": 6791
+      "bytes": 10084
     },
     {
       "file": "real_plan_session.json",
@@ -65,7 +65,7 @@
       },
       "status": "ok",
       "code": null,
-      "bytes": 2054
+      "bytes": 2708
     },
     {
       "file": "real_error_sample_not_found.json",
@@ -75,7 +75,7 @@
       },
       "status": "error",
       "code": "SAMPLE_NOT_FOUND",
-      "bytes": 824
+      "bytes": 1021
     },
     {
       "file": "real_error_invalid_argument.json",
@@ -85,7 +85,7 @@
       },
       "status": "error",
       "code": "INVALID_ARGUMENT",
-      "bytes": 865
+      "bytes": 1062
     },
     {
       "file": "real_error_model_unavailable.json",
@@ -96,7 +96,7 @@
       },
       "status": "error",
       "code": "MODEL_UNAVAILABLE",
-      "bytes": 845
+      "bytes": 1042
     }
   ]
 }

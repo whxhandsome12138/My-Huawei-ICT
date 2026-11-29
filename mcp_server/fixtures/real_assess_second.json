@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "request_id": "3acd4183-8a4a-4dd1-8cf7-5c8ca9fc34d7",
+  "request_id": "2941e3fd-7f57-432c-9fb5-04f9d44b6421",
   "status": "ok",
   "data": {
     "sample_id": "Es2-fbab3ba3e46a4ea94233",
@@ -223,7 +223,9 @@
         "source_frame_index": 32,
         "time_s": null,
         "evidence_level": "derived_engineering",
-        "vertical_reference_independent": true
+        "vertical_reference_independent": true,
+        "repetition_count_basis": "peak_count_vs_expected",
+        "repetition_completed_expected": true
       },
       {
         "feature_id": "repetition_count_right",
@@ -239,7 +241,9 @@
         "source_frame_index": 70,
         "time_s": null,
         "evidence_level": "derived_engineering",
-        "vertical_reference_independent": true
+        "vertical_reference_independent": true,
+        "repetition_count_basis": "peak_count_vs_expected",
+        "repetition_completed_expected": false
       },
       {
         "feature_id": "torso_tilt_left_excursion_up",

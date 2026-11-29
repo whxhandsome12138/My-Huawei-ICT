@@ -40,6 +40,8 @@
 | `repetition_count_left` | 左侧重复次数 | count | derived_engineering | 60（`findpeaks`，阈值 `mean`，最小间距 `floor(n/10)`） | 峰个数 |
 | `repetition_count_right` | 右侧重复次数 | count | derived_engineering | 41（同上） | 峰个数 |
 
+> 两项重复次数在返回里额外带 **`repetition_completed_expected`**（计数是否达到论文要求的 5 次：`true` / `false` / `null`）与 **`repetition_count_basis`**（`peak_count_vs_expected` 表示与论文 5 次直接可比；`descriptive_only` 表示只作描述）。这两个字段是为提示词规则四加的**判定口径**，不改变计数本身，也不参与参照差（两者 `deviation_eligible=false`）。
+
 **倾角定义（第 3–4 行）**：
 `atan2(Shoulder.x − Hip.x, Shoulder.y − Hip.y) × 180/π`，即肩–髋连线相对 y 轴的额状面夹角。
 
