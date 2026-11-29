@@ -46,3 +46,25 @@ deviations              [{feature_id, observed, reference_value, difference, dir
 - 文件里只有 `sample_id` 与数值：**不含**受试者代号、分组、文件路径。
 - `deviations` 是**全部** 15 条（服务端的 `assess_exercise` 只回前 3 条），所以判分时「agent 只说了 3 条」是正常，不扣分；但说了第 4 条也必须对得上本文件。
 - 参照值随 `reference_es2.json` 版本变化；本文件的 `deviations` 对应 `es2-ref-1`。
+
+## 怎么跑判分
+
+C1 拿到 trace 之后：
+
+```powershell
+python tools/eval_score.py --ground-truth eval/ground_truth_67.jsonl --traces traces.jsonl --out eval/e2e_report.md --csv eval/e2e_cases.csv
+```
+
+trace 每行一个 JSON（字段名宽松兼容）：
+
+```json
+{"sample_id": "Es2-...", "question": "用户问的", "answer": "智能体答的",
+ "tool_calls": ["assess_exercise", "query_criteria"], "rounds": 3}
+```
+
+```tool_calls` 也接受 `tools` / `tool_names`（字符串或 {name} 对象）；`rounds` 缺省按 0 计。
+输出四个指标 + 逐条明细；`--strict` 在编造率 > 0 时以非 0 退出，可以直接挂进 CI。
+
+**全局放行的数字**（不算编造）：0 / 1 / 2 / 3（「1–2 次」「三条偏离」这类话术小数字）、2019 / 2026（年份）。其余数字必须能在该样本的底稿或用户提问里找到。
+
+示例：`eval/traces_example.jsonl`（3 条：干净、编造、漏调工具），跑出来应是 66.7% 命中 / 90.5% 一致 / 9.5% 编造 / 2.67 轮。
