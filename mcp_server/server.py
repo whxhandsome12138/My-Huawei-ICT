@@ -199,10 +199,16 @@ def bulk_assess(row: dict, mode: str = "kinematics") -> dict:
 
     values = row.get("features") or {}
     statuses = row.get("feature_status") or {}
-    template = fixture("real_assess_success.json")["data"]["features"]
+    template_env = fixture("real_assess_success.json")
+    template_sid = (template_env.get("data") or {}).get("sample_id")
+    template = template_env["data"]["features"]
     features = []
     for item in copy.deepcopy(template):
         fid = item["feature_id"]
+        # 模板自带的是模板样本的峰值帧号：只有回放模板本身时保留，换样本必须置空，
+        # 否则会把 1103/1565 冒领给别的样本（2026-11-30 平台评测发现的编造源）。
+        if sid != template_sid:
+            item["frame_index"] = None
         if fid in values:
             item["value"] = values[fid]
             item["status"] = "ok"
