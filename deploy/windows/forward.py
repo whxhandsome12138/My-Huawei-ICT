@@ -74,6 +74,15 @@ class Proxy(socketserver.BaseRequestHandler):
             return
         log(f"{peer} -> {target[0]}:{target[1]}")
 
+        # create_connection 的 timeout 会一直作用在后续 recv 上：Nexent 的长任务
+        # （智能体试跑、评估轮询）动辄 10 秒以上才开始回包，10 秒超时会把连接掐断，
+        # 客户端看到的是 curl(52) Empty reply from server。连上之后必须切回阻塞模式。
+        remote.settimeout(None)
+        try:
+            self.request.settimeout(None)
+        except OSError:
+            pass
+
         def pipe(a: socket.socket, b: socket.socket) -> None:
             try:
                 while True:
