@@ -4,13 +4,13 @@
   "hits": 6,
   "firsts": 4,
   "latency_ms": [
-    394,
-    307,
-    244,
-    238,
-    211,
-    268,
-    341
+    416,
+    336,
+    273,
+    247,
+    227,
+    182,
+    265
   ],
   "queries": [
     {
@@ -18,7 +18,7 @@
       "query": "torso_tilt_left_range 37.489 是怎么算出来的？",
       "expect": "DEVIATION.md",
       "rank": 1,
-      "elapsed_ms": 394,
+      "elapsed_ms": 416,
       "top3": [
         {
           "rank": 1,
@@ -67,15 +67,15 @@
       "query": "374 个有效组合是怎么变成 371 的？",
       "expect": "COHORT_67_1.md",
       "rank": 1,
-      "elapsed_ms": 307,
+      "elapsed_ms": 336,
       "top3": [
         {
           "rank": 1,
           "filename": "COHORT_67_1.md",
-          "score": 0.9196612122943324,
+          "score": 0.9197815943566465,
           "score_details": {
             "accurate": 0.8950018156317391,
-            "semantic": 0.9771998045070499,
+            "semantic": 0.9776010780480971,
             "retrieval_highlight_terms": [
               "组",
               "么",
@@ -138,7 +138,7 @@
       "query": "样本编号不存在时应该怎么回答？",
       "expect": "ERROR_CODES.md",
       "rank": 1,
-      "elapsed_ms": 244,
+      "elapsed_ms": 273,
       "top3": [
         {
           "rank": 1,
@@ -174,10 +174,10 @@
         {
           "rank": 3,
           "filename": "ERROR_CODES.md",
-          "score": 0.4964673372229269,
+          "score": 0.49758499859161426,
           "score_details": {
             "accurate": 0.0,
-            "semantic": 0.9929346744458538
+            "semantic": 0.9951699971832285
           },
           "head": "| 情况 | status | 应对 | | :-- | :-- | :-- | | 特征缺项（如样本 #2 的 6 项无参照） | `partial` | 明说「仅 N/17 项有数值」，不要补齐，不要用其他数据推 | | 质量未过门（帧数/有效帧比不足） | `rejected` | 先报质量原因，再问是否继续；不"
         }
@@ -188,7 +188,7 @@
       "query": "重复次数怎么判断是否达标？",
       "expect": "LABELS_AND_REFERENCE.md",
       "rank": 3,
-      "elapsed_ms": 238,
+      "elapsed_ms": 247,
       "top3": [
         {
           "rank": 1,
@@ -239,7 +239,7 @@
       "query": "质量位 partial 的样本能不能出结论？",
       "expect": "LABELS_AND_REFERENCE.md",
       "rank": 3,
-      "elapsed_ms": 211,
+      "elapsed_ms": 227,
       "top3": [
         {
           "rank": 1,
@@ -303,7 +303,7 @@
       "query": "参照中位数是几个人算出来的，能不能叫临床常模？",
       "expect": "LABELS_AND_REFERENCE.md",
       "rank": 1,
-      "elapsed_ms": 268,
+      "elapsed_ms": 182,
       "top3": [
         {
           "rank": 1,
@@ -382,7 +382,7 @@
       "query": "回放数据的来源是什么，会不会被当成实时数据？",
       "expect": "DEPLOYMENT.md",
       "rank": null,
-      "elapsed_ms": 341,
+      "elapsed_ms": 265,
       "top3": [
         {
           "rank": 1,
@@ -418,10 +418,10 @@
         {
           "rank": 3,
           "filename": "COHORT_67_1.md",
-          "score": 0.49140644434061764,
+          "score": 0.49210987147614776,
           "score_details": {
             "accurate": 0.0,
-            "semantic": 0.9828128886812353
+            "semantic": 0.9842197429522955
           },
           "head": "# 67 段从哪来：Es2 分析队列的口径与复算\n\n> 对应任务清单 **B1**。回答一个问题：**为什么 C 复算出 79 段、B 报 67 段，差的 12 段分别是谁、为什么。** > 任何地方引用「67」都必须同时给出这份口径；A 的第 9 章（E3）直接引用本文的数字。\n\n## 一句话\n\n**79 是「有位置"
         }
