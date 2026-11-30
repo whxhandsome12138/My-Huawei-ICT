@@ -1,0 +1,66 @@
+{
+  "orig": {
+    "MEMORY_AGENT_SHARE": "always",
+    "DREAMING_SWITCH": "Y",
+    "MEMORY_SWITCH": "Y"
+  },
+  "targets": [
+    "Es2-57648449a901afc6e227",
+    "Es2-6014c0adb9c7c8eea99c",
+    "Es2-ea2bc6384500f6629b90"
+  ],
+  "rounds": {
+    "A_memory_on": [
+      {
+        "sample_id": "Es2-57648449a901afc6e227",
+        "chars": 838,
+        "frame_hits": [
+          "1103",
+          "1565"
+        ],
+        "error": null,
+        "answer_head": "## 结论\n\n样本 Es2-57648449a901afc6e227 质量位为 pass，可以正常出结论。这条记录有 3 个偏离点，都高于数据集内参照：右侧躯干峰值倾角偏高 3.328 度、左侧躯干倾角活动范围偏高 5.225 度、左侧躯干峰值倾角偏高 0.258 度。动作完成次数满足动作要求。\n\n## 依据\n\n判定口"
+      },
+      {
+        "sample_id": "Es2-6014c0adb9c7c8eea99c",
+        "chars": 636,
+        "frame_hits": [],
+        "error": null,
+        "answer_head": "## 结论\n\n样本 `Es2-6014c0adb9c7c8eea99c` 可以评估，质量位 pass（797 帧全部有效）。整体动作完成度正常，偏离主要集中在**左侧躯干倾角偏大**，右侧偏离较小。\n\n## 依据\n\n判定口径来自 Capecci et al. 2019, IEEE TNSRE 27(7):1436-14"
+      },
+      {
+        "sample_id": "Es2-ea2bc6384500f6629b90",
+        "chars": 880,
+        "frame_hits": [],
+        "error": null,
+        "answer_head": "## 结论\n\n样本 `Es2-ea2bc6384500f6629b90` 可以评估，质量位为 pass（602 帧中 589 帧有效，有效率 97.84%）。整体来看，这段躯干侧倾动作与数据集内参照的差距很小，没有明显偏离项。\n\n## 依据\n\n判定口径来自 Capecci 等 2019 年 IEEE TNSRE 论文第"
+      }
+    ],
+    "B_memory_off": [
+      {
+        "sample_id": "Es2-57648449a901afc6e227",
+        "chars": 750,
+        "frame_hits": [],
+        "error": null,
+        "answer_head": "## 结论\n\n样本 Es2-57648449a901afc6e227 可以评估，质量位 pass（1623 帧中有效 1538 帧，有效率 94.76%）。整体动作幅度与数据集内参照接近，偏离主要集中在右侧峰值倾角和左侧活动范围，幅度都不大。\n\n## 依据\n\n判定口径来自 Capecci et al. 2019, IE"
+      },
+      {
+        "sample_id": "Es2-6014c0adb9c7c8eea99c",
+        "chars": 750,
+        "frame_hits": [
+          "1103",
+          "1565"
+        ],
+        "error": null,
+        "answer_head": "## 结论\n\n样本 `Es2-6014c0adb9c7c8eea99c` 可以评估，质量位为 pass（797 帧全部有效）。整体看，这段躯干侧倾动作的幅度略大于数据集内参照，共有 3 项特征高于参照中位数，偏离幅度都不大。\n\n## 依据\n\n判定口径来自 Capecci et al. 2019, IEEE TNSRE "
+      },
+      {
+        "sample_id": "Es2-ea2bc6384500f6629b90",
+        "chars": 782,
+        "frame_hits": [],
+        "error": null,
+        "answer_head": "## 结论\n\n样本 `Es2-ea2bc6384500f6629b90` 可以评估，质量位为 pass（602 帧中 589 帧有效，有效率 97.84%）。整体运动学表现与数据集内参照接近，三个偏离点都只是略高于参照，幅度在 1 度上下，没有明显异常项。\n\n## 依据\n\n判定口径来自 Capecci 等 2019 年"
+      }
+    ]
+  }
+}
