@@ -58,9 +58,27 @@ def tool_names(trace: dict) -> list[str]:
     return [name for name in names if name]
 
 
+# 论文出处里的卷(期):起页-止页 与 p.NN 是合法的引文成分，不是智能体编造的数字，
+# 统计前先剥离，避免把「IEEE TNSRE 27(7):1436-1448, p. 1441」算成 4 个没依据的数字。
+CITATION_PATTERNS = (
+    re.compile(r"\d+\s*\(\s*\d+\s*\)\s*[：:]\s*\d+\s*[-–—]\s*\d+"),
+    re.compile(r"\b[pP]\.\s*\d+"),
+    re.compile(r"\bTNSRE\s+\d+"),
+    re.compile(r"\b\d{4}\s*[,，]\s*(?:IEEE|pp?\.)"),
+    re.compile(r"第\s*\d+\s*页"),
+)
+
+
+def strip_citations(text: str) -> str:
+    out = text or ""
+    for pat in CITATION_PATTERNS:
+        out = pat.sub(" ", out)
+    return out
+
+
 def numbers_in(text: str) -> list[tuple[float, bool]]:
     found = []
-    for match in NUMBER.finditer(text or ""):
+    for match in NUMBER.finditer(strip_citations(text)):
         try:
             value = float(match.group(1).replace(",", ""))
         except ValueError:
