@@ -16,11 +16,11 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 _CANDIDATES = [
     # 开源仓库布局：fixtures 在 mcp_server/fixtures
     os.path.join(HERE, "..", "mcp_server", "fixtures"),
-    # 独立存放时：B 的交付包
-    os.path.join(HERE, "..", "handoff", "kimore_mcp_handoff_2026-11-24", "contracts", "examples"),
-    # 放进 C 交付包时：回放服务自带的 fixtures
+    # C 交付包布局：回放服务自带的 fixtures（与仓库同源）
     os.path.join(HERE, "..", "replay_mcp", "fixtures"),
     os.path.join(HERE, "fixtures"),
+    # 兜底：B 的原始交付包（帧号修复前抓的包，仅在前两者都缺失时使用）
+    os.path.join(HERE, "..", "handoff", "kimore_mcp_handoff_2026-11-24", "contracts", "examples"),
 ]
 EXAMPLES = next(
     (os.path.abspath(p) for p in _CANDIDATES if os.path.exists(os.path.join(p, "real_assess_success.json"))),
@@ -45,6 +45,52 @@ DATA = {
     "errInvalid": load("real_error_invalid_argument.json"),
     "errModel": load("real_error_model_unavailable.json"),
 }
+
+
+def _load_evolution() -> dict:
+    """读取本体演进条目（治疗师修正 → 候选版本）。
+
+    数据来源是 `ontology/corrections.jsonl`。两种布局都支持：
+    写作副本在 `deliver/open_source/ontology/`，开源仓库在 `demo/../ontology/`。
+    找不到就返回 available=False，页面自动降级。这里只做展示，不参与任何计算。
+    """
+    _paths = [
+        os.path.join(HERE, "..", "open_source", "ontology", "corrections.jsonl"),
+        os.path.join(HERE, "..", "ontology", "corrections.jsonl"),
+        os.path.join(HERE, "ontology", "corrections.jsonl"),
+    ]
+    path = next((os.path.abspath(p) for p in _paths if os.path.exists(p)), None)
+    if path is None:
+        return {"available": False, "items": []}
+    items = []
+    with open(path, encoding="utf-8") as f:
+        for line in f:
+            line = line.strip()
+            if line:
+                items.append(json.loads(line))
+    return {
+        "available": True,
+        "version_from": "1.0",
+        "version_to": "1.1",
+        "revised": "2026-11-30",
+        "shacl": "通过",
+        "items": [
+            {
+                "id": it["correction_id"],
+                "feature": it["feature_id"],
+                "sample": it["sample_id"],
+                "judgement": it["clinician_judgement"],
+                "check": it["data_check"],
+                "type": it["suggested_change"]["type"],
+                "change": it["suggested_change"]["content"],
+                "impact": it["impact"].removeprefix("影响"),
+            }
+            for it in items
+        ],
+    }
+
+
+EVOLUTION = _load_evolution()
 
 SID = "Es2-467acf3acb6a8191d6ef"
 
@@ -250,6 +296,32 @@ HTML = r"""<!DOCTYPE html>
          font-size:12.5px;color:var(--muted);line-height:1.9}
   code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px;
        background:#f2f2ef;padding:1px 5px;border-radius:3px}
+
+  /* ⑤ 本体演进时间线 */
+  .evo-head{display:flex;flex-wrap:wrap;gap:6px 20px;align-items:baseline;
+    padding:14px 18px;background:#f4f7f6;border:1px solid #dbe5e2;border-radius:5px}
+  .evo-head b{font-size:15px;color:var(--ink)}
+  .evo-head span{font-size:12.5px;color:var(--muted)}
+  .evo-head .ok{color:var(--ok);font-weight:600}
+  .evo{list-style:none;margin:20px 0 0;padding:0;position:relative}
+  .evo::before{content:"";position:absolute;left:7px;top:7px;bottom:7px;width:2px;background:var(--line)}
+  .evo li{position:relative;padding:0 0 24px 32px}
+  .evo li:last-child{padding-bottom:0}
+  .evo .dot{position:absolute;left:0;top:4px;width:16px;height:16px;border-radius:50%;
+    background:#fff;border:2px solid var(--accent)}
+  .evo .hd{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px}
+  .evo .cid{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;color:var(--muted)}
+  .evo .feat{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px;
+    background:#f2f2ef;padding:1px 6px;border-radius:3px}
+  .badge{font-size:11.5px;padding:1px 8px;border-radius:10px;border:1px solid var(--line);color:var(--muted)}
+  .badge.ok{color:var(--ok);border-color:#bfdccd;background:#f2f9f5}
+  .badge.warn{color:#8a6a1f;border-color:var(--warn-line);background:var(--warn-bg)}
+  .badge.bad{color:var(--bad);border-color:#e6c3bc;background:#fdf3f1}
+  .evo dl{margin:0;font-size:13.5px;display:grid;grid-template-columns:64px 1fr;gap:4px 10px}
+  .evo dt{color:var(--muted);font-size:12.5px;padding-top:1px}
+  .evo dd{margin:0}
+  .evo .note{margin-top:16px;padding-top:12px;border-top:1px dashed var(--line);
+    font-size:12.5px;color:var(--muted);line-height:1.8}
 </style>
 </head>
 <body>
@@ -285,6 +357,11 @@ HTML = r"""<!DOCTYPE html>
     <div class="qa" id="qa"></div>
   </section>
 
+  <section>
+    <h2><span>⑤ 本体演进：修正怎么变成版本</span></h2>
+    <div class="panel" id="evo"><div class="empty">加载中…</div></div>
+  </section>
+
   <footer id="foot"></footer>
 </div>
 
@@ -292,6 +369,7 @@ HTML = r"""<!DOCTYPE html>
 const DATA = __DATA__;
 const SCEN = __SCEN__;
 const QA = __QA__;
+const EVO = __EVOLUTION__;
 
 const SID = "Es2-467acf3acb6a8191d6ef";
 const $ = (id) => document.getElementById(id);
@@ -532,6 +610,50 @@ function renderQA() {
     </details>`).join("");
 }
 
+function renderEvolution() {
+  const box = $("evo");
+  if (!box) return;
+  if (!EVO || !EVO.available || !EVO.items.length) {
+    box.innerHTML = '<div class="empty">未找到修正条目（ontology/corrections.jsonl）</div>';
+    return;
+  }
+  const badge = (c) => {
+    const cls = c === "数据支持" ? "ok" : (c === "数据不支持" ? "bad" : "warn");
+    return `<span class="badge ${cls}">${esc(c)}</span>`;
+  };
+  box.innerHTML = `
+    <div class="evo-head">
+      <b>v${esc(EVO.version_from)} → v${esc(EVO.version_to)}</b>
+      <span>${EVO.items.length} 个特征升版</span>
+      <span>评审日期 ${esc(EVO.revised)}</span>
+      <span class="ok">SHACL 校验${esc(EVO.shacl)}</span>
+      <span>候选版本，未自动上线</span>
+    </div>
+    <ul class="evo">
+      ${EVO.items.map((it) => `
+        <li>
+          <span class="dot"></span>
+          <div class="hd">
+            <span class="cid">${esc(it.id)}</span>
+            <span class="feat">${esc(it.feature)}</span>
+            ${badge(it.check)}
+            <span class="badge">${esc(it.type)}</span>
+          </div>
+          <dl>
+            <dt>样本</dt><dd><code>${esc(it.sample)}</code></dd>
+            <dt>治疗师</dt><dd>${esc(it.judgement)}</dd>
+            <dt>变更</dt><dd>${esc(it.change)}</dd>
+            <dt>影响</dt><dd>${esc(it.impact)}</dd>
+          </dl>
+        </li>`).join("")}
+    </ul>
+    <div class="note">
+      这三条是构造的示例数据，用来演示「一次修正 → 本体候选版本 → SHACL 校验 → 回归」的闭环。
+      真实使用时，条目由 <code>clinician-override</code> 技能产出后逐条人工评审；
+      评审通过前，v1 不会被覆盖，也不会自动上线。
+    </div>`;
+}
+
 function renderFoot() {
   $("foot").innerHTML = `
     <p>数据：KIMORE 公开数据集（Capecci et al. 2019, IEEE TNSRE），78 名受试者 / 398 段动作。</p>
@@ -542,6 +664,7 @@ function renderFoot() {
 
 renderScenarios();
 renderQA();
+renderEvolution();
 renderFoot();
 const _init = new URLSearchParams(location.search).get("s");
 select(SCEN.some((x) => x.id === _init) ? _init : "expert");
@@ -560,6 +683,7 @@ def main() -> None:
         HTML.replace("__DATA__", dump(DATA))
         .replace("__SCEN__", dump(SCENARIOS))
         .replace("__QA__", dump(QA))
+        .replace("__EVOLUTION__", dump(EVOLUTION))
     )
     with open(OUT, "w", encoding="utf-8") as f:
         f.write(html)
