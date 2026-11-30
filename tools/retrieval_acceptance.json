@@ -1,0 +1,431 @@
+{
+  "index": "1-c2ddf4f406984294b2dcaf41137919d2",
+  "top_k": 3,
+  "hits": 6,
+  "firsts": 4,
+  "latency_ms": [
+    394,
+    307,
+    244,
+    238,
+    211,
+    268,
+    341
+  ],
+  "queries": [
+    {
+      "tag": "Q1",
+      "query": "torso_tilt_left_range 37.489 是怎么算出来的？",
+      "expect": "DEVIATION.md",
+      "rank": 1,
+      "elapsed_ms": 394,
+      "top3": [
+        {
+          "rank": 1,
+          "filename": "DEVIATION.md",
+          "score": 0.7,
+          "score_details": {
+            "accurate": 1.0,
+            "semantic": 0.0,
+            "retrieval_highlight_terms": [
+              "37.489",
+              "么",
+              "算",
+              "torso_tilt_left_range",
+              "的",
+              "来",
+              "是",
+              "出"
+            ]
+          },
+          "head": "## 3. 哪些特征会产生偏离\n\n17 项特征里 *\n\n15 项*\n\n`deviation_eligible=true`，会产生 deviation。\n\n明确排除 2 项*\n\n：`repetition_count_left`、`repetition_count_right`。理由：计数是工程推导（峰值检测对滤波边界敏感"
+        },
+        {
+          "rank": 2,
+          "filename": "draftKIMORE.pdf",
+          "score": 0.30000000000000004,
+          "score_details": {
+            "accurate": 0.0,
+            "semantic": 1.0
+          },
+          "head": "Exercise 3: Trunk rotation. The subject holds the arms parallel, at an angle of ninety degrees with respect to the torso (arms aligned with the shoulders) with "
+        },
+        {
+          "rank": 3,
+          "filename": "draftKIMORE.pdf",
+          "score": 0.29852817285490146,
+          "score_details": {
+            "accurate": 0.0,
+            "semantic": 0.9950939095163381
+          },
+          "head": "Subjects were asked to repeat each exercise consecutively 5 times and they were positioned at a distance of 3 meters in front of the Kinect sensor, so that dist"
+        }
+      ]
+    },
+    {
+      "tag": "Q2",
+      "query": "374 个有效组合是怎么变成 371 的？",
+      "expect": "COHORT_67_1.md",
+      "rank": 1,
+      "elapsed_ms": 307,
+      "top3": [
+        {
+          "rank": 1,
+          "filename": "COHORT_67_1.md",
+          "score": 0.9196612122943324,
+          "score_details": {
+            "accurate": 0.8950018156317391,
+            "semantic": 0.9771998045070499,
+            "retrieval_highlight_terms": [
+              "组",
+              "么",
+              "个",
+              "有",
+              "效",
+              "的",
+              "是",
+              "变",
+              "成"
+            ]
+          },
+          "head": "## 4. 入组结果长什么样\n\n**67 段 / 67 人\n\n**（每段对应一个受试者，没有重复计数）。\n\n分组：专家 14、非专家 22、腰痛 8、帕金森 15、卒中 8（分组来自数据集目录，只描述覆盖，不作临床结论）。\n\n帧数\n\n**182–1664\n\n**（中位 730）；有效帧比最低\n\n**0.8150\n\n**"
+        },
+        {
+          "rank": 2,
+          "filename": "DEVIATION.md",
+          "score": 0.7,
+          "score_details": {
+            "accurate": 1.0,
+            "semantic": 0.0,
+            "retrieval_highlight_terms": [
+              "怎",
+              "么",
+              "的",
+              "是",
+              "个",
+              "71",
+              "有",
+              "成",
+              "合",
+              "变"
+            ]
+          },
+          "head": "# 「偏离」怎么算：公式、例子与话术边界\n\n> 对应任务清单 **B2**。C 的 Agent 话术与本文必须一致；A 引用时不要改写「不是临床判断」这一句。 > 一个提醒：本文里的「偏离」是**描述性差值**，不是「异常」。\n\n## 一句话\n\n**某个特征的偏离 = 本次的值 − 「其余 71 名受试者在该特征上每人"
+        },
+        {
+          "rank": 3,
+          "filename": "LABELS_AND_REFERENCE.md",
+          "score": 0.5481066514299981,
+          "score_details": {
+            "accurate": 0.7830095020428546,
+            "semantic": 0.0,
+            "retrieval_highlight_terms": [
+              "有",
+              "的",
+              "是",
+              "组",
+              "个",
+              "效",
+              "合"
+            ]
+          },
+          "head": "## 第二部分：参照分布与样本外原则（B4）\n\n### 数字\n\n| 项 | 值 | 备注 | | :-- | :-- | :-- | | 参照池 | **76 段 / 72 人** | 80 段有位置 → 去掉 3 段解析失败 + 1 段低质量 | | 每次查询实际比较 | **71 人** | 排除当前受试者（`ex"
+        }
+      ]
+    },
+    {
+      "tag": "Q3",
+      "query": "样本编号不存在时应该怎么回答？",
+      "expect": "ERROR_CODES.md",
+      "rank": 1,
+      "elapsed_ms": 244,
+      "top3": [
+        {
+          "rank": 1,
+          "filename": "ERROR_CODES.md",
+          "score": 0.5,
+          "score_details": {
+            "accurate": 1.0,
+            "semantic": 0.0,
+            "retrieval_highlight_terms": [
+              "应",
+              "回",
+              "不",
+              "本",
+              "存",
+              "在",
+              "样",
+              "编",
+              "该"
+            ]
+          },
+          "head": "# 错误码与失败话术（B 侧实测）\n\n> 对应任务清单 *\n\nC3*\n\n的「5 类错误各一句」。这里给出*\n\n真实服务返回的*\n\n`code`、`message`、`retryable`，以及建议的一句话；C 可以直接采用，不用再猜文案。\n\n> 实测环境：评估内核 1.0.0，2026\n\n11\n\n29，本机。\n\n## "
+        },
+        {
+          "rank": 2,
+          "filename": "COHORT_67_1.md",
+          "score": 0.5,
+          "score_details": {
+            "accurate": 0.0,
+            "semantic": 1.0
+          },
+          "head": "所以 NE_ID19 不在 67 段队列里，但服务端仍会给出一个 partial 的评估结果。演示时若被问「这条为什么能评」，答案是「能评，但质量位是 partial，数值仅供复核」，不要说它「被拒绝」。\n\n## 3. 漏斗与那 12 段\n\n| 步骤 | 通过 | 本步排除 | 规则 | | :-- | --: | -"
+        },
+        {
+          "rank": 3,
+          "filename": "ERROR_CODES.md",
+          "score": 0.4964673372229269,
+          "score_details": {
+            "accurate": 0.0,
+            "semantic": 0.9929346744458538
+          },
+          "head": "| 情况 | status | 应对 | | :-- | :-- | :-- | | 特征缺项（如样本 #2 的 6 项无参照） | `partial` | 明说「仅 N/17 项有数值」，不要补齐，不要用其他数据推 | | 质量未过门（帧数/有效帧比不足） | `rejected` | 先报质量原因，再问是否继续；不"
+        }
+      ]
+    },
+    {
+      "tag": "Q4",
+      "query": "重复次数怎么判断是否达标？",
+      "expect": "LABELS_AND_REFERENCE.md",
+      "rank": 3,
+      "elapsed_ms": 238,
+      "top3": [
+        {
+          "rank": 1,
+          "filename": "ERROR_CODES.md",
+          "score": 0.9956781641229075,
+          "score_details": {
+            "accurate": 1.0,
+            "semantic": 0.9913563282458152,
+            "retrieval_highlight_terms": [
+              "数",
+              "是",
+              "否",
+              "判",
+              "断",
+              "么",
+              "复",
+              "重",
+              "次",
+              "达"
+            ]
+          },
+          "head": "| 情况 | status | 应对 | | :-- | :-- | :-- | | 特征缺项（如样本 #2 的 6 项无参照） | `partial` | 明说「仅 N/17 项有数值」，不要补齐，不要用其他数据推 | | 质量未过门（帧数/有效帧比不足） | `rejected` | 先报质量原因，再问是否继续；不"
+        },
+        {
+          "rank": 2,
+          "filename": "COHORT_67_1.md",
+          "score": 0.5,
+          "score_details": {
+            "accurate": 0.0,
+            "semantic": 1.0
+          },
+          "head": "步骤数字与本文表格不一致时脚本以非 0 退出——文档和代码只能有一个说法。\n\n## 7. 边界（引用 67 时不要越界）\n\n67 是\n\n**工程可用性\n\n**筛选，不是临床入组标准；R2/R3 是数据可用性阈值，不是医学阈值。\n\n67 ≠ 数据集全部 Es2（80 段），也 ≠ 论文的 78 人。三者不要互相替代。\n\n"
+        },
+        {
+          "rank": 3,
+          "filename": "LABELS_AND_REFERENCE.md",
+          "score": 0.49811095070905503,
+          "score_details": {
+            "accurate": 0.0,
+            "semantic": 0.9962219014181101
+          },
+          "head": "# 标签粒度与参照分布：能说什么、不能说什么\n\n> 对应任务清单 **B3**（标签与评分粒度）与 **B4**（参照分布与样本外原则）。 > A 的第 9 章与 PPT 引用本页时，请照抄「能说的那一句」，不要改写成结论。\n\n## 第一部分：历史评分是什么粒度（B3）\n\n### 一句话（可直接念，150 字）\n\n> "
+        }
+      ]
+    },
+    {
+      "tag": "Q5",
+      "query": "质量位 partial 的样本能不能出结论？",
+      "expect": "LABELS_AND_REFERENCE.md",
+      "rank": 3,
+      "elapsed_ms": 211,
+      "top3": [
+        {
+          "rank": 1,
+          "filename": "ERROR_CODES.md",
+          "score": 0.9967972081278735,
+          "score_details": {
+            "accurate": 1.0,
+            "semantic": 0.993594416255747,
+            "retrieval_highlight_terms": [
+              "样",
+              "本",
+              "的",
+              "partial",
+              "不",
+              "质",
+              "量",
+              "结",
+              "论",
+              "能",
+              "位"
+            ]
+          },
+          "head": "| 情况 | status | 应对 | | :-- | :-- | :-- | | 特征缺项（如样本 #2 的 6 项无参照） | `partial` | 明说「仅 N/17 项有数值」，不要补齐，不要用其他数据推 | | 质量未过门（帧数/有效帧比不足） | `rejected` | 先报质量原因，再问是否继续；不"
+        },
+        {
+          "rank": 2,
+          "filename": "COHORT_67_1.md",
+          "score": 0.9101028308001812,
+          "score_details": {
+            "accurate": 0.8202056616003623,
+            "semantic": 1.0,
+            "retrieval_highlight_terms": [
+              "不",
+              "出",
+              "partial",
+              "的",
+              "结",
+              "能",
+              "质",
+              "量",
+              "位",
+              "本"
+            ]
+          },
+          "head": "所以 NE_ID19 不在 67 段队列里，但服务端仍会给出一个 partial 的评估结果。演示时若被问「这条为什么能评」，答案是「能评，但质量位是 partial，数值仅供复核」，不要说它「被拒绝」。\n\n## 3. 漏斗与那 12 段\n\n| 步骤 | 通过 | 本步排除 | 规则 | | :-- | --: | -"
+        },
+        {
+          "rank": 3,
+          "filename": "LABELS_AND_REFERENCE.md",
+          "score": 0.48768899298599633,
+          "score_details": {
+            "accurate": 0.0,
+            "semantic": 0.9753779859719927
+          },
+          "head": "## 第二部分：参照分布与样本外原则（B4）\n\n### 数字\n\n| 项 | 值 | 备注 | | :-- | :-- | :-- | | 参照池 | **76 段 / 72 人** | 80 段有位置 → 去掉 3 段解析失败 + 1 段低质量 | | 每次查询实际比较 | **71 人** | 排除当前受试者（`ex"
+        }
+      ]
+    },
+    {
+      "tag": "Q6",
+      "query": "参照中位数是几个人算出来的，能不能叫临床常模？",
+      "expect": "LABELS_AND_REFERENCE.md",
+      "rank": 1,
+      "elapsed_ms": 268,
+      "top3": [
+        {
+          "rank": 1,
+          "filename": "LABELS_AND_REFERENCE.md",
+          "score": 0.9307582089716337,
+          "score_details": {
+            "accurate": 0.8908291132223318,
+            "semantic": 0.9706873047209356,
+            "retrieval_highlight_terms": [
+              "中",
+              "能",
+              "的",
+              "是",
+              "不",
+              "出",
+              "数",
+              "个",
+              "算",
+              "来",
+              "照",
+              "临",
+              "床",
+              "参",
+              "位",
+              "常",
+              "模",
+              "人"
+            ]
+          },
+          "head": "帕金森、卒中两组能对上到 0.01，另外三组差 0.27–1.00。可能原因：C 用的是作者发布包而不是本地镜像，或有效组合的判据不同（`tools/label_audit.py` 刚修正过一次，见 [DATA.md](DATA.md) 第 5 节）。\n\n**要求**：A 引用 E2 时必须写明「子集 + n + 聚合"
+        },
+        {
+          "rank": 2,
+          "filename": "DEVIATION.md",
+          "score": 0.5,
+          "score_details": {
+            "accurate": 1.0,
+            "semantic": 0.0,
+            "retrieval_highlight_terms": [
+              "位",
+              "能",
+              "的",
+              "中",
+              "数",
+              "参",
+              "照",
+              "不",
+              "常",
+              "人",
+              "来",
+              "是",
+              "出",
+              "临",
+              "床",
+              "个",
+              "模",
+              "算"
+            ]
+          },
+          "head": "## 3. 哪些特征会产生偏离\n\n17 项特征里 *\n\n15 项*\n\n`deviation_eligible=true`，会产生 deviation。\n\n明确排除 2 项*\n\n：`repetition_count_left`、`repetition_count_right`。理由：计数是工程推导（峰值检测对滤波边界敏感"
+        },
+        {
+          "rank": 3,
+          "filename": "LABELS_AND_REFERENCE.md",
+          "score": 0.5,
+          "score_details": {
+            "accurate": 0.0,
+            "semantic": 1.0
+          },
+          "head": "## 第二部分：参照分布与样本外原则（B4）\n\n### 数字\n\n| 项 | 值 | 备注 | | :-- | :-- | :-- | | 参照池 | **76 段 / 72 人** | 80 段有位置 → 去掉 3 段解析失败 + 1 段低质量 | | 每次查询实际比较 | **71 人** | 排除当前受试者（`ex"
+        }
+      ]
+    },
+    {
+      "tag": "Q7",
+      "query": "回放数据的来源是什么，会不会被当成实时数据？",
+      "expect": "DEPLOYMENT.md",
+      "rank": null,
+      "elapsed_ms": 341,
+      "top3": [
+        {
+          "rank": 1,
+          "filename": "DEVIATION.md",
+          "score": 0.5,
+          "score_details": {
+            "accurate": 1.0,
+            "semantic": 0.0,
+            "retrieval_highlight_terms": [
+              "是",
+              "的",
+              "不",
+              "回",
+              "据",
+              "时",
+              "数",
+              "会",
+              "成"
+            ]
+          },
+          "head": "## 6. 载荷裁剪也是口径的一部分\n\n`assess_exercise`：`deviations`\n\n**按 `criteria.json` 的顺序取前 3 条\n\n**，不按差值大小排序（单位不同，不能比大小）。\n\n`explain_deviation`：最多 3 条，可按 `feature_id` 过滤；未知 `f"
+        },
+        {
+          "rank": 2,
+          "filename": "draftKIMORE.pdf",
+          "score": 0.5,
+          "score_details": {
+            "accurate": 0.0,
+            "semantic": 1.0
+          },
+          "head": "ent subjects, pathologies or sets of exercises. Accordingly, template-based approaches require a completely supervised setting, where the training data are comp"
+        },
+        {
+          "rank": 3,
+          "filename": "COHORT_67_1.md",
+          "score": 0.49140644434061764,
+          "score_details": {
+            "accurate": 0.0,
+            "semantic": 0.9828128886812353
+          },
+          "head": "# 67 段从哪来：Es2 分析队列的口径与复算\n\n> 对应任务清单 **B1**。回答一个问题：**为什么 C 复算出 79 段、B 报 67 段，差的 12 段分别是谁、为什么。** > 任何地方引用「67」都必须同时给出这份口径；A 的第 9 章（E3）直接引用本文的数字。\n\n## 一句话\n\n**79 是「有位置"
+        }
+      ]
+    }
+  ]
+}
