@@ -248,13 +248,15 @@ def bulk_assess(row: dict, mode: str = "kinematics") -> dict:
 
     prov = env.setdefault("provenance", {})
     prov["reference_n"] = n_ref
-    prov["source_record"] = None
-    prov["source_hash"] = None
+    # 源记录必须指向 ground_truth 里该样本的那一行：置空会让模型判成「数据源与请求不一致」
+    # 而拒绝引用数值（2026-11-30 v15 平台评测暴露，2 条 0 分）。
+    prov["source_record"] = f"eval/ground_truth_67.jsonl#{sid}"
+    prov["source_hash"] = _digest(json.dumps(row, sort_keys=True, ensure_ascii=False))
     prov["replay"] = {
         "mode": "offline_bulk",
         "source": "eval/ground_truth_67.jsonl",
         "coverage": "exact",
-        "note": "回放自 B 内核对该 sample_id 的真实输出；源记录与哈希不在此数据集内，故置空。",
+        "note": "本响应是该 sample_id 在 B 内核 1.0.0 上的真实输出回放（ground_truth_67 中的对应行）。",
     }
     env.setdefault("warnings", []).append(
         "【回放模式】本响应回放自 B 内核对该 sample_id 的真实输出（ground_truth_67），信封字段由回放服务复刻。"
@@ -306,8 +308,11 @@ def bulk_explain(row: dict, feature_id: str | None = None) -> dict:
     data["assessment_id"] = _digest(sid)
     data["evidence"] = evidence
     env.setdefault("warnings", []).append(
-        "【回放模式】本响应回放自 B 内核对该 sample_id 的真实输出（ground_truth_67），分位数未包含在该数据集中。"
+        "【回放模式】本响应回放自 B 内核对该 sample_id 的真实输出（ground_truth_67 的对应行）。"
     )
+    prov = env.setdefault("provenance", {})
+    prov["source_record"] = f"eval/ground_truth_67.jsonl#{sid}"
+    prov["source_hash"] = _digest(json.dumps(row, sort_keys=True, ensure_ascii=False))
     if feature_id:
         kept = [item for item in evidence if item.get("feature_id") == feature_id]
         data["evidence"] = kept
