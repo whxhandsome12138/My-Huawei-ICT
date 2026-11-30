@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import argparse
 import copy
+import hashlib
 import json
 import os
 import re
@@ -129,6 +130,188 @@ def second_sample_response() -> dict:
     return serve("real_assess_second.json")
 
 
+# ---------------------------------------------------------------------------
+# 全量回放：B 内核 1.0.0 对 67 段录制跑出的真实响应（eval/ground_truth_67.jsonl）
+# 用途是让端到端评测能在本地覆盖全部 67 条样本，而不是只有交付包里的两条。
+# 这些数值不是补出来的：每一行都是 B 内核针对同一 sample_id 的真实输出。
+# ---------------------------------------------------------------------------
+BULK_PATH = ""
+_BULK: dict[str, dict] | None = None
+
+
+def bulk_rows() -> dict[str, dict]:
+    global _BULK
+    if _BULK is None:
+        rows: dict[str, dict] = {}
+        if BULK_PATH and os.path.isfile(BULK_PATH):
+            with open(BULK_PATH, "r", encoding="utf-8") as fh:
+                for line in fh:
+                    line = line.strip()
+                    if not line:
+                        continue
+                    row = json.loads(line)
+                    rows[row["sample_id"]] = row
+        _BULK = rows
+    return _BULK
+
+
+def _digest(text: str) -> str:
+    return hashlib.sha1(text.encode("utf-8")).hexdigest()[:16]
+
+
+def bulk_assess(row: dict, mode: str = "kinematics") -> dict:
+    env = serve(
+        "real_assess_success.json",
+        coverage="exact",
+        note="数值取自 B 内核 1.0.0 对同一 sample_id 的真实输出（eval/ground_truth_67.jsonl）。",
+    )
+    sid = row["sample_id"]
+    n_ref = row.get("reference_n_subjects")
+    data = env["data"]
+    data["sample_id"] = sid
+    data["assessment_id"] = _digest(sid)
+    data["mode"] = mode
+    data["quality"] = {
+        "status": row.get("quality_status") or "unknown",
+        "n_frames": row.get("n_frames"),
+        "valid_frames": row.get("valid_frames"),
+        "valid_frame_ratio": row.get("valid_frame_ratio"),
+        "reasons": [],
+    }
+    label = row.get("observed_label") or {}
+    if any(label.get(key) is not None for key in ("cTS", "cPO", "cCF")):
+        data["observed_label"] = {
+            "cTS": label.get("cTS"),
+            "cPO": label.get("cPO"),
+            "cCF": label.get("cCF"),
+            "label_kind": "historical_clinician",
+            "label_level": "subject_exercise",
+            "note": "历史临床评分，受试者×动作粒度，不是本次录制或单次重复的分数。",
+        }
+    else:
+        data["observed_label"] = None
+    data["predicted_score"] = None
+    data["reference"] = {
+        "reference_version": "es2-ref-1",
+        "method": "per_subject_median_then_distribution",
+        "n_subjects": n_ref,
+    }
+
+    values = row.get("features") or {}
+    statuses = row.get("feature_status") or {}
+    template = fixture("real_assess_success.json")["data"]["features"]
+    features = []
+    for item in copy.deepcopy(template):
+        fid = item["feature_id"]
+        if fid in values:
+            item["value"] = values[fid]
+            item["status"] = "ok"
+            item["reason"] = None
+        else:
+            item["value"] = None
+            item["status"] = statuses.get(fid, "unavailable") if isinstance(statuses, dict) else "unavailable"
+            item["reason"] = None
+        features.append(item)
+    data["features"] = features
+    unit_of = {item["feature_id"]: item.get("unit") for item in features}
+
+    order = {fid: idx for idx, fid in enumerate(criteria_features())}
+    raw_devs = sorted(
+        row.get("deviations") or [],
+        key=lambda dev: order.get(dev.get("feature_id"), 10 ** 6),
+    )
+    limit = row.get("deviations_returned_by_tool") or 3
+    deviations = []
+    for dev in raw_devs[:limit]:
+        fid = dev.get("feature_id")
+        deviations.append(
+            {
+                "evidence_id": _digest(sid + str(fid)),
+                "feature_id": fid,
+                "unit": unit_of.get(fid) or "degree",
+                "observed": dev.get("observed"),
+                "reference_value": dev.get("reference_value"),
+                "difference": dev.get("difference"),
+                "direction": dev.get("direction"),
+                "frame_index": None,
+                "reference_n_subjects": n_ref,
+                "interpretation_limit": "Descriptive difference against a dataset-relative reference; not a clinical judgement.",
+            }
+        )
+    data["deviations"] = deviations
+
+    prov = env.setdefault("provenance", {})
+    prov["reference_n"] = n_ref
+    prov["source_record"] = None
+    prov["source_hash"] = None
+    prov["replay"] = {
+        "mode": "offline_bulk",
+        "source": "eval/ground_truth_67.jsonl",
+        "coverage": "exact",
+        "note": "回放自 B 内核对该 sample_id 的真实输出；源记录与哈希不在此数据集内，故置空。",
+    }
+    env.setdefault("warnings", []).append(
+        "【回放模式】本响应回放自 B 内核对该 sample_id 的真实输出（ground_truth_67），信封字段由回放服务复刻。"
+    )
+    return env
+
+
+def bulk_explain(row: dict, feature_id: str | None = None) -> dict:
+    env = serve(
+        "real_explain_deviation.json",
+        coverage="exact",
+        note="证据取自 B 内核 1.0.0 对同一 sample_id 的真实输出（eval/ground_truth_67.jsonl）。",
+    )
+    sid = row["sample_id"]
+    n_ref = row.get("reference_n_subjects")
+    criteria = criteria_features()
+    order = {fid: idx for idx, fid in enumerate(criteria)}
+    raw_devs = sorted(
+        row.get("deviations") or [],
+        key=lambda dev: order.get(dev.get("feature_id"), 10 ** 6),
+    )
+    limit = row.get("deviations_returned_by_tool") or 3
+    evidence = []
+    for dev in raw_devs[:limit]:
+        fid = dev.get("feature_id")
+        meta = criteria.get(fid) or {}
+        reference_value = dev.get("reference_value")
+        evidence.append(
+            {
+                "evidence_id": _digest(sid + str(fid)),
+                "feature_id": fid,
+                "unit": meta.get("unit") or "degree",
+                "observed": dev.get("observed"),
+                "reference_value": reference_value,
+                "difference": dev.get("difference"),
+                "direction": dev.get("direction"),
+                "frame_index": None,
+                "reference_n_subjects": n_ref,
+                "interpretation_limit": "Descriptive difference against a dataset-relative reference; not a clinical judgement.",
+                "reference": {
+                    "median": reference_value,
+                    "n_subjects": n_ref,
+                    "method": "per-subject median, then distribution over subjects",
+                },
+            }
+        )
+    data = env["data"]
+    data["sample_id"] = sid
+    data["assessment_id"] = _digest(sid)
+    data["evidence"] = evidence
+    env.setdefault("warnings", []).append(
+        "【回放模式】本响应回放自 B 内核对该 sample_id 的真实输出（ground_truth_67），分位数未包含在该数据集中。"
+    )
+    if feature_id:
+        kept = [item for item in evidence if item.get("feature_id") == feature_id]
+        data["evidence"] = kept
+        if not kept:
+            env.setdefault("warnings", []).append(
+                f"本次评估的证据里没有 {feature_id}；它可能未触发偏离，或不在 Es2 的可判定特征集内。"
+            )
+    return env
+
+
 mcp = FastMCP(
     SERVER_NAME,
     instructions=(
@@ -202,6 +385,9 @@ def assess_exercise(
             }
             return env
         return second_sample_response()
+    bulk = bulk_rows()
+    if sid in bulk:
+        return bulk_assess(bulk[sid], mode)
     if sid in KNOWN_LISTED:
         env = serve("real_assess_success.json", coverage="absent", note="该样本在清单中可见，但交付包未提供其明细响应")
         data = env["data"]
@@ -228,6 +414,13 @@ def explain_deviation(sample_id: str, feature_id: str | None = None) -> dict:
         env = serve("real_explain_deviation.json")
     elif sid == SECOND_SAMPLE:
         env = serve("real_explain_second.json")
+    elif sid in bulk_rows():
+        if feature_id and feature_id not in criteria_features():
+            return business_error(
+                "FEATURE_UNAVAILABLE",
+                "该样本没有这个 feature_id；可用值见 assess_exercise 的 features。",
+            )
+        return bulk_explain(bulk_rows()[sid], feature_id)
     elif sid in KNOWN_LISTED:
         env = serve("real_explain_deviation.json", coverage="absent", note="该样本无明细")
         env["data"]["sample_id"] = sid
@@ -297,7 +490,7 @@ def plan_session(sample_ids: Annotated[list[str], Field(min_length=1, max_length
 
 
 def main() -> None:
-    global FIXTURE_DIR
+    global FIXTURE_DIR, BULK_PATH
     parser = argparse.ArgumentParser(description="KIMORE 评估内核离线回放 MCP Server")
     parser.add_argument("--port", type=int, default=9100)
     parser.add_argument("--host", default="0.0.0.0")
@@ -308,14 +501,25 @@ def main() -> None:
             "fixtures",
         ),
     )
+    parser.add_argument(
+        "--bulk",
+        default=os.path.join(
+            os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+            "eval",
+            "ground_truth_67.jsonl",
+        ),
+        help="全量回放数据源（B 内核逐样本真实输出，JSONL）",
+    )
     args = parser.parse_args()
     FIXTURE_DIR = os.path.abspath(args.fixtures)
     if not os.path.isdir(FIXTURE_DIR):
         sys.exit(f"样例目录不存在：{FIXTURE_DIR}")
+    BULK_PATH = os.path.abspath(args.bulk) if args.bulk else ""
     fixture("real_assess_success.json")  # 预加载，早失败
     mcp.settings.port = args.port
     mcp.settings.host = args.host
     print(f"[replay] {SERVER_NAME}  fixtures={FIXTURE_DIR}")
+    print(f"[replay] bulk={BULK_PATH or '(未启用)'}  rows={len(bulk_rows())}")
     print(f"[replay] SSE  http://{args.host}:{args.port}/sse")
     print(f"[replay] HTTP http://{args.host}:{args.port}/mcp")
     mcp.run(transport="sse")
