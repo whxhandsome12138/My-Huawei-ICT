@@ -59,3 +59,5 @@ capture_mcp/samples/*.avi
 capture_mcp/selftest_out/
 capture_mcp/*.log
 capture_mcp/_probe_sharpness.py
+# 图标小尺寸预览（仅本地检查用，不入库）
+agent/dist/_icon_40px_preview.png
