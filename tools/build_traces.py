@@ -24,7 +24,9 @@ OUT = _DEPLOY / "eval" / "traces_67.jsonl"
 
 
 def main() -> int:
-    report = json.loads(SRC.read_text(encoding="utf-8"))
+    src = Path(sys.argv[1]) if len(sys.argv) > 1 else SRC
+    out = Path(sys.argv[2]) if len(sys.argv) > 2 else OUT
+    report = json.loads(src.read_text(encoding="utf-8"))
     rows, skipped = [], []
     for c in report["cases"]:
         answer = (c.get("answer") or "").strip()
@@ -40,10 +42,10 @@ def main() -> int:
                 "rounds": 1,
             }
         )
-    OUT.write_text(
+    out.write_text(
         "\n".join(json.dumps(r, ensure_ascii=False) for r in rows) + "\n", encoding="utf-8"
     )
-    print(f"写出 {len(rows)} 条 -> {OUT}")
+    print(f"写出 {len(rows)} 条 -> {out}")
     if skipped:
         print(f"跳过空回答 {len(skipped)} 条：{skipped}")
     return 0

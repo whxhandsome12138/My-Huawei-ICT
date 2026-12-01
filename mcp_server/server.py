@@ -167,6 +167,7 @@ def bulk_assess(row: dict, mode: str = "kinematics") -> dict:
     )
     sid = row["sample_id"]
     n_ref = row.get("reference_n_subjects")
+    repetition = row.get("repetition") or {}
     data = env["data"]
     data["sample_id"] = sid
     data["assessment_id"] = _digest(sid)
@@ -196,19 +197,23 @@ def bulk_assess(row: dict, mode: str = "kinematics") -> dict:
         "method": "per_subject_median_then_distribution",
         "n_subjects": n_ref,
     }
+    # 重复次数在信封顶层也留一份，避免模型只读到特征项里的模板常量
+    data["repetition"] = repetition or None
 
     values = row.get("features") or {}
     statuses = row.get("feature_status") or {}
     template_env = fixture("real_assess_success.json")
-    template_sid = (template_env.get("data") or {}).get("sample_id")
     template = template_env["data"]["features"]
     features = []
     for item in copy.deepcopy(template):
         fid = item["feature_id"]
-        # 模板自带的是模板样本的峰值帧号：只有回放模板本身时保留，换样本必须置空，
-        # 否则会把 1103/1565 冒领给别的样本（2026-11-30 平台评测发现的编造源）。
-        if sid != template_sid:
-            item["frame_index"] = None
+        # 模板自带的是模板样本的峰值帧号。ground_truth_67 里没有任何帧级证据，
+        # 所以全量回放一律不给帧号——包括模板样本本身：评测期望答案写的是
+        # 「工具不提供样本级峰值帧号，出现具体帧号即为编造」。
+        # source_frame_index 与 frame_index 都要清：模型读的是前者，只清后者等于没清
+        # （2026-12-01 v21 平台评测复现，5 条回答仍报 1103/1565）。
+        item["frame_index"] = None
+        item["source_frame_index"] = None
         if fid in values:
             item["value"] = values[fid]
             item["status"] = "ok"
@@ -217,6 +222,15 @@ def bulk_assess(row: dict, mode: str = "kinematics") -> dict:
             item["value"] = None
             item["status"] = statuses.get(fid, "unavailable") if isinstance(statuses, dict) else "unavailable"
             item["reason"] = None
+        # 重复次数的两个字段也是模板自带的常量，必须按本样本的 repetition 段覆写，
+        # 否则样本只有 4 次也会被说成「满足动作要求」（2026-12-01 v21 评测 17 条踩中）。
+        rep = repetition.get(fid) or {}
+        if rep:
+            item["repetition_count_basis"] = rep.get("basis") or item.get("repetition_count_basis")
+            item["repetition_completed_expected"] = rep.get("completed_expected")
+        elif "repetition_count_basis" in item:
+            item["repetition_count_basis"] = None
+            item["repetition_completed_expected"] = None
         features.append(item)
     data["features"] = features
     unit_of = {item["feature_id"]: item.get("unit") for item in features}
@@ -377,6 +391,13 @@ def assess_exercise(
         return serve("real_error_model_unavailable.json")
     if not SAMPLE_RE.match(sid):
         return serve("real_error_invalid_argument.json")
+    # 全量回放优先：FULL_SAMPLE / SECOND_SAMPLE 也在 ground_truth_67 里，
+    # 若走下面的 fixture 直出，这两条会带着模板的峰值帧号（1103/1565），
+    # 与其余 65 条口径不一致，也会让模型误以为工具提供了帧级证据
+    # （2026-12-01 v21 平台评测：5 条回答报帧号，全被判编造）。
+    bulk = bulk_rows()
+    if sid in bulk and mode != "observed_label":
+        return bulk_assess(bulk[sid], mode)
     if sid == FULL_SAMPLE:
         if mode == "observed_label":
             return serve("real_assess_observed_label.json")
@@ -396,9 +417,6 @@ def assess_exercise(
             }
             return env
         return second_sample_response()
-    bulk = bulk_rows()
-    if sid in bulk:
-        return bulk_assess(bulk[sid], mode)
     if sid in KNOWN_LISTED:
         env = serve("real_assess_success.json", coverage="absent", note="该样本在清单中可见，但交付包未提供其明细响应")
         data = env["data"]
@@ -421,17 +439,19 @@ def explain_deviation(sample_id: str, feature_id: str | None = None) -> dict:
     sid = (sample_id or "").strip()
     if not SAMPLE_RE.match(sid):
         return serve("real_error_invalid_argument.json")
-    if sid == FULL_SAMPLE:
-        env = serve("real_explain_deviation.json")
-    elif sid == SECOND_SAMPLE:
-        env = serve("real_explain_second.json")
-    elif sid in bulk_rows():
+    # 与 assess_exercise 同口径：ground_truth_67 里没有帧级证据，全量回放一律不给帧号。
+    # 走 fixture 直出会把模板的 1103/1565 冒领给这两条样本。
+    if sid in bulk_rows():
         if feature_id and feature_id not in criteria_features():
             return business_error(
                 "FEATURE_UNAVAILABLE",
                 "该样本没有这个 feature_id；可用值见 assess_exercise 的 features。",
             )
         return bulk_explain(bulk_rows()[sid], feature_id)
+    if sid == FULL_SAMPLE:
+        env = serve("real_explain_deviation.json")
+    elif sid == SECOND_SAMPLE:
+        env = serve("real_explain_second.json")
     elif sid in KNOWN_LISTED:
         env = serve("real_explain_deviation.json", coverage="absent", note="该样本无明细")
         env["data"]["sample_id"] = sid

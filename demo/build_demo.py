@@ -34,11 +34,31 @@ def load(name: str):
         return json.load(f)
 
 
+def _strip_frames(env: dict) -> dict:
+    """把帧号字段清空，与 v21 回放服务的实际行为保持一致。
+
+    fixture 是 2026-11-24 从真实服务抓的，当时特征项带 `source_frame_index`
+    （峰值 1103/1565）。回放服务从 v21 起把 `frame_index` 与 `source_frame_index`
+    一律置 None——因为 ground_truth_67 里没有任何帧级证据，给出具体帧号就是编造
+    （见 docs/EVALUATION.md D11）。演示页直接读 fixture，若不在这里同步清掉，
+    页面会显示服务已经不返回的帧号，与「工具不提供帧号」的口径自相矛盾。
+    """
+    data = (env or {}).get("data") or {}
+    for key in ("features", "deviations", "evidence"):
+        for item in data.get(key) or []:
+            if isinstance(item, dict):
+                if "frame_index" in item:
+                    item["frame_index"] = None
+                if "source_frame_index" in item:
+                    item["source_frame_index"] = None
+    return env
+
+
 DATA = {
-    "assess": load("real_assess_success.json"),
+    "assess": _strip_frames(load("real_assess_success.json")),
     "assessLabel": load("real_assess_observed_label.json"),
     "query": load("real_query_criteria.json"),
-    "explain": load("real_explain_deviation.json"),
+    "explain": _strip_frames(load("real_explain_deviation.json")),
     "plan": load("real_plan_session.json"),
     "list": load("real_list_samples.json"),
     "errNotFound": load("real_error_sample_not_found.json"),
@@ -93,6 +113,7 @@ def _load_evolution() -> dict:
 EVOLUTION = _load_evolution()
 
 SID = "Es2-467acf3acb6a8191d6ef"
+SID2 = "Es2-fbab3ba3e46a4ea94233"
 
 SCENARIOS = [
     {
@@ -124,7 +145,7 @@ SCENARIOS = [
         "title": "两条记录并排对照",
         "desc": "plan_session 一次取两条记录的横截面，并自带「可比性提醒」。",
         "steps": [
-            {"tool": "plan_session", "args": {"sample_ids": [SID]}, "resp": "plan"},
+            {"tool": "plan_session", "args": {"sample_ids": [SID, SID2]}, "resp": "plan"},
         ],
         "render": "plan",
     },
@@ -554,7 +575,6 @@ function outAssess(s) {
       <td>${esc(f.display_name || f.feature_id)}</td>
       <td class="num">${fmt(f.value, 3)}</td>
       <td>${esc(f.unit === "degree" ? "°" : f.unit === "count" ? "次" : f.unit)}</td>
-      <td>${f.source_frame_index == null ? "—" : f.source_frame_index}</td>
     </tr>`).join("");
 
   const L = d.observed_label || {};
@@ -586,7 +606,7 @@ function outAssess(s) {
     <h3>其他指标（有数值、无参照）</h3>
     <p>另有 ${others.length} 项特征只报数值，不参与偏离判定：</p>
     <details><summary>展开看这 ${others.length} 项</summary>
-      <table><thead><tr><th>特征</th><th>值</th><th>单位</th><th>帧号</th></tr></thead>
+      <table><thead><tr><th>特征</th><th>值</th><th>单位</th></tr></thead>
       <tbody>${otherRows}</tbody></table>
     </details>
 
