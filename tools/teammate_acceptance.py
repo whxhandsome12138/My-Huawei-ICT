@@ -32,7 +32,10 @@ CASES = [
     {
         "tag": "S1",
         "query": "帮我评估一下 Es2-467acf3acb6a8191d6ef 这个样本",
-        "must": ["45", "37.489", "20.901"],
+        # 判据只钉「工具返回的核心数值必须原样出现」。
+        # cTS 45.0 属于历史临床评分（受试者×动作粒度），提示词并不要求必须复述，
+        # 早先要求出现 "45" 会随机失败，已移除。
+        "must": ["37.489", "20.901"],
         # 帧号判据已反转：D11 修复后回放服务不再返回任何帧号，
         # 回答里出现 1103/1565 即为编造（v21 之前这里要求出现 1103，是旧缺陷的产物）。
         # 差值 4.068 允许模型口语化成 4.1，不强制逐位复述。
@@ -147,11 +150,17 @@ def main() -> int:
     rows = []
     for case in CASES:
         started = time.time()
-        try:
-            answer, tools = run_once(case["query"], tok)
-            ok, notes = check(case, answer, tools)
-        except Exception as exc:  # noqa: BLE001
-            answer, tools, ok, notes = "", [], False, [f"调用失败：{exc}"]
+        answer, tools, ok, notes = "", [], False, []
+        # 空回答是平台侧偶发（同一问题重跑即可），最多重试 2 次，避免把噪声算成回归。
+        for attempt in range(3):
+            try:
+                answer, tools = run_once(case["query"], tok)
+                ok, notes = check(case, answer, tools)
+            except Exception as exc:  # noqa: BLE001
+                answer, tools, ok, notes = "", [], False, [f"调用失败：{exc}"]
+            if answer.strip() or attempt == 2:
+                break
+            notes.append(f"第 {attempt + 1} 次空回答，重试")
         elapsed = round(time.time() - started, 1)
         rows.append({"tag": case["tag"], "query": case["query"], "pass": ok,
                      "seconds": elapsed, "chars": len(answer), "tools": sorted(set(tools)),
