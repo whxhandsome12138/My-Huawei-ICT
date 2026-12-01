@@ -1,0 +1,21 @@
+# 采集质检服务依赖
+#
+# 实测通过的版本（2026-12-01，Python 3.13.5 / Windows 11）：
+#   opencv-python 5.1.0
+#   numpy         2.5.5
+#   mediapipe     1.2.3
+#   mcp           1.30.0
+#
+# 两点必须注意：
+#
+# 1. mediapipe 1.2.x 已经删掉 legacy 的 mp.solutions，只剩 Tasks API
+#    （mediapipe.tasks.python.vision）。所以下面写死 >=1.2，且必须另外下载
+#    .task 模型文件（见 models/README.md 或 download_models.py）。
+#
+# 2. mcp 必须锁在 1.x。2.0 起 FastMCP 改名为 MCPServer，
+#    `from mcp.server.fastmcp import FastMCP` 会直接 ImportError。
+#    这里跟 mcp_server/ 用同一个版本，两个服务的行为保持一致。
+opencv-python>=4.9,<6
+numpy>=1.26,<3
+mediapipe>=1.2,<2
+mcp>=1.30,<2

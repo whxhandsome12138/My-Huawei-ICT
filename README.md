@@ -36,14 +36,37 @@
 
 ---
 
-## 四个部分
+## 五个部分
 
 | 目录 | 是什么 | 给谁用 |
 | :-- | :-- | :-- |
 | [`mcp_server/`](mcp_server/) | MCP 服务，5 个工具：`list_samples` / `assess_exercise` / `explain_deviation` / `query_criteria` / `plan_session` | 想让任何一个 MCP 客户端（Nexent、Claude、自研 Agent）接进来的人 |
+| [`capture_mcp/`](capture_mcp/) | 采集质检 MCP，2 个工具：`check_video_capture` / `check_image_posture` | 想让用户自己拍视频/照片进来、先判断素材能不能用的人 |
 | [`ontology/`](ontology/) | 本体 `ontology.ttl` + 特征实例 + SHACL 约束，管「不许说什么」 | 关心可解释性与合规的人 |
-| [`skills/`](skills/) | 5 个 Nexent 技能（S1–S5），管「应该怎么说」 | 用 Nexent 搭智能体的人 |
+| [`skills/`](skills/) | 6 个 Nexent 技能（S1–S6），管「应该怎么说」 | 用 Nexent 搭智能体的人 |
 | [`demo/`](demo/) | 单文件演示页，双击即开，把一次完整调用链摆出来 | 什么都不想装、只想看一眼的人 |
+
+### 采集质检是干什么的
+
+评估内核只能吃别人已经做好的 `JointPosition_*.csv`。用户拿手机拍一段，进不了这条流水线。
+`capture_mcp` 补的是**入口那一段**：判断素材本身能不能用，不能就告诉他怎么重拍。
+
+它回答七个问题——亮度、清晰度、稳定性、人体是否完整入镜、人体占画面比例、分辨率、时长，
+然后给一句「能用 / 凑合 / 用不了」和三到六条具体重拍建议。
+
+它**不**评动作质量、**不**产运动学数值、**不**和 Kinect 三维角度比较。单目相机拍出来的二维读数
+和 Kinect 的三维骨架不是一回事，这个边界在 `capture_core.py` 的 `DISCLAIMER` 里写死了，
+提示词和技能里也各写了一遍。
+
+```bash
+cd capture_mcp
+python -m venv .venv && .venv\Scripts\pip install -r requirements.txt
+.venv\Scripts\python download_models.py   # 两个 .task 模型，约 14.5 MB，不进 Git
+.venv\Scripts\python server.py --port 9702
+# SSE: http://127.0.0.1:9702/sse
+.venv\Scripts\python selftest_core.py     # 17 项内核断言
+.venv\Scripts\python selfcheck.py --port 9702   # 21 项端到端断言
+```
 
 ---
 
