@@ -35,13 +35,12 @@
 
 所以：**它不在 67 段队列里，但服务端仍然会给一个 `partial` 的评估结果**。演示时如果被问到「这条为什么能评」，答案是「能评，但质量位是 partial，数值仅供复核」——不要说它「不合格被拒绝」。
 
-## 四、重复次数话术（v1.0.2 起有字段可依）
+## 四、本页不覆盖的话题
 
-服务端在 `repetition_count_left/right` 上新增两个字段，提示词规则四不再需要模型自己猜：
+本页只讲错误码与失败话术。下列问题不属于错误处理：
 
-| 字段 | 取值 | 含义 |
-| :-- | :-- | :-- |
-| `repetition_completed_expected` | `true` / `false` / `null` | 计数是否达到论文要求的 5 次（`null` 表示这一项没算出来） |
-| `repetition_count_basis` | `peak_count_vs_expected` / `descriptive_only` | 计数口径：与论文 5 次直接可比 / 只作描述、不据此下结论 |
-
-实测两条：`Es2-467acf...` 左右各 6 次、`completed=true`（应说「满足 5 次，计数偏多，可能多计 1–2 次」）；`Es2-fbab3b...` 左 5 次 `true`、右 4 次 `false`（应说「右侧少于要求的 5 次，可能是录制提前结束或峰值漏检」）。
+- 重复次数与「是否达标」的判断 → [LABELS_AND_REFERENCE.md](LABELS_AND_REFERENCE.md)
+- 历史评分粒度、能否预测评分 → [LABELS_AND_REFERENCE.md](LABELS_AND_REFERENCE.md)
+- 参照人群规模与样本外原则 → [LABELS_AND_REFERENCE.md](LABELS_AND_REFERENCE.md)
+- 偏离值的计算过程 → [DEVIATION.md](DEVIATION.md)
+- 入组队列的筛选过程 → [COHORT_67.md](COHORT_67.md)

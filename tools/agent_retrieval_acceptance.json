@@ -3,30 +3,30 @@
     "tag": "A1",
     "query": "torso_tilt_left_range 37.489 是怎么算出来的？",
     "expect": "DEVIATION",
-    "seconds": 9.0,
+    "seconds": 12.6,
     "event_kinds": {
       "conversation_created": 1,
-      "tool": 2,
+      "tool": 3,
       "execution_logs": 2,
       "other": 1,
       "agent_new_run": 2,
       "step_count": 2,
       "model_attempt_control": 4,
-      "model_output_thinking": 62,
+      "model_output_thinking": 103,
       "parse": 1,
       "token_count": 2,
-      "final_answer": 320
+      "final_answer": 361
     },
     "search_hits": 0,
-    "answer_chars": 614,
+    "answer_chars": 620,
     "mentions_expect": false,
-    "answer_head": "你问的 `torso_tilt_left_range 37.489` 这个数，本次工具没有返回，我不能替它解释或推算。\n\n关于「左侧躯干倾角活动范围」这个特征，判定口径里能确认的是：\n\n- **单位**：度（degree）\n- **性质**：派生指标（derived_engineering），由论文 Capecci et al. 2019, IEEE TNSRE 27(7):1436-1448, "
+    "answer_head": "你问的 37.489 度这个数，本轮工具没有返回，我不能确认它出自哪条记录，也不能替它补算。\n\n能说清的是这个特征本身怎么来的：\n\n**定义**\n左侧躯干倾角活动范围（torso_tilt_left_range）由左肩（ShoulderLeft）与左髋（HipLeft）两点连成的躯干线计算，单位是度。它属于派生指标，依据 Capecci et al. 2019, IEEE TNSRE 27(7):"
   },
   {
     "tag": "A2",
     "query": "重复次数怎么判断是否达标？",
     "expect": "LABELS",
-    "seconds": 26.7,
+    "seconds": 5.4,
     "event_kinds": {
       "conversation_created": 1,
       "tool": 2,
@@ -35,39 +35,35 @@
       "agent_new_run": 2,
       "step_count": 2,
       "model_attempt_control": 4,
-      "model_output_thinking": 46,
+      "model_output_thinking": 42,
       "parse": 1,
       "token_count": 2,
-      "final_answer": 346
+      "final_answer": 251
     },
     "search_hits": 0,
-    "answer_chars": 644,
+    "answer_chars": 454,
     "mentions_expect": false,
-    "answer_head": "**结论**：重复次数是否达标，看的是评估结果里的 `repetition_completed_expected` 这个判定位，而不是拿计数去和某个阈值硬比。\n\n**依据**（判定口径来源：Capecci et al. 2019, IEEE TNSRE 27(7):1436-1448, p. 1441, section II.D）：\n\n- 该动作的标准要求是连续做 5 次，这是论文里写明的动作要求"
+    "answer_head": "判断重复次数是否达标，看评估结果里的 **`repetition_completed_expected`** 这个判定位，不要拿计数去和某个阈值硬比。\n\n- **为 true**：完成次数满足动作要求。\n- **为 false**：峰值计数与要求不符。这时按计数偏多或偏少分别说明——偏多可能是多计 1–2 次，偏少可能是录制提前结束或峰值漏检；不下“多做了一个／少做了”的结论。\n- **为 nul"
   },
   {
     "tag": "A3",
     "query": "质量位 partial 的样本能不能出结论？",
     "expect": "LABELS",
-    "seconds": 34.7,
+    "seconds": 26.1,
     "event_kinds": {
       "conversation_created": 1,
-      "tool": 2,
-      "execution_logs": 2,
+      "tool": 1,
+      "execution_logs": 1,
       "other": 1,
       "agent_new_run": 2,
-      "step_count": 2,
-      "model_attempt_control": 4,
-      "model_output_thinking": 27,
-      "parse": 1,
-      "card": 1,
-      "search_content": 1,
-      "token_count": 2,
-      "final_answer": 281
+      "step_count": 1,
+      "model_attempt_control": 2,
+      "final_answer": 169,
+      "token_count": 1
     },
-    "search_hits": 1,
-    "answer_chars": 505,
+    "search_hits": 0,
+    "answer_chars": 305,
     "mentions_expect": false,
-    "answer_head": "可以出结论，但要降级表述。\n\n**结论**：质量位 partial 的记录可以评估、可以给描述性结论，但只能说“数值仅供复核”，不能当成合格记录来用。\n\n**依据**：\n- 服务端质量门是三档（pass / partial / rejected）：有效帧比 ≥ 0.40 且帧数够，就给 partial，仍然会返回评估结果[[a1]][[a3]]。\n- 所以 partial 不等于“被拒绝”，也不等"
+    "answer_head": "可以出结论，但要降级表述。\n\n**结论**：质量位为 partial 的样本可以给出描述性结论，但只能作为“数值仅供复核”的参考，不能当作合格记录使用。\n\n**依据**：\n- partial 表示记录质量存在瑕疵，评估仍可进行，但结论的确定性要下调。\n- 如果 partial 是因为特征缺项，需要明示“仅 N/17 项有数值”，缺的部分不能补齐，也不能用其他数据推断。\n- 如果同时没有参照分布，特"
   }
 ]

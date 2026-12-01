@@ -34,6 +34,29 @@
 | 预测评分为 X | 不预测评分（`predicted_score=null`） |
 | 本次动作得分 45 | 该受试者该动作的历史总分为 45（受试者×动作粒度） |
 
+### 重复次数：字段与话术
+
+服务端在 `repetition_count_left/right` 上给了两个字段，**不要靠模型自己数**：
+
+| 字段 | 取值 | 含义 |
+| :-- | :-- | :-- |
+| `repetition_completed_expected` | `true` / `false` / `null` | 计数是否达到论文要求的 5 次（`null` = 这一项没算出来） |
+| `repetition_count_basis` | `peak_count_vs_expected` / `descriptive_only` | 与论文 5 次直接可比 / 只作描述、不据此下结论 |
+
+判断顺序：先看 `repetition_count_basis`——是 `descriptive_only` 就只说次数、不下「够不够」的结论；是 `peak_count_vs_expected` 再读 `repetition_completed_expected`，`true` 说「达到要求的 5 次」，`false` 说「少于要求的 5 次」，`null` 说「本次未计算」。
+
+实测两条：`Es2-467acf...` 左右各 6 次、`completed=true`（应说「满足 5 次，计数偏多，可能多计 1–2 次」）；`Es2-fbab3b...` 左 5 次 `true`、右 4 次 `false`（应说「右侧少于要求的 5 次，可能是录制提前结束或峰值漏检」）。
+
+### 质量位 `partial` 的边界
+
+`partial` 的含义是**本次评估有特征缺项或参照缺失**，不等于样本被拒绝、也不等于数据不合格：
+
+- 可以报已返回的特征数值，同时说明「仅 N/17 项有数值」；
+- 不能据此下「功能恢复 / 未恢复」「好转 / 恶化」这类结论，也不能拿其他样本的数值补齐缺项；
+- 只有质量位是 `rejected`（帧数或有效帧比未过门）时才不给结论。
+
+判断依据看 `quality.status` 与 `feature_status`，不要自己从帧数反推。
+
 ## 第二部分：参照分布与样本外原则（B4）
 
 ### 数字
