@@ -16,5 +16,12 @@ if not defined PYW (
 )
 
 cd /d "%~dp0" || exit /b 2
-"%PYW%" forward.py --listen-port %FWD_LISTEN% --target %FWD_TARGET% %* >> forward.log 2>&1
+rem With no arguments fall back to the env defaults; with arguments trust the
+rem caller (the watchdog passes -ForwardPort/-ForwardTarget in). Never append
+rem both, or the log shows every flag twice.
+if "%~1"=="" (
+  "%PYW%" forward.py --listen-port %FWD_LISTEN% --target %FWD_TARGET% >> forward.log 2>&1
+) else (
+  "%PYW%" forward.py %* >> forward.log 2>&1
+)
 exit /b 0

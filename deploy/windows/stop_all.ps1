@@ -1,12 +1,13 @@
 ﻿# 聊愈有方 · 一键停止（本机部分）
 #   - 先停掉看门狗任务（否则它 5 分钟内又会把服务拉起来）
-#   - 关掉 3300 转发、9701 演示页、9700 MCP
+#   - 关掉 3300 转发、9702 采集质检、9701 演示页、9700 MCP
 #   - 正常关机虚拟机（soft），超时再强关
 #
 # 用 停止Nexent.bat 调它就行。参数：-KeepVm 只停本机服务，虚拟机留着自己关。
 
 param(
     [int]$McpPort = 9700,
+    [int]$CapturePort = 9702,
     [int]$DemoPort = 9701,
     [int]$ForwardPort = 3300,
     [switch]$KeepVm
@@ -59,6 +60,7 @@ if ($task) {
 # ---------- 2. 停本机服务 ----------
 Log '[2/3] 关闭本机服务…'
 Stop-Listener $ForwardPort '3300 转发'
+Stop-Listener $CapturePort '采集质检'
 Stop-Listener $DemoPort    '演示页'
 Stop-Listener $McpPort     'MCP 服务'
 

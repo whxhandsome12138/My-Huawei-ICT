@@ -1,7 +1,7 @@
 ﻿# 聊愈有方 · 一键启动（本机部分）
-#   - 确保看门狗计划任务处于启用状态（每 5 分钟保活 9700/9701）
+#   - 确保看门狗计划任务处于启用状态（每 5 分钟保活 9700/9702/9701/3300）
 #   - 起虚拟机并等 Nexent(3000) 就绪
-#   - 起 MCP 服务(9700) + 演示页(9701)
+#   - 起 MCP 服务(9700) + 采集质检(9702) + 演示页(9701)
 #   - 起 3300 转发（Nexent 的 3000 映射到宿主 3300，方便别人访问）
 #
 # 用 启动Nexent.bat 调它就行，一般不用直接跑。
@@ -11,6 +11,7 @@ param(
     [switch]$SkipVm,
     [switch]$NoBrowser,
     [int]$McpPort = 9700,
+    [int]$CapturePort = 9702,
     [int]$DemoPort = 9701,
     [int]$ForwardPort = 3300,
     [string]$ForwardTarget = '192.168.138.128:3000'
@@ -85,8 +86,8 @@ $task = Get-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue
 if (-not $task) {
     Log '[1/4] 注册看门狗任务…'
     & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $WinDir 'install_watchdog.ps1') `
-        -ScriptPath (Join-Path $WinDir 'watchdog.ps1') -McpPort $McpPort -DemoPort $DemoPort `
-        -ForwardPort $ForwardPort -ForwardTarget $ForwardTarget | Out-Null
+        -ScriptPath (Join-Path $WinDir 'watchdog.ps1') -McpPort $McpPort -CapturePort $CapturePort `
+        -DemoPort $DemoPort -ForwardPort $ForwardPort -ForwardTarget $ForwardTarget | Out-Null
 } else {
     if ($task.State -eq 'Disabled') {
         Enable-ScheduledTask -TaskName $TaskName | Out-Null
@@ -115,14 +116,16 @@ if ($SkipVm) {
     }
 }
 
-# ---------- 3. MCP + 演示页 + 3300 转发 ----------
-Log '[3/4] 检查 MCP / 演示页 / 转发…'
+# ---------- 3. MCP + 采集质检 + 演示页 + 3300 转发 ----------
+Log '[3/4] 检查 MCP / 采集质检 / 演示页 / 转发…'
 & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $WinDir 'watchdog.ps1') `
-    -McpPort $McpPort -DemoPort $DemoPort -ForwardPort $ForwardPort | Out-Null
+    -McpPort $McpPort -CapturePort $CapturePort -DemoPort $DemoPort -ForwardPort $ForwardPort | Out-Null
 Start-Sleep -Seconds 3
 $mcpOk  = Test-Port '127.0.0.1' $McpPort
+$capOk  = Test-Port '127.0.0.1' $CapturePort
 $demoOk = Test-Port '127.0.0.1' $DemoPort
 Log ("      MCP {0}: {1}" -f $McpPort, $(if ($mcpOk) { 'OK' } else { '未起来' })) $(if ($mcpOk) { 'Green' } else { 'Red' })
+Log ("      采集质检 {0}: {1}" -f $CapturePort, $(if ($capOk) { 'OK' } else { '未起来' })) $(if ($capOk) { 'Green' } else { 'Red' })
 Log ("      演示页 {0}: {1}" -f $DemoPort, $(if ($demoOk) { 'OK' } else { '未起来' })) $(if ($demoOk) { 'Green' } else { 'Red' })
 $fwdOk = Test-Port '127.0.0.1' $ForwardPort
 Log ("      转发 {0}: {1}" -f $ForwardPort, $(if ($fwdOk) { 'OK' } else { '未起来（虚拟机没开时属正常）' })) $(if ($fwdOk) { 'Green' } else { 'Yellow' })
@@ -153,6 +156,7 @@ Log '------------------------------------------------' 'Cyan'
 Log ("  Nexent      : http://{0}:{1}" -f $Guest, $GuestPort) 'White'
 Log ("  Nexent 转发 : http://127.0.0.1:{0}" -f $ForwardPort) 'White'
 Log ("  MCP (SSE)   : http://127.0.0.1:{0}/sse" -f $McpPort) 'White'
+Log ("  采集质检SSE : http://127.0.0.1:{0}/sse" -f $CapturePort) 'White'
 Log ("  演示页      : http://127.0.0.1:{0}/" -f $DemoPort) 'White'
 Log ("  本机地址    : {0}" -f ($ips -join '  ')) 'DarkGray'
 Log '  停止全部：运行「停止Nexent.bat」' 'DarkGray'

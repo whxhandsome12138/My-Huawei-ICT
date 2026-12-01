@@ -1,4 +1,4 @@
-# Bring the whole demo stack up on Windows: MCP server + static demo page (+ optional TCP forward).
+﻿# Bring the whole demo stack up on Windows: MCP server + static demo page (+ optional TCP forward).
 # ASCII only on purpose: PowerShell 5.1 mis-parses UTF-8 .ps1 files without a BOM.
 #
 #   powershell -NoProfile -ExecutionPolicy Bypass -File boot.ps1 -RepoRoot "D:\code\My-Huawei-ICT"

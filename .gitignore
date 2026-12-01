@@ -51,3 +51,11 @@ dist/*.zip
 mcp_server/reports/
 *.log
 demo_try.log
+
+# 采集质检：模型二进制与样本视频走下载脚本 / Release，不进仓库
+capture_mcp/models/*.task
+capture_mcp/samples/*.mp4
+capture_mcp/samples/*.avi
+capture_mcp/selftest_out/
+capture_mcp/*.log
+capture_mcp/_probe_sharpness.py

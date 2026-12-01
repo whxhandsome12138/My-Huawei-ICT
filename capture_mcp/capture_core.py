@@ -1,0 +1,386 @@
+# -*- coding: utf-8 -*-
+"""采集质量检测内核（视频 / 图片）。
+
+定位：**只做采集质量与拍摄引导，不产出任何运动学数值特征**。
+数值特征仍然只能由经过验证的 Kinect 运动学管线（mcp_server）给出。
+
+所以本模块的每一项指标都是「关于这段素材能不能用」的判断，不是关于受试者动作好坏的判断。
+"""
+from __future__ import annotations
+
+import math
+import os
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+import cv2
+import numpy as np
+
+SCHEMA_VERSION = "capture-1.0"
+
+DISCLAIMER = (
+    "本结果只评估素材本身是否适合用于动作评估（亮度、清晰度、稳定性、人体是否完整入镜），"
+    "不评估受试者的动作质量，也不产生产生任何运动学角度或评分。"
+    "结论不能用于诊断、疗效判断或治疗处方。"
+)
+
+# 关键点索引（MediaPipe Pose 33 点标准）
+LM = {
+    "left_shoulder": 11, "right_shoulder": 12,
+    "left_elbow": 13, "right_elbow": 14,
+    "left_wrist": 15, "right_wrist": 16,
+    "left_hip": 23, "right_hip": 24,
+    "left_knee": 25, "right_knee": 26,
+    "left_ankle": 27, "right_ankle": 28,
+    "nose": 0,
+}
+CORE = ("left_shoulder", "right_shoulder", "left_hip", "right_hip")
+
+# 阈值：集中放在这里，方便按真实素材回填
+TH = {
+    "brightness": {"reject_low": 40.0, "warn_low": 60.0, "warn_high": 200.0, "reject_high": 235.0},
+    # 清晰度用「640 宽灰度的 |Laplacian| 99.5 分位」，不用方差：
+    # 方差会被大片平坦背景（白墙、天空）稀释，导致对焦正常的画面被误判为模糊。
+    "sharpness": {"reject": 8.0, "warn": 25.0},
+    "stability": {"reject": 0.12, "warn": 0.05},           # 相邻采样帧的归一化平均绝对差
+    "pose_coverage": {"reject": 0.50, "warn": 0.80},       # 肩髋四点可见的采样帧占比
+    "frame_height_ratio": {"reject": 0.45, "pass": 0.55},  # 人体框高 / 画面高
+    "resolution": {"reject_min_side": 360, "warn_min_side": 480},
+    "duration_s": {"reject_short": 5.0, "warn_short": 8.0, "warn_long": 180.0},
+}
+
+_MODEL_DIR = Path(__file__).resolve().parent / "models"
+_LANDMARKER = None
+
+
+def _landmarker():
+    """惰性加载 PoseLandmarker（lite 优先，full 兜底）。"""
+    global _LANDMARKER
+    if _LANDMARKER is not None:
+        return _LANDMARKER
+    from mediapipe.tasks.python import BaseOptions
+    from mediapipe.tasks.python import vision
+
+    for name in ("pose_landmarker_full.task", "pose_landmarker_lite.task"):
+        path = _MODEL_DIR / name
+        if path.exists():
+            opts = vision.PoseLandmarkerOptions(
+                base_options=BaseOptions(model_asset_path=str(path)),
+                running_mode=vision.RunningMode.IMAGE,
+                num_poses=1,
+                min_pose_detection_confidence=0.4,
+                min_pose_presence_confidence=0.4,
+            )
+            _LANDMARKER = vision.PoseLandmarker.create_from_options(opts)
+            return _LANDMARKER
+    raise FileNotFoundError(
+        f"未找到姿态模型，请把 pose_landmarker_lite.task 放到 {_MODEL_DIR}"
+    )
+
+
+def _detect(frame_bgr: np.ndarray) -> dict[str, tuple[float, float, float]] | None:
+    """返回 {关节名: (x_px, y_px, visibility)}，没有检测到返回 None。"""
+    import mediapipe as mp
+
+    rgb = cv2.cvtColor(frame_bgr, cv2.COLOR_BGR2RGB)
+    image = mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb)
+    res = _landmarker().detect(image)
+    if not res.pose_landmarks:
+        return None
+    h, w = frame_bgr.shape[:2]
+    lms = res.pose_landmarks[0]
+    out = {}
+    for name, idx in LM.items():
+        lm = lms[idx]
+        out[name] = (float(lm.x) * w, float(lm.y) * h, float(lm.visibility))
+    return out
+
+
+# ---------------------------------------------------------------- 基础指标
+
+def probe(path: str | os.PathLike) -> dict[str, Any]:
+    cap = cv2.VideoCapture(str(path))
+    if not cap.isOpened():
+        raise ValueError(f"无法打开视频：{path}")
+    info = {
+        "width": int(cap.get(cv2.CAP_PROP_FRAME_WIDTH)),
+        "height": int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT)),
+        "fps": round(float(cap.get(cv2.CAP_PROP_FPS)) or 0.0, 3),
+        "n_frames": int(cap.get(cv2.CAP_PROP_FRAME_COUNT)),
+    }
+    cap.release()
+    info["duration_s"] = round(info["n_frames"] / info["fps"], 2) if info["fps"] else None
+    return info
+
+
+def _gray_small(frame: np.ndarray, width: int = 640) -> np.ndarray:
+    h, w = frame.shape[:2]
+    if w == width:
+        return cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+    return cv2.cvtColor(cv2.resize(frame, (width, int(h * width / w))), cv2.COLOR_BGR2GRAY)
+
+
+def frame_quality(frame: np.ndarray) -> dict[str, float]:
+    g = _gray_small(frame)
+    lap = np.abs(cv2.Laplacian(g, cv2.CV_64F))
+    return {
+        "brightness": round(float(g.mean()), 2),
+        "contrast": round(float(g.std()), 2),
+        "sharpness": round(float(np.percentile(lap, 99.5)), 2),
+        "sharpness_var": round(float(lap.var()), 2),
+    }
+
+
+def _sample_frames(cap: cv2.VideoCapture, n: int) -> list[np.ndarray]:
+    total = int(cap.get(cv2.CAP_PROP_FRAME_COUNT)) or 0
+    if total <= 0:
+        frames = []
+        while True:
+            ok, f = cap.read()
+            if not ok:
+                break
+            frames.append(f)
+            if len(frames) >= n:
+                break
+        return frames
+    idxs = np.linspace(0, max(total - 1, 0), num=min(n, total), dtype=int)
+    out = []
+    for i in idxs:
+        cap.set(cv2.CAP_PROP_POS_FRAMES, int(i))
+        ok, f = cap.read()
+        if ok:
+            out.append(f)
+    return out
+
+
+def _stability(frames: list[np.ndarray]) -> float | None:
+    """相邻采样帧的归一化平均绝对差（0 = 完全静止）。"""
+    if len(frames) < 2:
+        return None
+    diffs = []
+    prev = None
+    for f in frames:
+        g = _gray_small(f, 320).astype(np.float32) / 255.0
+        if prev is not None:
+            diffs.append(float(np.abs(g - prev).mean()))
+        prev = g
+    return round(float(np.mean(diffs)), 4) if diffs else None
+
+
+# ---------------------------------------------------------------- 视频检测
+
+def assess_video(path: str | os.PathLike, sample_n: int = 12) -> dict[str, Any]:
+    info = probe(path)
+    cap = cv2.VideoCapture(str(path))
+    frames = _sample_frames(cap, sample_n)
+    cap.release()
+    if not frames:
+        raise ValueError(f"视频没有可读帧：{path}")
+
+    q = [frame_quality(f) for f in frames]
+    brightness = round(float(np.median([x["brightness"] for x in q])), 2)
+    sharpness = round(float(np.median([x["sharpness"] for x in q])), 2)
+    stability = _stability(frames)
+
+    det = [_detect(f) for f in frames]
+    hit = [d for d in det if d and all(d[k][2] >= 0.5 for k in CORE)]
+    coverage = round(len(hit) / len(frames), 3)
+
+    ratio = None
+    if hit:
+        ratios = []
+        for d in hit:
+            ys = [d[k][1] for k in det[0].keys() if d[k][2] >= 0.5]
+            if ys:
+                ratios.append((max(ys) - min(ys)) / info["height"])
+        ratio = round(float(np.median(ratios)), 3) if ratios else None
+
+    checks = _judge_video(info, brightness, sharpness, stability, coverage, ratio)
+    return {
+        "kind": "video",
+        "video": info,
+        "metrics": {
+            "brightness": brightness,
+            "sharpness": sharpness,
+            "stability": stability,
+            "pose_coverage": coverage,
+            "frame_height_ratio": ratio,
+            "frames_sampled": len(frames),
+        },
+        "checks": checks,
+        "verdict": _verdict(checks),
+        "disclaimer": DISCLAIMER,
+    }
+
+
+def _judge_video(info, brightness, sharpness, stability, coverage, ratio) -> list[dict]:
+    checks = []
+
+    def add(name, level, value, msg, hint):
+        checks.append({"name": name, "level": level, "value": value,
+                       "message": msg, "suggestion": hint})
+
+    t = TH["brightness"]
+    if brightness < t["reject_low"]:
+        add("brightness", "reject", brightness, f"画面过暗（亮度 {brightness}）",
+            "换到光线充足的地方，避免背光或只开一盏侧灯")
+    elif brightness < t["warn_low"]:
+        add("brightness", "warn", brightness, f"画面偏暗（亮度 {brightness}）",
+            "把正面光源打开，亮度建议 60–200")
+    elif brightness > t["reject_high"]:
+        add("brightness", "reject", brightness, f"画面过曝（亮度 {brightness}）",
+            "避开正对窗户或强光，减少逆光")
+    elif brightness > t["warn_high"]:
+        add("brightness", "warn", brightness, f"画面偏亮（亮度 {brightness}）", "适当遮挡强光")
+    else:
+        add("brightness", "pass", brightness, f"亮度合适（{brightness}）", "")
+
+    s = TH["sharpness"]
+    # 画面过暗时拉普拉斯读数不可靠，不据此判「模糊」，交给亮度项去报
+    if brightness < t["reject_low"]:
+        add("sharpness", "warn", sharpness, f"画面过暗，清晰度无法可靠判断（{sharpness}）",
+            "先解决光线问题再复拍")
+    elif sharpness < s["reject"]:
+        add("sharpness", "reject", sharpness, f"画面模糊（清晰度 {sharpness}）",
+            "重新对焦，手机不要贴得太近，避免运动模糊")
+    elif sharpness < s["warn"]:
+        add("sharpness", "warn", sharpness, f"画面偏糊（清晰度 {sharpness}）", "固定手机或使用三脚架")
+    else:
+        add("sharpness", "pass", sharpness, f"画面清晰（{sharpness}）", "")
+
+    if stability is None:
+        add("stability", "warn", None, "无法评估稳定性（采样帧不足）", "至少录 5 秒")
+    else:
+        st = TH["stability"]
+        if stability > st["reject"]:
+            add("stability", "reject", stability, f"画面抖动明显（{stability}）",
+                "把手机固定在支架上，或让拍摄者靠墙站稳")
+        elif stability > st["warn"]:
+            add("stability", "warn", stability, f"画面略有晃动（{stability}）", "建议固定机位")
+        else:
+            add("stability", "pass", stability, f"画面稳定（{stability}）", "")
+
+    pc = TH["pose_coverage"]
+    if coverage < pc["reject"]:
+        add("pose_coverage", "reject", coverage,
+            f"大部分时间没检测到完整的人（{coverage:.0%} 的采样帧可见肩髋）",
+            "退后到能拍到全身（含脚踝），并让受试者站在画面中央")
+    elif coverage < pc["warn"]:
+        add("pose_coverage", "warn", coverage,
+            f"人体时有时无（{coverage:.0%} 的采样帧可见肩髋）",
+            "固定机位，避免受试者走出画面")
+    else:
+        add("pose_coverage", "pass", coverage, f"人体持续可见（{coverage:.0%}）", "")
+
+    if ratio is None:
+        add("framing", "warn", None, "无法评估构图", "确保全身入镜")
+    elif ratio < TH["frame_height_ratio"]["reject"]:
+        add("framing", "reject", ratio, f"人体在画面中占比过小（{ratio:.0%}）",
+            "靠近一些，让身体占画面的 55% 以上")
+    elif ratio < TH["frame_height_ratio"]["pass"]:
+        add("framing", "warn", ratio, f"人体偏小（{ratio:.0%}）", "可以再靠近一点")
+    else:
+        add("framing", "pass", ratio, f"构图合适（占用画面 {ratio:.0%}）", "")
+
+    short_side = min(info["width"], info["height"])
+    if short_side < TH["resolution"]["reject_min_side"]:
+        add("resolution", "reject", short_side, f"分辨率过低（短边 {short_side}px）", "至少 480p，推荐 720p")
+    elif short_side < TH["resolution"]["warn_min_side"]:
+        add("resolution", "warn", short_side, f"分辨率偏低（短边 {short_side}px）", "推荐 720p 以上")
+    else:
+        add("resolution", "pass", short_side, f"分辨率足够（短边 {short_side}px）", "")
+
+    d = info.get("duration_s")
+    if d is None:
+        add("duration", "warn", None, "无法读取时长", "录制 10 秒左右")
+    elif d < TH["duration_s"]["reject_short"]:
+        add("duration", "reject", d, f"时长过短（{d}s）", "完整做完 3 次动作，约 10–20 秒")
+    elif d < TH["duration_s"]["warn_short"]:
+        add("duration", "warn", d, f"时长偏短（{d}s）", "建议录到 10 秒以上")
+    elif d > TH["duration_s"]["warn_long"]:
+        add("duration", "warn", d, f"时长过长（{d}s）", "只录需要评估的那一段")
+    else:
+        add("duration", "pass", d, f"时长合适（{d}s）", "")
+    return checks
+
+
+# ---------------------------------------------------------------- 图片检测
+
+def assess_image(path: str | os.PathLike) -> dict[str, Any]:
+    img = cv2.imread(str(path))
+    if img is None:
+        raise ValueError(f"无法读取图片：{path}")
+    h, w = img.shape[:2]
+    q = frame_quality(img)
+    det = _detect(img)
+
+    checks = []
+    posture = {}
+    if det is None:
+        checks.append({"name": "person", "level": "reject", "value": False,
+                       "message": "没有检测到人体", "suggestion": "让人站在画面中央，全身入镜"})
+    else:
+        ls, rs = det["left_shoulder"], det["right_shoulder"]
+        lh, rh = det["left_hip"], det["right_hip"]
+        nose = det["nose"]
+        visible = all(det[k][2] >= 0.5 for k in CORE)
+        checks.append({"name": "person", "level": "pass" if visible else "warn",
+                       "value": visible,
+                       "message": "检测到人体" if visible else "肩髋关键点不够清晰",
+                       "suggestion": "" if visible else "避免宽松深色衣服，光线均匀些"})
+
+        if visible:
+            shoulder_w = math.hypot(rs[0] - ls[0], rs[1] - ls[1])
+            posture = {
+                "shoulder_tilt_deg": round(_tilt(ls, rs), 2),
+                "hip_tilt_deg": round(_tilt(lh, rh), 2),
+                "head_lateral_offset_ratio": round(
+                    ((nose[0] - (ls[0] + rs[0]) / 2) / shoulder_w), 3) if shoulder_w > 1 else None,
+                "trunk_lean_deg": round(_trunk_lean(lh, rh, ls, rs), 2),
+                "shoulder_width_px": round(shoulder_w, 1),
+            }
+            posture["camera_note"] = (
+                "以上为**单张照片的二维投影**读数，只有在「正面、水平、与受试者等高的机位」下才可比；"
+                "它与 Kinect 三维运动学角度不是同一个量，不能直接比较。"
+            )
+            posture["disclaimer"] = DISCLAIMER
+    return {
+        "kind": "image",
+        "image": {"width": w, "height": h},
+        "metrics": q,
+        "checks": checks,
+        "posture": posture,
+        "verdict": _verdict(checks),
+        "disclaimer": DISCLAIMER,
+    }
+
+
+def _tilt(a: tuple, b: tuple) -> float:
+    """两点连线相对水平线的夹角（度），向右上为正。"""
+    return math.degrees(math.atan2(-(b[1] - a[1]), (b[0] - a[0])))
+
+
+def _trunk_lean(lh, rh, ls, rs) -> float:
+    """躯干中轴相对竖直线的夹角（度），右倾为正。"""
+    hx, hy = (lh[0] + rh[0]) / 2, (lh[1] + rh[1]) / 2
+    sx, sy = (ls[0] + rs[0]) / 2, (ls[1] + rs[1]) / 2
+    return math.degrees(math.atan2(sx - hx, hy - sy))
+
+
+def _verdict(checks: list[dict]) -> str:
+    levels = {c["level"] for c in checks}
+    if "reject" in levels:
+        return "reject"
+    if "warn" in levels:
+        return "warn"
+    return "pass"
+
+
+if __name__ == "__main__":  # 手工试跑
+    import json
+    import sys
+
+    target = sys.argv[1] if len(sys.argv) > 1 else ""
+    fn = assess_image if target.lower().endswith((".png", ".jpg", ".jpeg")) else assess_video
+    print(json.dumps(fn(target), ensure_ascii=False, indent=2))

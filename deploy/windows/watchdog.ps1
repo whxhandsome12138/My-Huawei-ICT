@@ -1,4 +1,5 @@
-# Keep the MCP server, the demo page and the 3300 forwarder alive.
+﻿# Keep the MCP server, the capture-quality MCP server, the demo page and the
+# 3300 forwarder alive.
 # Registered by install_watchdog.ps1.
 # ASCII only on purpose (PowerShell 5.1 + BOM-less UTF-8 = parse errors).
 #
@@ -17,6 +18,7 @@
 param(
     [string]$RepoRoot = (Split-Path (Split-Path $PSScriptRoot -Parent) -Parent),
     [int]$McpPort = 9700,
+    [int]$CapturePort = 9702,
     [int]$DemoPort = 9701,
     [int]$ForwardPort = 3300,
     [string]$ForwardTarget = '192.168.138.128:3000'
@@ -115,6 +117,7 @@ function Ensure([int]$port, [string]$bat, [string]$label, [string]$pattern, [str
     }
 }
 
-Ensure $McpPort     (Join-Path $Here 'launch_mcp.bat')     'mcp    ' 'server.py'     "$McpPort"
-Ensure $DemoPort    (Join-Path $Here 'launch_demo.bat')    'demo   ' 'demo\serve.py' "$DemoPort"
-Ensure $ForwardPort (Join-Path $Here 'launch_forward.bat') 'forward' 'forward.py'   "--listen-port $ForwardPort --target $ForwardTarget"
+Ensure $McpPort     (Join-Path $Here 'launch_mcp.bat')     'mcp    ' "--port $McpPort"     "$McpPort"
+Ensure $CapturePort (Join-Path $Here 'launch_capture.bat') 'capture' "--port $CapturePort" "$CapturePort"
+Ensure $DemoPort    (Join-Path $Here 'launch_demo.bat')    'demo   ' "--port $DemoPort"    "$DemoPort"
+Ensure $ForwardPort (Join-Path $Here 'launch_forward.bat') 'forward' "--listen-port $ForwardPort" "--listen-port $ForwardPort --target $ForwardTarget"
