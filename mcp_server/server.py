@@ -192,6 +192,11 @@ def bulk_assess(row: dict, mode: str = "kinematics") -> dict:
     else:
         data["observed_label"] = None
     data["predicted_score"] = None
+    # diagnostics 同样是模板样本的常量（frame_rate_hz=30.303、dropped_interval_ratio=0.0012），
+    # ground_truth_67 里没有逐样本的 diagnostics，覆写不了就置空——
+    # 留着等于让模型把模板样本的帧率当成这条记录的帧率说出来
+    # （2026-12-02 v26 平台评测复现：1 条回答报了 30.303 Hz）。
+    data["diagnostics"] = None
     data["reference"] = {
         "reference_version": "es2-ref-1",
         "method": "per_subject_median_then_distribution",

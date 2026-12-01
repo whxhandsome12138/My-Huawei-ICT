@@ -28,6 +28,7 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import json
+import math
 import re
 import statistics
 import sys
@@ -35,6 +36,9 @@ from pathlib import Path
 
 NUMBER = re.compile(r"(?<![0-9A-Za-z_.\-])(-?\d[\d,]*(?:\.\d+)?)\s*(%)?")
 GLOBAL_ALLOWED = {0.0, 1.0, 2.0, 3.0, 2019.0, 2026.0}  # 话术小数字（「1–2 次」「三条偏离」）、论文年份
+# 质量门与复测建议里的阈值：技能里写的是 valid_frame_ratio < 0.9 提示复测，
+# 回答会说「有效率低于 90%」，90 是技能自带的判据，不是样本数据，不该算编造。
+THRESHOLD_ALLOWED = {40.0, 50.0, 60.0, 80.0, 90.0, 0.4, 0.5, 0.6, 0.8, 0.9}
 
 
 def load_ground_truth(path: Path) -> dict[str, dict]:
@@ -88,7 +92,7 @@ def numbers_in(text: str) -> list[tuple[float, bool]]:
 
 
 def allowed_values(row: dict, question: str) -> set[float]:
-    allowed = set(GLOBAL_ALLOWED)
+    allowed = set(GLOBAL_ALLOWED) | set(THRESHOLD_ALLOWED)
     for key in ("cTS", "cPO", "cCF"):
         value = (row.get("observed_label") or {}).get(key)
         if isinstance(value, (int, float)):
@@ -118,10 +122,22 @@ def allowed_values(row: dict, question: str) -> set[float]:
 
 
 def matches(value: float, allowed: set[float]) -> bool:
+    """数字是否能在底稿里找到依据。
+
+    除了直接比对，还接受两种合法写法：
+    - 取整：「底稿 26.47，回答写 26.5 或 26」属表达精度不同，不是编造。
+    - 上界：「三项差值都在 1.6 度以内」，1.6 是 1.547 向上取一位，是区间表述不是新数据。
+    """
     for candidate in allowed:
         tolerance = 0.05 if abs(candidate) >= 1 else 0.005
         if abs(value - candidate) <= tolerance:
             return True
+        for digits in (0, 1, 2):
+            if abs(value - round(candidate, digits)) <= tolerance:
+                return True
+        for digits in (0, 1):
+            if abs(value - math.ceil(abs(candidate) * 10 ** digits) / 10 ** digits) <= tolerance:
+                return True
     return False
 
 
