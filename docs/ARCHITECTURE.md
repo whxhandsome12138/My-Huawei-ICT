@@ -104,18 +104,25 @@ python tools/validate_ontology.py            # good 应 conforms=True，bad 应 
 素材（本机路径或 http(s) 直链）
    ↓  check_video_capture / check_image_posture      ← 判定，数值可复现
 亮度 / 清晰度 / 稳定性 / 人体占比 / 分辨率 / 时长
-   ↓  analyze_video / analyze_image                  ← 描述，只用于「画面里是什么」
-画面内容
+   ↓  analyze_video / analyze_image / analyze_audio  ← 描述，只用于「画面里是什么」
+画面内容 / 语音转写
 ```
 
 两条线分工明确，不互相替代：
 
 | | 质检工具（自建 MCP） | 多模态工具（平台内置） |
 | :-- | :-- | :-- |
-| 回答什么 | 能不能用，差在哪一项 | 画面里有什么 |
+| 回答什么 | 能不能用，差在哪一项 | 画面里有什么、说了什么 |
 | 输出 | 结构化数值 + `verdict` | 自然语言 |
 | 可复现 | 同一文件永远同一结果 | 同一文件两次可能不同 |
 | 用途 | 当门禁、当重拍依据 | 当补充说明 |
+
+**多模态模型怎么配**：平台按槽位取模型，`vlm` → 图片、`vlm3` → 视频、
+**`vlm4` → 音频**（见 `backend/management/services/agent/preparation/tools.py`
+的 `AnalyzeAudioTool` 分支）。三个槽位各需单独绑定，缺一个对应工具就拿不到模型，
+表现为「音频理解模型未配置」。本仓库用 SiliconFlow 的两个模型覆盖：
+`Qwen/Qwen3-VL-8B-Instruct`（图片）与 `Qwen/Qwen3-Omni-30B-A3B-Instruct`
+（视频 + 音频各建一条记录）。
 
 **为什么质检不用 VLM**：「亮度 47.77 低于阈值 60」必须能被复核，
 VLM 的观感无法写进判定。所以质检走 OpenCV + MediaPipe Tasks 本地计算，
