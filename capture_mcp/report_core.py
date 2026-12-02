@@ -352,7 +352,19 @@ def _clinician_md(media: list[dict], entries: list[dict], observations: list[str
         missing.append("没有视频 → 无法评估稳定性、人体覆盖与时长。")
     if not any(m.get("kind") == "image" for m in media):
         missing.append("没有照片 → 无二维体态读数。")
-    missing.append("没有 Es2 记录编号 → 本报告不含 17 项运动学特征，不能与 Kinect 三维角度比较。")
+    if not (locate or {}).get("found"):
+        # 只有真的没定位到才写这句。以前无条件写「没有 Es2 记录编号」，
+        # 于是给了编号、第 1 节也定位成功时，报告自己打自己的脸。
+        if (sample_id or "").strip():
+            missing.append(
+                f"编号 `{sample_id.strip()}` 没有在 KIMORE 队列里定位到 → "
+                "本报告不含 17 项运动学特征，不能与 Kinect 三维角度比较。"
+            )
+        else:
+            missing.append(
+                "没有 Es2 记录编号 → 本报告不含 17 项运动学特征，"
+                "不能与 Kinect 三维角度比较。"
+            )
     for x in missing:
         L.append(f"- {x}")
     L.append("")

@@ -290,12 +290,21 @@ def main() -> int:
               "结果定位" in lclin
               and "JointPosition011214_103845.csv" in lclin
               and lclin.find("结果定位") < lclin.find("素材清单"),
-              "节次顺序或路径缺失")
+              "节次顺序或路径缺失", fail_only=True)
         check("定位：给出同批分位（百分位是描述性的）",
               "cTS 在队列中的百分位" in lclin and "不代表正常/异常" in lclin)
         check("定位：编号对不上 → found=false 但报告仍产出（不拦）",
               (res["rep_bad_id"].get("data") or {}).get("locate", {}).get("found") is False
               and res["rep_bad_id"].get("status") in ("ok", "partial"))
+
+        # 「缺失项」那节不能自相矛盾：第 1 节已按编号定位成功时，
+        # 第 9 节还写「没有 Es2 记录编号」就是报告自己打自己的脸。
+        lbad = (res["rep_bad_id"].get("data") or {}).get("clinician", {}).get("markdown", "")
+        check("定位：定位成功时不写「没有 Es2 记录编号」",
+              "结果定位" in lclin and "没有 Es2 记录编号" not in lclin)
+        check("定位：编号查不到时缺失项如实说明（且不回退成「没有编号」）",
+              "没有在 KIMORE 队列里定位到" in lbad
+              and "没有 Es2 记录编号" not in lbad)
 
         # ---- 居家版详细建议（v1.3 新增）
         rv = res["rep_video"].get("data") or {}
