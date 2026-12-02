@@ -17,7 +17,9 @@ import re
 from datetime import datetime
 from typing import Any
 
-SCHEMA_VERSION = "report-1.0"
+import advice_core as ac
+
+SCHEMA_VERSION = "report-1.1"
 
 DISCLAIMER = (
     "本报告只描述素材本身能否用于动作评估，以及训练者自述与画面中可观察到的现象；"
@@ -126,7 +128,8 @@ def _threshold_table(thresholds: dict | None) -> list[dict]:
 
 def _clinician_md(media: list[dict], entries: list[dict], observations: list[str],
                   narrative: str, thresholds: list[dict], overall: str,
-                  transcript: str = "") -> str:
+                  transcript: str = "", locate: dict | None = None,
+                  sample_id: str = "") -> str:
     L: list[str] = []
     n = 0
 
@@ -140,6 +143,106 @@ def _clinician_md(media: list[dict], entries: list[dict], observations: list[str
     L.append("")
     L.append(f"生成时间：{datetime.now().strftime('%Y-%m-%d %H:%M')}")
     L.append("")
+
+    # 康复师最先要知道「这份数据是哪条、能不能用、在同批里处于什么位置」，
+    # 所以定位节放在素材清单之前。
+    if locate is not None:
+        head("结果定位（这份数据在库里的哪一部分）")
+        if not locate.get("found"):
+            L.append(f"编号 `{sample_id or '（未提供）'}` **无法定位到数据库**。")
+            L.append("")
+            for x in locate.get("notes") or []:
+                L.append(f"- {x}")
+            L.append("")
+        else:
+            w = locate.get("where") or {}
+            if w:
+                L.append("**数据集内位置**（可直接按路径去翻原始文件）：")
+                L.append("")
+                L.append("| 层级 | 值 |")
+                L.append("| --- | --- |")
+                L.append(f"| 数据集 | {w.get('dataset') or '—'} |")
+                L.append(f"| 集合 | {w.get('collection_cn') or w.get('collection') or '—'} |")
+                L.append(f"| 分组 | {w.get('group_cn') or w.get('group') or '—'} |")
+                L.append(f"| 受试者 | `{w.get('subject') or '—'}` |")
+                L.append(f"| 录制批次 | `{w.get('trial') or '—'}` |")
+                L.append(f"| 动作 | {w.get('exercise') or '—'} |")
+                L.append(f"| 是否在 67 段队列 | {'是' if w.get('in_cohort_67') else '否'} |")
+                L.append("")
+                files = w.get("files") or {}
+                if files:
+                    L.append("**原始文件**（相对 `Kimore/` 根目录）：")
+                    L.append("")
+                    L.append("| 文件类型 | 路径 |")
+                    L.append("| --- | --- |")
+                    label = {
+                        "JointPosition": "关节位置（骨架，特征从这里算）",
+                        "JointOrientation": "关节朝向（四元数）",
+                        "TimeStamp": "时间戳（单位 100 ns，30 fps）",
+                        "ClinicalAssessment": "临床评分（cTS/cPO/cCF 来源）",
+                        "SuppInfo": "补充信息表",
+                    }
+                    for k in ("JointPosition", "JointOrientation", "TimeStamp",
+                              "ClinicalAssessment", "SuppInfo"):
+                        if k in files:
+                            L.append(f"| {label.get(k, k)} | `{files[k]}` |")
+                    L.append("")
+
+            c = locate.get("cohort") or {}
+            if c:
+                L.append("**在同批 67 段中的位置**：")
+                L.append("")
+                L.append("| 项目 | 值 |")
+                L.append("| --- | --- |")
+                L.append(f"| 队列规模 | {c.get('n_cohort')} 段 |")
+                L.append(f"| 质量位 | {c.get('quality_status') or '—'} |")
+                L.append(f"| 帧数 / 有效帧 | {c.get('n_frames')} / {c.get('valid_frames')}"
+                         f"（有效比 {c.get('valid_frame_ratio')}） |")
+                lab = c.get("observed_label") or {}
+                if lab:
+                    L.append(f"| 历史临床评分 | cTS {lab.get('cTS')} ｜ cPO {lab.get('cPO')}"
+                             f" ｜ cCF {lab.get('cCF')} |")
+                if c.get("cts_percentile") is not None:
+                    dist = c.get("cts_distribution") or {}
+                    L.append(f"| cTS 在队列中的百分位 | {c['cts_percentile']}%"
+                             f"（队列中位 {dist.get('median')}，"
+                             f"四分位 {dist.get('p25')}–{dist.get('p75')}，"
+                             f"范围 {dist.get('min')}–{dist.get('max')}） |")
+                if c.get("reference_n_subjects"):
+                    L.append(f"| 参照人群 | {c['reference_n_subjects']} 名其他受试者 |")
+                rep = c.get("repetition") or {}
+                if rep:
+                    side_cn = {"left": "左侧", "right": "右侧"}
+                    parts = []
+                    for k, v in rep.items():
+                        if isinstance(v, dict):
+                            done = v.get("completed_expected")
+                            mark = "达标" if done is True else ("未达标" if done is False else "不判定")
+                            side = side_cn.get(k.replace("repetition_count_", ""), k)
+                            parts.append(f"{side} {v.get('count')} 次（{mark}）")
+                    if parts:
+                        L.append(f"| 重复次数 | {'；'.join(parts)} |")
+                L.append("")
+
+                ranks = c.get("feature_ranks") or {}
+                if ranks:
+                    L.append("**关键特征在队列中的分位**（百分位越低表示越靠近队列低端）：")
+                    L.append("")
+                    L.append("| 特征 | 本记录值 | 百分位 | 队列 p25 | 队列中位 | 队列 p75 |")
+                    L.append("| --- | --- | --- | --- | --- | --- |")
+                    for fid, r in ranks.items():
+                        d = r.get("distribution") or {}
+                        L.append(f"| `{fid}` | {r.get('value')} | {r.get('percentile')}%"
+                                 f" | {d.get('p25')} | {d.get('median')} | {d.get('p75')} |")
+                    L.append("")
+                    L.append("> 百分位是**描述性**的：它只说这条记录在同批 67 段里排在哪，"
+                             "不代表正常/异常，也不构成诊断阈值。")
+                    L.append("")
+
+            for x in locate.get("notes") or []:
+                L.append(f"- {x}")
+            if locate.get("notes"):
+                L.append("")
 
     head("素材清单")
     if not media:
@@ -262,12 +365,33 @@ def _clinician_md(media: list[dict], entries: list[dict], observations: list[str
 
 
 def _layperson_md(media: list[dict], entries: list[dict], observations: list[str],
-                  narrative: str, overall: str, transcript: str = "") -> str:
+                  narrative: str, overall: str, transcript: str = "",
+                  advice: dict | None = None) -> tuple[str, str]:
+    """返回 (完整居家版, 仅「由康复师版派生」的测量段落)。
+
+    第二部分用于一致性校验：建议段落里的数字（「2–3 米」「1080p」）是操作说明，
+    不是测量值，不应该要求它们出现在康复师版里。把校验范围收窄到真正的
+    「换说法不换数字」部分，规则才有意义。
+    """
     L: list[str] = []
+    M: list[str] = []   # measured：只放派生自康复师版的段落
     L.append("## 报告二 · 居家训练者版（同一份数据的另一种说法）")
     L.append("")
     L.append("> 这份报告和上面那份说的是同一批数字，只是换成人话。数字一个都没改。")
     L.append("")
+
+    flags = (advice or {}).get("red_flags") or []
+    if flags:
+        L.append("### ⚠ 先看这一段")
+        L.append("")
+        L.append("你说的这些情况里，有 **需要当面查体** 的信号：")
+        L.append("")
+        for f in flags:
+            L.append(f"- {f}")
+        L.append("")
+        L.append("**这几条出现时，不要自己练，先去医院骨科或康复科就诊。**"
+                 "下面关于素材和训练的话都可以先放一放，先把这个搞清楚。")
+        L.append("")
 
     L.append("### 一句话")
     L.append("")
@@ -281,12 +405,36 @@ def _layperson_md(media: list[dict], entries: list[dict], observations: list[str
     if entries:
         L.append("### 逐项看")
         L.append("")
+        M.append("### 逐项看")
+        M.append("")
         for e in entries:
             name = NAME_LAY.get(e["name"], e["name"])
             word = LEVEL_WORD.get(e["level"], e["level"])
             hint = e["suggestion"] or "这一项不用改"
-            L.append(f"- **{e['prefix']}{name}**：{word}。{e['message']} → {hint}")
+            line = f"- **{e['prefix']}{name}**：{word}。{e['message']} → {hint}"
+            L.append(line)
+            M.append(line)
         L.append("")
+        M.append("")
+
+    fix = (advice or {}).get("fix") or []
+    if fix:
+        L.append("### 怎么改：一步一步来")
+        L.append("")
+        L.append("下面这几组是按你这份素材的实际情况挑出来的，不用全做，"
+                 "**从上往下做完第一条，再重拍一次**，通常就够了。")
+        L.append("")
+        L.extend(fix)
+
+    posture = (advice or {}).get("posture") or []
+    if posture:
+        L.append("### 从这张照片里量到的")
+        L.append("")
+        L.extend(posture)
+        # 体态读数段是纯派生的（数字都来自康复师版），纳入校验
+        M.append("### 从这张照片里量到的")
+        M.append("")
+        M.extend(posture)
 
     if transcript and transcript.strip():
         L.append("### 你说的话（我听到的）")
@@ -309,6 +457,32 @@ def _layperson_md(media: list[dict], entries: list[dict], observations: list[str
         L.append("> " + narrative.strip().replace("\n", "\n> "))
         L.append("")
 
+    cues = (advice or {}).get("cues") or []
+    if cues:
+        L.append("### 你说的这几件事，值得当面讲给康复师")
+        L.append("")
+        for c in cues:
+            L.append(f"- **{c['label']}**：{c['why']}")
+        L.append("")
+
+    safe = (advice or {}).get("safe") or []
+    if safe:
+        L.append("### 在见到康复师之前，先做这几件安全的事")
+        L.append("")
+        L.append("这些**不是训练方案**，是「不会让情况变糟」的日常处理：")
+        L.append("")
+        for s in safe:
+            L.append(f"- {s}")
+        L.append("")
+
+    ask = (advice or {}).get("ask") or []
+    if ask:
+        L.append("### 面诊时可以直接照着问")
+        L.append("")
+        for i, q in enumerate(ask, 1):
+            L.append(f"{i}. {q}")
+        L.append("")
+
     L.append("### 这份东西不能做什么")
     L.append("")
     L.append("- 不能当诊断：我看不到你的骨头、肌肉和疼痛来源。")
@@ -317,14 +491,18 @@ def _layperson_md(media: list[dict], entries: list[dict], observations: list[str
     L.append("")
     L.append("### 下一步")
     L.append("")
-    L.append("把这份报告（尤其是第一份里的数字和判定）带给**正规康复师**，由他面诊后决定你该怎么练。"
-             "如果你愿意，也可以按上面的建议重拍一次素材，我再帮你看拍得合不合格。")
-    return "\n".join(L)
+    L.append("**带着这份报告（尤其是第一份里的数字和判定）去正规康复师那里做面诊**，"
+             "由他查体后决定你该怎么练。上面那些建议是让你在面诊前少走弯路，"
+             "不是让你替代面诊。")
+    L.append("")
+    L.append("如果你愿意，也可以按「怎么改」那一节重拍一次素材，我再帮你看拍得合不合格。")
+    return "\n".join(L), "\n".join(M)
 
 
 def build(media: list[dict], observations: list[str] | None = None,
           narrative: str = "", thresholds: dict | None = None,
-          transcript: str = "") -> dict[str, Any]:
+          transcript: str = "", locate: dict | None = None,
+          sample_id: str = "") -> dict[str, Any]:
     """生成双份报告。
 
     media: 每项是 capture_core 的结果加上 label/kind/resolution/duration/size_h/sha256。
@@ -346,24 +524,60 @@ def build(media: list[dict], observations: list[str] | None = None,
         overall = "absent"
 
     th_rows = _threshold_table(thresholds)
-    clin = _clinician_md(media, entries, observations, narrative, th_rows, overall, transcript)
-    lay = _layperson_md(media, entries, observations, narrative, overall, transcript)
+    advice = ac.build_advice(entries, media, narrative, transcript, overall)
+    clin = _clinician_md(media, entries, observations, narrative, th_rows, overall,
+                         transcript, locate=locate, sample_id=sample_id)
+    lay, lay_measured = _layperson_md(media, entries, observations, narrative, overall,
+                                      transcript, advice=advice)
 
-    clin_nums, lay_nums = _numbers(clin), _numbers(lay)
-    leaked = sorted(lay_nums - clin_nums, key=lambda x: (len(x), x))
+    # 一致性校验只比对「测量派生段落」：建议里的「2–3 米」「1080p」是操作说明，
+    # 不是测量值，不应要求它们出现在康复师版。
+    clin_nums = _numbers(clin)
+    leaked = sorted(_numbers(lay_measured) - clin_nums, key=lambda x: (len(x), x))
     return {
         "schema_version": SCHEMA_VERSION,
         "kind": "dual_report",
         "overall": overall,
         "media_count": len(media),
         "entry_count": len(entries),
+        "sample_id": sample_id or "",
+        "locate": _locate_brief(locate),
+        "advice": {
+            "priority": advice["priority"],
+            "red_flags": advice["red_flags"],
+            "fix_groups": len([x for x in advice["fix"] if x.startswith("**")]),
+            "cue_labels": [c["label"] for c in advice["cues"]],
+            "no_prescription": True,
+            "note": "建议只覆盖素材整改、就诊前安全事项与面诊提问，不含动作、组数、时长、频次。",
+        },
         "clinician": {"title": "康复师版", "markdown": clin, "chars": len(clin)},
         "layperson": {"title": "居家训练者版", "markdown": lay, "chars": len(lay),
                       "derived_from": "clinician"},
         "consistency": {
             "ok": not leaked,
             "layperson_only_numbers": leaked,
-            "rule": "居家版出现的每个数字都必须能在康复师版里找到（换说法不换数字）",
+            "rule": "居家版测量段落出现的每个数字都必须能在康复师版里找到（换说法不换数字）",
         },
         "disclaimer": DISCLAIMER,
+    }
+
+
+def _locate_brief(locate: dict | None) -> dict:
+    """给调用方一个轻量摘要，避免把整份定位结果塞进对话上下文。"""
+    if not locate:
+        return {"found": False, "reason": "未提供样本编号"}
+    if not locate.get("found"):
+        return {"found": False, "reason": locate.get("reason") or "无法定位"}
+    w = locate.get("where") or {}
+    c = locate.get("cohort") or {}
+    return {
+        "found": True,
+        "collection": w.get("collection"),
+        "group": w.get("group"),
+        "subject": w.get("subject"),
+        "trial": w.get("trial"),
+        "in_cohort_67": w.get("in_cohort_67"),
+        "quality_status": c.get("quality_status"),
+        "cts_percentile": c.get("cts_percentile"),
+        "reference_n_subjects": c.get("reference_n_subjects"),
     }

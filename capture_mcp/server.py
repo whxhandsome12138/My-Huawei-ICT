@@ -31,6 +31,7 @@ import os
 import re
 import sys
 import uuid
+from datetime import datetime
 from pathlib import Path
 from typing import Annotated, Any
 
@@ -39,12 +40,20 @@ from mcp.server.fastmcp import FastMCP
 
 import capture_core as cc
 import report_core as rc
+import locate_core as lc
+import pdf_core as pc
 
 SERVER_NAME = "capture-quality-check"
 SCHEMA_VERSION = cc.SCHEMA_VERSION
 VIDEO_EXT = {".mp4", ".avi", ".mov", ".mkv", ".m4v", ".webm"}
 IMAGE_EXT = {".png", ".jpg", ".jpeg", ".bmp", ".webp"}
 AUDIO_EXT = {".wav", ".mp3", ".m4a", ".aac", ".ogg", ".flac"}
+
+# 报告 PDF 落在 media_share/reports/ 下，由 tools/media_server.py（9703）只读暴露，
+# 这样智能体把链接发给用户就能直接点开，不用另起服务、也不用把 PDF 塞进对话。
+REPORT_DIR = Path(os.environ.get("REPORT_DIR")
+                  or (Path(__file__).resolve().parent.parent / "media_share" / "reports"))
+MEDIA_BASE_URL = (os.environ.get("MEDIA_BASE_URL") or "http://192.168.138.1:9703").rstrip("/")
 
 mcp = FastMCP(
     SERVER_NAME,
@@ -368,14 +377,57 @@ def _media_item(path: str, origin: dict, kind: str, sample_n: int) -> dict:
     return result
 
 
+def _emit_pdfs(report: dict, sample_id: str) -> tuple[dict, list[str]]:
+    """把两份 markdown 各渲染成 PDF，返回 (pdf 字段, warnings)。
+
+    PDF 只是 markdown 的排版结果，内容一字不改。浏览器不可用时降级：
+    仍然返回 markdown，并明确告诉调用方「这次没有 PDF」。
+    """
+    warnings: list[str] = []
+    stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    tag = re.sub(r"[^A-Za-z0-9_-]", "", sample_id or "")[:24] or "report"
+    REPORT_DIR.mkdir(parents=True, exist_ok=True)
+
+    out: dict[str, Any] = {"available": False, "files": []}
+    for key, suffix, title, sub in (
+        ("clinician", "clinician", "康复师版报告", "采集质量、结果定位与可核查数据"),
+        ("layperson", "layperson", "居家训练者版报告", "同一批数据的通俗说明与就诊前建议"),
+    ):
+        block = report[key]
+        name = f"{tag}_{suffix}_{stamp}.pdf"
+        dest = REPORT_DIR / name
+        try:
+            info = pc.md_to_pdf(
+                block["markdown"], dest, title=title, subtitle=sub,
+                footer="聊愈有方 · 本报告不构成诊断，不替代面诊",
+            )
+            out["available"] = True
+            out["files"].append({
+                "kind": key,
+                "name": name,
+                "bytes": info["bytes"],
+                "url": f"{MEDIA_BASE_URL}/reports/{name}",
+                "elapsed_ms": info["elapsed_ms"],
+            })
+            block["pdf"] = out["files"][-1]
+        except pc.PdfUnavailable as exc:
+            warnings.append(f"{title} PDF 未生成：{exc}")
+            block["pdf"] = None
+        except Exception as exc:  # noqa: BLE001
+            warnings.append(f"{title} PDF 渲染失败：{type(exc).__name__}: {exc}")
+            block["pdf"] = None
+    return out, warnings
+
+
 @mcp.tool(
     name="dual_report",
     description=(
         "根据用户给的素材（视频/照片，本机绝对路径或 http(s) 直链）和自述，"
-        "生成两份报告：一份给康复师（含实测读数、判定阈值、缺失项，可核查），"
-        "一份给居家训练者（同一批数字换成人话，结尾建议去正规康复师面诊）。"
+        "生成两份报告并各输出一份 PDF：一份给康复师（结果在数据库中的定位、"
+        "实测读数、判定阈值、缺失项，可核查），一份给居家训练者（同一批数字换成人话，"
+        "含素材整改步骤、就诊前安全事项、面诊提问清单，结尾建议去正规康复师面诊）。"
         "两份报告的数字由同一份数据派生，不会出现居家版有、康复师版没有的数字。"
-        "只做采集质量与现象描述，不产出运动学角度、评分或诊断。"
+        "只做采集质量与现象描述，不产出运动学角度、评分或诊断，也不开训练处方。"
     ),
 )
 def dual_report(
@@ -383,6 +435,9 @@ def dual_report(
     video_path_or_url: str = "",
     image_path_or_url: str = "",
     transcript: str = "",
+    sample_id: Annotated[str, Field(
+        description="可选，Es2- 开头的 KIMORE 记录编号；给了就会在康复师版里"
+                    "加入数据库定位与同批分位")] = "",
     observations: Annotated[list[str] | None, Field(
         description="视觉语言模型对画面的描述，原样引用，不参与判定")] = None,
     sample_n: Annotated[int, Field(ge=4, le=40)] = 12,
@@ -433,14 +488,25 @@ def dual_report(
         narrative=narrative or "",
         thresholds=cc.TH,
         transcript=transcript or "",
+        locate=lc.locate(sample_id) if (sample_id or "").strip() else None,
+        sample_id=(sample_id or "").strip(),
     )
     if not media:
         warnings.append("本轮没有素材，报告里没有任何实测数据，只有自述。")
+    if (sample_id or "").strip() and not report["locate"].get("found"):
+        warnings.append(f"编号 {sample_id.strip()} 没能定位到数据库，报告里没有结果定位一节。")
     if not report["consistency"]["ok"]:
         warnings.append(
             "居家版出现了康复师版没有的数字："
             + ", ".join(report["consistency"]["layperson_only_numbers"])
         )
+
+    pdf, pdf_warnings = _emit_pdfs(report, (sample_id or "").strip())
+    warnings.extend(pdf_warnings)
+    report["pdf"] = pdf
+    if not pdf["available"]:
+        warnings.append("本次未生成 PDF，两份报告的 markdown 正文仍可直接使用。")
+
     status = {"pass": "ok", "warn": "partial", "reject": "rejected"}.get(report["overall"], "partial")
     return _envelope(status, report, None, warnings)
 

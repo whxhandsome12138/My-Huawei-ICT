@@ -44,6 +44,7 @@ ALLOWED = {
     ".aac": "audio/aac",
     ".ogg": "audio/ogg",
     ".flac": "audio/flac",
+    ".pdf": "application/pdf",
 }
 
 

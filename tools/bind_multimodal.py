@@ -25,6 +25,10 @@ AGENT_ID = 3
 # 要绑上的多模态工具（tool_id -> 名字，名字仅用于打印）
 WANT = {3: "analyze_image", 5: "analyze_video", 2: "analyze_audio"}
 
+# 自建 MCP 新增的工具不会自动进入 enabled_tool_ids，要显式补。
+# 47 = dual_report（v1.3 起带数据库定位与 PDF 输出）
+EXTRA = {47: "dual_report"}
+
 
 def token() -> str:
     return open(os.path.join(TMP, "nexent_tok.txt"), encoding="ascii").read().strip()
@@ -88,9 +92,10 @@ def main() -> int:
     print("现有工具:", tool_ids)
     print("现有技能:", skill_ids)
 
-    new_ids = list(dict.fromkeys(tool_ids + list(WANT)))
+    new_ids = list(dict.fromkeys(tool_ids + list(WANT) + list(EXTRA)))
     added = [t for t in new_ids if t not in tool_ids]
-    print("将新增工具:", [(t, WANT.get(t, "?")) for t in added] or "（已全部绑定）")
+    names = {**WANT, **EXTRA}
+    print("将新增工具:", [(t, names.get(t, "?")) for t in added] or "（已全部绑定）")
 
     if not args.apply:
         return 0
@@ -133,7 +138,7 @@ def main() -> int:
         f"/agent/{AGENT_ID}/publish",
         data={
             "version_name": vname,
-            "release_note": "接入图片/视频/音频理解：analyze_image + analyze_video + analyze_audio，与自建采集质检 45/46 并存",
+            "release_note": "双份报告升级：康复师版加数据库定位与同批分位，居家版加素材整改与就诊前建议，两份各输出 PDF",
         },
         method="POST",
     )

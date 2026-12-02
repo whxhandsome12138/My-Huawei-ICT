@@ -1,0 +1,1222 @@
+{
+ "dataset": "KIMORE",
+ "entries": {
+  "Es2-07160939c33f16854941": {
+   "collection": "CG",
+   "files": {
+    "ClinicalAssessment": "Kimore/CG/NotExpert/NE_ID11/Es2/Label/ClinicalAssessment_NE_ID11.xlsx",
+    "JointOrientation": "Kimore/CG/NotExpert/NE_ID11/Es2/Raw/JointOrientation110616_105304.csv",
+    "JointPosition": "Kimore/CG/NotExpert/NE_ID11/Es2/Raw/JointPosition110616_105304.csv",
+    "SuppInfo": "Kimore/CG/NotExpert/NE_ID11/Es2/Label/SuppInfo_NE_ID11.xlsx",
+    "TimeStamp": "Kimore/CG/NotExpert/NE_ID11/Es2/Raw/TimeStamp110616_105304.csv"
+   },
+   "group": "NotExpert",
+   "in_cohort_67": true,
+   "sample_id": "Es2-07160939c33f16854941",
+   "subject": "NE_ID11",
+   "trial": "110616_105304"
+  },
+  "Es2-099f0f68b24e82697bc2": {
+   "collection": "CG",
+   "files": {
+    "ClinicalAssessment": "Kimore/CG/Expert/E_ID12/Es2/Label/ClinicalAssessment_E_ID12.xlsx",
+    "JointOrientation": "Kimore/CG/Expert/E_ID12/Es2/Raw/JointOrientation011214_105527.csv",
+    "JointPosition": "Kimore/CG/Expert/E_ID12/Es2/Raw/JointPosition011214_105527.csv",
+    "SuppInfo": "Kimore/CG/Expert/E_ID12/Es2/Label/SuppInfo_E_ID12.xlsx",
+    "TimeStamp": "Kimore/CG/Expert/E_ID12/Es2/Raw/TimeStamp011214_105527.csv"
+   },
+   "group": "Expert",
+   "in_cohort_67": true,
+   "sample_id": "Es2-099f0f68b24e82697bc2",
+   "subject": "E_ID12",
+   "trial": "011214_105527"
+  },
+  "Es2-09b278a33674f1f1e1b9": {
+   "collection": "CG",
+   "files": {
+    "ClinicalAssessment": "Kimore/CG/NotExpert/NE_ID10/Es2/Label/ClinicalAssessment_NE_ID10.xlsx",
+    "JointOrientation": "Kimore/CG/NotExpert/NE_ID10/Es2/Raw/JointOrientation070616_105408.csv",
+    "JointPosition": "Kimore/CG/NotExpert/NE_ID10/Es2/Raw/JointPosition070616_105408.csv",
+    "SuppInfo": "Kimore/CG/NotExpert/NE_ID10/Es2/Label/SuppInfo_NE_ID10.xlsx",
+    "TimeStamp": "Kimore/CG/NotExpert/NE_ID10/Es2/Raw/TimeStamp070616_105408.csv"
+   },
+   "group": "NotExpert",
+   "in_cohort_67": true,
+   "sample_id": "Es2-09b278a33674f1f1e1b9",
+   "subject": "NE_ID10",
+   "trial": "070616_105408"
+  },
+  "Es2-0a7905ca36feb4d56e0b": {
+   "collection": "CG",
+   "files": {
+    "ClinicalAssessment": "Kimore/CG/NotExpert/NE_ID21/Es2/Label/ClinicalAssessment_NE_ID21.xlsx",
+    "JointOrientation": "Kimore/CG/NotExpert/NE_ID21/Es2/Raw/JointOrientation050216_150917.csv",
+    "JointPosition": "Kimore/CG/NotExpert/NE_ID21/Es2/Raw/JointPosition050216_150917.csv",
+    "SuppInfo": "Kimore/CG/NotExpert/NE_ID21/Es2/Label/SuppInfo_NE_ID21.xlsx",
+    "TimeStamp": "Kimore/CG/NotExpert/NE_ID21/Es2/Raw/TimeStamp050216_150917.csv"
+   },
+   "group": "NotExpert",
+   "in_cohort_67": true,
+   "sample_id": "Es2-0a7905ca36feb4d56e0b",
+   "subject": "NE_ID21",
+   "trial": "050216_150917"
+  },
+  "Es2-0d5d0dda396b7b86b463": {
+   "collection": "GPP",
+   "files": {
+    "ClinicalAssessment": "Kimore/GPP/Parkinson/P_ID12/Es2/Label/ClinicalAssessment_P_ID12.xlsx",
+    "JointOrientation": "Kimore/GPP/Parkinson/P_ID12/Es2/Raw/JointOrientation011214_120100.csv",
+    "JointPosition": "Kimore/GPP/Parkinson/P_ID12/Es2/Raw/JointPosition011214_120100.csv",
+    "SuppInfo": "Kimore/GPP/Parkinson/P_ID12/Es2/Label/SuppInfo_P_ID12.xlsx",
+    "TimeStamp": "Kimore/GPP/Parkinson/P_ID12/Es2/Raw/TimeStamp011214_120100.csv"
+   },
+   "group": "Parkinson",
+   "in_cohort_67": true,
+   "sample_id": "Es2-0d5d0dda396b7b86b463",
+   "subject": "P_ID12",
+   "trial": "011214_120100"
+  },
+  "Es2-0ef7b0ad23ef4f7dd523": {
+   "collection": "CG",
+   "files": {
+    "ClinicalAssessment": "Kimore/CG/NotExpert/NE_ID5/Es2/Label/ClinicalAssessment_NE_ID5.xlsx",
+    "JointOrientation": "Kimore/CG/NotExpert/NE_ID5/Es2/Raw/JointOrientation240415_112325.csv",
+    "JointPosition": "Kimore/CG/NotExpert/NE_ID5/Es2/Raw/JointPosition240415_112325.csv",
+    "SuppInfo": "Kimore/CG/NotExpert/NE_ID5/Es2/Label/SuppInfo_NE_ID5.xlsx",
+    "TimeStamp": "Kimore/CG/NotExpert/NE_ID5/Es2/Raw/TimeStamp240415_112325.csv"
+   },
+   "group": "NotExpert",
+   "in_cohort_67": true,
+   "sample_id": "Es2-0ef7b0ad23ef4f7dd523",
+   "subject": "NE_ID5",
+   "trial": "240415_112325"
+  },
+  "Es2-12ad55f4c10a215711f4": {
+   "collection": "GPP",
+   "files": {
+    "ClinicalAssessment": "Kimore/GPP/Parkinson/P_ID14/Es2/Label/ClinicalAssessment_P_ID14.xlsx",
+    "JointOrientation": "Kimore/GPP/Parkinson/P_ID14/Es2/Raw/JointOrientation021214_121057.csv",
+    "JointPosition": "Kimore/GPP/Parkinson/P_ID14/Es2/Raw/JointPosition021214_121057.csv",
+    "SuppInfo": "Kimore/GPP/Parkinson/P_ID14/Es2/Label/SuppInfo_P_ID14.xlsx",
+    "TimeStamp": "Kimore/GPP/Parkinson/P_ID14/Es2/Raw/TimeStamp021214_121057.csv"
+   },
+   "group": "Parkinson",
+   "in_cohort_67": true,
+   "sample_id": "Es2-12ad55f4c10a215711f4",
+   "subject": "P_ID14",
+   "trial": "021214_121057"
+  },
+  "Es2-20b3d150cd96d821aaaa": {
+   "collection": "CG",
+   "files": {
+    "ClinicalAssessment": "Kimore/CG/NotExpert/NE_ID27/Es2/Label/ClinicalAssessment_NE_ID27.xlsx",
+    "JointOrientation": "Kimore/CG/NotExpert/NE_ID27/Es2/Raw/JointOrientation050216_110322.csv",
+    "JointPosition": "Kimore/CG/NotExpert/NE_ID27/Es2/Raw/JointPosition050216_110322.csv",
+    "SuppInfo": "Kimore/CG/NotExpert/NE_ID27/Es2/Label/SuppInfo_NE_ID27.xlsx",
+    "TimeStamp": "Kimore/CG/NotExpert/NE_ID27/Es2/Raw/TimeStamp050216_110322.csv"
+   },
+   "group": "NotExpert",
+   "in_cohort_67": false,
+   "sample_id": "Es2-20b3d150cd96d821aaaa",
+   "subject": "NE_ID27",
+   "trial": "050216_110322"
+  },
+  "Es2-237da7aafe6ce122b3d8": {
+   "collection": "CG",
+   "files": {
+    "ClinicalAssessment": "Kimore/CG/Expert/E_ID6/Es2/Label/ClinicalAssessment_E_ID6.xlsx",
+    "JointOrientation": "Kimore/CG/Expert/E_ID6/Es2/Raw/JointOrientation271114_115315.csv",
+    "JointPosition": "Kimore/CG/Expert/E_ID6/Es2/Raw/JointPosition271114_115315.csv",
+    "SuppInfo": "Kimore/CG/Expert/E_ID6/Es2/Label/SuppInfo_E_ID6.xlsx",
+    "TimeStamp": "Kimore/CG/Expert/E_ID6/Es2/Raw/TimeStamp271114_115315.csv"
+   },
+   "group": "Expert",
+   "in_cohort_67": true,
+   "sample_id": "Es2-237da7aafe6ce122b3d8",
+   "subject": "E_ID6",
+   "trial": "271114_115315"
+  },
+  "Es2-249299c34e76d1e00bde": {
+   "collection": "CG",
+   "files": {
+    "ClinicalAssessment": "Kimore/CG/Expert/E_ID3/Es2/Label/ClinicalAssessment_E_ID3.xlsx",
+    "JointOrientation": "Kimore/CG/Expert/E_ID3/Es2/Raw/JointOrientation021214_110744.csv",
+    "JointPosition": "Kimore/CG/Expert/E_ID3/Es2/Raw/JointPosition021214_110744.csv",
+    "SuppInfo": "Kimore/CG/Expert/E_ID3/Es2/Label/SuppInfo_E_ID3.xlsx",
+    "TimeStamp": "Kimore/CG/Expert/E_ID3/Es2/Raw/TimeStamp021214_110744.csv"
+   },
+   "group": "Expert",
+   "in_cohort_67": true,
+   "sample_id": "Es2-249299c34e76d1e00bde",
+   "subject": "E_ID3",
+   "trial": "021214_110744"
+  },
+  "Es2-24cc8b06c60cb3139442": {
+   "collection": "GPP",
+   "files": {
+    "ClinicalAssessment": "Kimore/GPP/Stroke/S_ID9/Es2/Label/ClinicalAssessment_S_ID9.xlsx",
+    "JointOrientation": "Kimore/GPP/Stroke/S_ID9/Es2/Raw/JointOrientation271114_120505.csv",
+    "JointPosition": "Kimore/GPP/Stroke/S_ID9/Es2/Raw/JointPosition271114_120505.csv",
+    "SuppInfo": "Kimore/GPP/Stroke/S_ID9/Es2/Label/SuppInfo_S_ID9.xlsx",
+    "TimeStamp": "Kimore/GPP/Stroke/S_ID9/Es2/Raw/TimeStamp271114_120505.csv"
+   },
+   "group": "Stroke",
+   "in_cohort_67": true,
+   "sample_id": "Es2-24cc8b06c60cb3139442",
+   "subject": "S_ID9",
+   "trial": "271114_120505"
+  },
+  "Es2-26137d59cfaf93284d97": {
+   "collection": "CG",
+   "files": {
+    "ClinicalAssessment": "Kimore/CG/NotExpert/NE_ID2/Es2/Label/ClinicalAssessment_NE_ID2.xlsx",
+    "JointOrientation": "Kimore/CG/NotExpert/NE_ID2/Es2/Raw/JointOrientation011214_101551.csv",
+    "JointPosition": "Kimore/CG/NotExpert/NE_ID2/Es2/Raw/JointPosition011214_101551.csv",
+    "SuppInfo": "Kimore/CG/NotExpert/NE_ID2/Es2/Label/SuppInfo_NE_ID2.xlsx",
+    "TimeStamp": "Kimore/CG/NotExpert/NE_ID2/Es2/Raw/TimeStamp011214_101551.csv"
+   },
+   "group": "NotExpert",
+   "in_cohort_67": false,
+   "sample_id": "Es2-26137d59cfaf93284d97",
+   "subject": "NE_ID2",
+   "trial": "011214_101551"
+  },
+  "Es2-31de2877bb54f7b59202": {
+   "collection": "CG",
+   "files": {
+    "ClinicalAssessment": "Kimore/CG/NotExpert/NE_ID26/Es2/Label/ClinicalAssessment_NE_ID26.xlsx",
+    "JointOrientation": "Kimore/CG/NotExpert/NE_ID26/Es2/Raw/JointOrientation050216_122538.csv",
+    "JointPosition": "Kimore/CG/NotExpert/NE_ID26/Es2/Raw/JointPosition050216_122538.csv",
+    "SuppInfo": "Kimore/CG/NotExpert/NE_ID26/Es2/Label/SuppInfo_NE_ID26.xlsx",
+    "TimeStamp": "Kimore/CG/NotExpert/NE_ID26/Es2/Raw/TimeStamp050216_122538.csv"
+   },
+   "group": "NotExpert",
+   "in_cohort_67": true,
+   "sample_id": "Es2-31de2877bb54f7b59202",
+   "subject": "NE_ID26",
+   "trial": "050216_122538"
+  },
+  "Es2-323db9b39614b054794f": {
+   "collection": "CG",
+   "files": {
+    "ClinicalAssessment": "Kimore/CG/Expert/E_ID5/Es2/Label/ClinicalAssessment_E_ID5.xlsx",
+    "JointOrientation": "Kimore/CG/Expert/E_ID5/Es2/Raw/JointOrientation271114_114753.csv",
+    "JointPosition": "Kimore/CG/Expert/E_ID5/Es2/Raw/JointPosition271114_114753.csv",
+    "SuppInfo": "Kimore/CG/Expert/E_ID5/Es2/Label/SuppInfo_E_ID5.xlsx",
+    "TimeStamp": "Kimore/CG/Expert/E_ID5/Es2/Raw/TimeStamp271114_114753.csv"
+   },
+   "group": "Expert",
+   "in_cohort_67": true,
+   "sample_id": "Es2-323db9b39614b054794f",
+   "subject": "E_ID5",
+   "trial": "271114_114753"
+  },
+  "Es2-325494d72baf66663842": {
+   "collection": "GPP",
+   "files": {
+    "ClinicalAssessment": "Kimore/GPP/Parkinson/P_ID2/Es2/Label/ClinicalAssessment_P_ID2.xlsx",
+    "JointOrientation": "Kimore/GPP/Parkinson/P_ID2/Es2/Raw/JointOrientation300516_130245.csv",
+    "JointPosition": "Kimore/GPP/Parkinson/P_ID2/Es2/Raw/JointPosition300516_130245.csv",
+    "SuppInfo": "Kimore/GPP/Parkinson/P_ID2/Es2/Label/SuppInfo_P_ID2.xlsx",
+    "TimeStamp": "Kimore/GPP/Parkinson/P_ID2/Es2/Raw/TimeStamp300516_130245.csv"
+   },
+   "group": "Parkinson",
+   "in_cohort_67": true,
+   "sample_id": "Es2-325494d72baf66663842",
+   "subject": "P_ID2",
+   "trial": "300516_130245"
+  },
+  "Es2-35312efbbe89bab24fd8": {
+   "collection": "CG",
+   "files": {
+    "ClinicalAssessment": "Kimore/CG/NotExpert/NE_ID16/Es2/Label/ClinicalAssessment_NE_ID16.xlsx",
+    "JointOrientation": "Kimore/CG/NotExpert/NE_ID16/Es2/Raw/JointOrientation050216_124601.csv",
+    "JointPosition": "Kimore/CG/NotExpert/NE_ID16/Es2/Raw/JointPosition050216_124601.csv",
+    "SuppInfo": "Kimore/CG/NotExpert/NE_ID16/Es2/Label/SuppInfo_NE_ID16.xlsx",
+    "TimeStamp": "Kimore/CG/NotExpert/NE_ID16/Es2/Raw/TimeStamp050216_124601.csv"
+   },
+   "group": "NotExpert",
+   "in_cohort_67": false,
+   "sample_id": "Es2-35312efbbe89bab24fd8",
+   "subject": "NE_ID16",
+   "trial": "050216_124601"
+  },
+  "Es2-3c4cf15ba4fb35d4de5f": {
+   "collection": "GPP",
+   "files": {
+    "ClinicalAssessment": "Kimore/GPP/Parkinson/P_ID4/Es2/Label/ClinicalAssessment_P_ID4.xlsx",
+    "JointOrientation": "Kimore/GPP/Parkinson/P_ID4/Es2/Raw/JointOrientation070616_095114.csv",
+    "JointPosition": "Kimore/GPP/Parkinson/P_ID4/Es2/Raw/JointPosition070616_095114.csv",
+    "SuppInfo": "Kimore/GPP/Parkinson/P_ID4/Es2/Label/SuppInfo_P_ID4.xlsx",
+    "TimeStamp": "Kimore/GPP/Parkinson/P_ID4/Es2/Raw/TimeStamp070616_095114.csv"
+   },
+   "group": "Parkinson",
+   "in_cohort_67": false,
+   "sample_id": "Es2-3c4cf15ba4fb35d4de5f",
+   "subject": "P_ID4",
+   "trial": "070616_095114"
+  },
+  "Es2-3c9e51d7a69c594725c7": {
+   "collection": "GPP",
+   "files": {
+    "ClinicalAssessment": "Kimore/GPP/Stroke/S_ID10/Es2/Label/ClinicalAssessment_S_ID10.xlsx",
+    "JointOrientation": "Kimore/GPP/Stroke/S_ID10/Es2/Raw/JointOrientation151214_132336.csv",
+    "JointPosition": "Kimore/GPP/Stroke/S_ID10/Es2/Raw/JointPosition151214_132336.csv",
+    "SuppInfo": "Kimore/GPP/Stroke/S_ID10/Es2/Label/SuppInfo_S_ID10.xlsx",
+    "TimeStamp": "Kimore/GPP/Stroke/S_ID10/Es2/Raw/TimeStamp151214_132336.csv"
+   },
+   "group": "Stroke",
+   "in_cohort_67": true,
+   "sample_id": "Es2-3c9e51d7a69c594725c7",
+   "subject": "S_ID10",
+   "trial": "151214_132336"
+  },
+  "Es2-42dc961ddef79f467721": {
+   "collection": "CG",
+   "files": {
+    "ClinicalAssessment": "Kimore/CG/NotExpert/NE_ID9/Es2/Label/ClinicalAssessment_NE_ID9.xlsx",
+    "JointOrientation": "Kimore/CG/NotExpert/NE_ID9/Es2/Raw/JointOrientation070616_103429.csv",
+    "JointPosition": "Kimore/CG/NotExpert/NE_ID9/Es2/Raw/JointPosition070616_103429.csv",
+    "SuppInfo": "Kimore/CG/NotExpert/NE_ID9/Es2/Label/SuppInfo_NE_ID9.xlsx",
+    "TimeStamp": "Kimore/CG/NotExpert/NE_ID9/Es2/Raw/TimeStamp070616_103429.csv"
+   },
+   "group": "NotExpert",
+   "in_cohort_67": true,
+   "sample_id": "Es2-42dc961ddef79f467721",
+   "subject": "NE_ID9",
+   "trial": "070616_103429"
+  },
+  "Es2-43cf7c1c17051ea6e635": {
+   "collection": "CG",
+   "files": {
+    "ClinicalAssessment": "Kimore/CG/NotExpert/NE_ID24/Es2/Label/ClinicalAssessment_NE_ID24.xlsx",
+    "JointOrientation": "Kimore/CG/NotExpert/NE_ID24/Es2/Raw/JointOrientation050216_152346.csv",
+    "SuppInfo": "Kimore/CG/NotExpert/NE_ID24/Es2/Label/SuppInfo_NE_ID24.xlsx",
+    "TimeStamp": "Kimore/CG/NotExpert/NE_ID24/Es2/Raw/TimeStamp050216_152346.csv"
+   },
+   "group": "NotExpert",
+   "in_cohort_67": false,
+   "sample_id": "Es2-43cf7c1c17051ea6e635",
+   "subject": "NE_ID24",
+   "trial": "050216_152346"
+  },
+  "Es2-446ffdeee3d1f3c5e738": {
+   "collection": "CG",
+   "files": {
+    "ClinicalAssessment": "Kimore/CG/Expert/E_ID13/Es2/Label/ClinicalAssessment_E_ID13.xlsx",
+    "JointOrientation": "Kimore/CG/Expert/E_ID13/Es2/Raw/JointOrientation021214_115531.csv",
+    "JointPosition": "Kimore/CG/Expert/E_ID13/Es2/Raw/JointPosition021214_115531.csv",
+    "SuppInfo": "Kimore/CG/Expert/E_ID13/Es2/Label/SuppInfo_E_ID13.xlsx",
+    "TimeStamp": "Kimore/CG/Expert/E_ID13/Es2/Raw/TimeStamp021214_115531.csv"
+   },
+   "group": "Expert",
+   "in_cohort_67": true,
+   "sample_id": "Es2-446ffdeee3d1f3c5e738",
+   "subject": "E_ID13",
+   "trial": "021214_115531"
+  },
+  "Es2-4517796117b02c2bbbd2": {
+   "collection": "CG",
+   "files": {
+    "ClinicalAssessment": "Kimore/CG/NotExpert/NE_ID1/Es2/Label/ClinicalAssessment_NE_ID1.xlsx",
+    "JointOrientation": "Kimore/CG/NotExpert/NE_ID1/Es2/Raw/JointOrientation011214_101122.csv",
+    "JointPosition": "Kimore/CG/NotExpert/NE_ID1/Es2/Raw/JointPosition011214_101122.csv",
+    "SuppInfo": "Kimore/CG/NotExpert/NE_ID1/Es2/Label/SuppInfo_NE_ID1.xlsx",
+    "TimeStamp": "Kimore/CG/NotExpert/NE_ID1/Es2/Raw/TimeStamp011214_101122.csv"
+   },
+   "group": "NotExpert",
+   "in_cohort_67": true,
+   "sample_id": "Es2-4517796117b02c2bbbd2",
+   "subject": "NE_ID1",
+   "trial": "011214_101122"
+  },
+  "Es2-467acf3acb6a8191d6ef": {
+   "collection": "CG",
+   "files": {
+    "ClinicalAssessment": "Kimore/CG/Expert/E_ID1/Es2/Label/ClinicalAssessment_E_ID1.xlsx",
+    "JointOrientation": "Kimore/CG/Expert/E_ID1/Es2/Raw/JointOrientation011214_103845.csv",
+    "JointPosition": "Kimore/CG/Expert/E_ID1/Es2/Raw/JointPosition011214_103845.csv",
+    "SuppInfo": "Kimore/CG/Expert/E_ID1/Es2/Label/SuppInfo_E_ID1.xlsx",
+    "TimeStamp": "Kimore/CG/Expert/E_ID1/Es2/Raw/TimeStamp011214_103845.csv"
+   },
+   "group": "Expert",
+   "in_cohort_67": true,
+   "sample_id": "Es2-467acf3acb6a8191d6ef",
+   "subject": "E_ID1",
+   "trial": "011214_103845"
+  },
+  "Es2-48376066d6b09886cc74": {
+   "collection": "CG",
+   "files": {
+    "ClinicalAssessment": "Kimore/CG/Expert/E_ID7/Es2/Label/ClinicalAssessment_E_ID7.xlsx",
+    "JointOrientation": "Kimore/CG/Expert/E_ID7/Es2/Raw/JointOrientation271114_115758.csv",
+    "JointPosition": "Kimore/CG/Expert/E_ID7/Es2/Raw/JointPosition271114_115758.csv",
+    "SuppInfo": "Kimore/CG/Expert/E_ID7/Es2/Label/SuppInfo_E_ID7.xlsx",
+    "TimeStamp": "Kimore/CG/Expert/E_ID7/Es2/Raw/TimeStamp271114_115758.csv"
+   },
+   "group": "Expert",
+   "in_cohort_67": true,
+   "sample_id": "Es2-48376066d6b09886cc74",
+   "subject": "E_ID7",
+   "trial": "271114_115758"
+  },
+  "Es2-491f206c6501df9c81db": {
+   "collection": "GPP",
+   "files": {
+    "ClinicalAssessment": "Kimore/GPP/BackPain/B_ID5/Es2/Label/ClinicalAssessment_B_ID5.xlsx",
+    "JointOrientation": "Kimore/GPP/BackPain/B_ID5/Es2/Raw/JointOrientation271114_121901.csv",
+    "JointPosition": "Kimore/GPP/BackPain/B_ID5/Es2/Raw/JointPosition271114_121901.csv",
+    "SuppInfo": "Kimore/GPP/BackPain/B_ID5/Es2/Label/SuppInfo_B_ID5.xlsx",
+    "TimeStamp": "Kimore/GPP/BackPain/B_ID5/Es2/Raw/TimeStamp271114_121901.csv"
+   },
+   "group": "BackPain",
+   "in_cohort_67": true,
+   "sample_id": "Es2-491f206c6501df9c81db",
+   "subject": "B_ID5",
+   "trial": "271114_121901"
+  },
+  "Es2-4b06efb5215cc7c34c7b": {
+   "collection": "GPP",
+   "files": {
+    "ClinicalAssessment": "Kimore/GPP/BackPain/B_ID8/Es2/Label/ClinicalAssessment_B_ID8.xlsx",
+    "JointOrientation": "Kimore/GPP/BackPain/B_ID8/Es2/Raw/JointOrientation031214_111925.csv",
+    "JointPosition": "Kimore/GPP/BackPain/B_ID8/Es2/Raw/JointPosition031214_111925.csv",
+    "SuppInfo": "Kimore/GPP/BackPain/B_ID8/Es2/Label/SuppInfo_B_ID8.xlsx",
+    "TimeStamp": "Kimore/GPP/BackPain/B_ID8/Es2/Raw/TimeStamp031214_111925.csv"
+   },
+   "group": "BackPain",
+   "in_cohort_67": true,
+   "sample_id": "Es2-4b06efb5215cc7c34c7b",
+   "subject": "B_ID8",
+   "trial": "031214_111925"
+  },
+  "Es2-4cd6b792a5724ab0438e": {
+   "collection": "GPP",
+   "files": {
+    "ClinicalAssessment": "Kimore/GPP/Stroke/S_ID7/Es2/Label/ClinicalAssessment_S_ID7.xlsx",
+    "JointOrientation": "Kimore/GPP/Stroke/S_ID7/Es2/Raw/JointOrientation271114_112849.csv",
+    "JointPosition": "Kimore/GPP/Stroke/S_ID7/Es2/Raw/JointPosition271114_112849.csv",
+    "SuppInfo": "Kimore/GPP/Stroke/S_ID7/Es2/Label/SuppInfo_S_ID7.xlsx",
+    "TimeStamp": "Kimore/GPP/Stroke/S_ID7/Es2/Raw/TimeStamp271114_112849.csv"
+   },
+   "group": "Stroke",
+   "in_cohort_67": true,
+   "sample_id": "Es2-4cd6b792a5724ab0438e",
+   "subject": "S_ID7",
+   "trial": "271114_112849"
+  },
+  "Es2-4d0dbde6ad64841a61fa": {
+   "collection": "CG",
+   "files": {
+    "ClinicalAssessment": "Kimore/CG/NotExpert/NE_ID6/Es2/Label/ClinicalAssessment_NE_ID6.xlsx",
+    "JointOrientation": "Kimore/CG/NotExpert/NE_ID6/Es2/Raw/JointOrientation240415_124938.csv",
+    "JointPosition": "Kimore/CG/NotExpert/NE_ID6/Es2/Raw/JointPosition240415_124938.csv",
+    "SuppInfo": "Kimore/CG/NotExpert/NE_ID6/Es2/Label/SuppInfo_NE_ID6.xlsx",
+    "TimeStamp": "Kimore/CG/NotExpert/NE_ID6/Es2/Raw/TimeStamp240415_124938.csv"
+   },
+   "group": "NotExpert",
+   "in_cohort_67": true,
+   "sample_id": "Es2-4d0dbde6ad64841a61fa",
+   "subject": "NE_ID6",
+   "trial": "240415_124938"
+  },
+  "Es2-4e39e19aaaf425e4dab8": {
+   "collection": "CG",
+   "files": {
+    "ClinicalAssessment": "Kimore/CG/NotExpert/NE_ID16/Es2/Label/ClinicalAssessment_NE_ID16.xlsx",
+    "JointOrientation": "Kimore/CG/NotExpert/NE_ID16/Es2/Raw/JointOrientation050216_124703.csv",
+    "JointPosition": "Kimore/CG/NotExpert/NE_ID16/Es2/Raw/JointPosition050216_124703.csv",
+    "SuppInfo": "Kimore/CG/NotExpert/NE_ID16/Es2/Label/SuppInfo_NE_ID16.xlsx",
+    "TimeStamp": "Kimore/CG/NotExpert/NE_ID16/Es2/Raw/TimeStamp050216_124703.csv"
+   },
+   "group": "NotExpert",
+   "in_cohort_67": false,
+   "sample_id": "Es2-4e39e19aaaf425e4dab8",
+   "subject": "NE_ID16",
+   "trial": "050216_124703"
+  },
+  "Es2-510549d919966ffe7a9b": {
+   "collection": "CG",
+   "files": {
+    "ClinicalAssessment": "Kimore/CG/Expert/E_ID2/Es2/Label/ClinicalAssessment_E_ID2.xlsx",
+    "JointOrientation": "Kimore/CG/Expert/E_ID2/Es2/Raw/JointOrientation011214_120957.csv",
+    "JointPosition": "Kimore/CG/Expert/E_ID2/Es2/Raw/JointPosition011214_120957.csv",
+    "SuppInfo": "Kimore/CG/Expert/E_ID2/Es2/Label/SuppInfo_E_ID2.xlsx",
+    "TimeStamp": "Kimore/CG/Expert/E_ID2/Es2/Raw/TimeStamp011214_120957.csv"
+   },
+   "group": "Expert",
+   "in_cohort_67": true,
+   "sample_id": "Es2-510549d919966ffe7a9b",
+   "subject": "E_ID2",
+   "trial": "011214_120957"
+  },
+  "Es2-5310e08d763206f95ef9": {
+   "collection": "CG",
+   "files": {
+    "ClinicalAssessment": "Kimore/CG/NotExpert/NE_ID15/Es2/Label/ClinicalAssessment_NE_ID15.xlsx",
+    "JointOrientation": "Kimore/CG/NotExpert/NE_ID15/Es2/Raw/JointOrientation050216_102634.csv",
+    "JointPosition": "Kimore/CG/NotExpert/NE_ID15/Es2/Raw/JointPosition050216_102634.csv",
+    "SuppInfo": "Kimore/CG/NotExpert/NE_ID15/Es2/Label/SuppInfo_NE_ID15.xlsx",
+    "TimeStamp": "Kimore/CG/NotExpert/NE_ID15/Es2/Raw/TimeStamp050216_102634.csv"
+   },
+   "group": "NotExpert",
+   "in_cohort_67": true,
+   "sample_id": "Es2-5310e08d763206f95ef9",
+   "subject": "NE_ID15",
+   "trial": "050216_102634"
+  },
+  "Es2-547470341adbe2271a58": {
+   "collection": "GPP",
+   "files": {
+    "ClinicalAssessment": "Kimore/GPP/Parkinson/P_ID11/Es2/Label/ClinicalAssessment_P_ID11.xlsx",
+    "JointOrientation": "Kimore/GPP/Parkinson/P_ID11/Es2/Raw/JointOrientation011214_111210.csv",
+    "JointPosition": "Kimore/GPP/Parkinson/P_ID11/Es2/Raw/JointPosition011214_111210.csv",
+    "SuppInfo": "Kimore/GPP/Parkinson/P_ID11/Es2/Label/SuppInfo_P_ID11.xlsx",
+    "TimeStamp": "Kimore/GPP/Parkinson/P_ID11/Es2/Raw/TimeStamp011214_111210.csv"
+   },
+   "group": "Parkinson",
+   "in_cohort_67": true,
+   "sample_id": "Es2-547470341adbe2271a58",
+   "subject": "P_ID11",
+   "trial": "011214_111210"
+  },
+  "Es2-57648449a901afc6e227": {
+   "collection": "CG",
+   "files": {
+    "ClinicalAssessment": "Kimore/CG/NotExpert/NE_ID20/Es2/Label/ClinicalAssessment_NE_ID20.xlsx",
+    "JointOrientation": "Kimore/CG/NotExpert/NE_ID20/Es2/Raw/JointOrientation050216_114645.csv",
+    "JointPosition": "Kimore/CG/NotExpert/NE_ID20/Es2/Raw/JointPosition050216_114645.csv",
+    "SuppInfo": "Kimore/CG/NotExpert/NE_ID20/Es2/Label/SuppInfo_NE_ID20.xlsx",
+    "TimeStamp": "Kimore/CG/NotExpert/NE_ID20/Es2/Raw/TimeStamp050216_114645.csv"
+   },
+   "group": "NotExpert",
+   "in_cohort_67": true,
+   "sample_id": "Es2-57648449a901afc6e227",
+   "subject": "NE_ID20",
+   "trial": "050216_114645"
+  },
+  "Es2-5833f5f142b22cd5778a": {
+   "collection": "GPP",
+   "files": {
+    "ClinicalAssessment": "Kimore/GPP/BackPain/B_ID6/Es2/Label/ClinicalAssessment_B_ID6.xlsx",
+    "JointOrientation": "Kimore/GPP/BackPain/B_ID6/Es2/Raw/JointOrientation011214_110241.csv",
+    "JointPosition": "Kimore/GPP/BackPain/B_ID6/Es2/Raw/JointPosition011214_110241.csv",
+    "SuppInfo": "Kimore/GPP/BackPain/B_ID6/Es2/Label/SuppInfo_B_ID6.xlsx",
+    "TimeStamp": "Kimore/GPP/BackPain/B_ID6/Es2/Raw/TimeStamp011214_110241.csv"
+   },
+   "group": "BackPain",
+   "in_cohort_67": true,
+   "sample_id": "Es2-5833f5f142b22cd5778a",
+   "subject": "B_ID6",
+   "trial": "011214_110241"
+  },
+  "Es2-5894c5fef0d719d4a453": {
+   "collection": "CG",
+   "files": {
+    "ClinicalAssessment": "Kimore/CG/NotExpert/NE_ID7/Es2/Label/ClinicalAssessment_NE_ID7.xlsx",
+    "JointOrientation": "Kimore/CG/NotExpert/NE_ID7/Es2/Raw/JointOrientation300516_125630.csv",
+    "JointPosition": "Kimore/CG/NotExpert/NE_ID7/Es2/Raw/JointPosition300516_125630.csv",
+    "SuppInfo": "Kimore/CG/NotExpert/NE_ID7/Es2/Label/SuppInfo_NE_ID7.xlsx",
+    "TimeStamp": "Kimore/CG/NotExpert/NE_ID7/Es2/Raw/TimeStamp300516_125630.csv"
+   },
+   "group": "NotExpert",
+   "in_cohort_67": true,
+   "sample_id": "Es2-5894c5fef0d719d4a453",
+   "subject": "NE_ID7",
+   "trial": "300516_125630"
+  },
+  "Es2-5cbfeab88bab3842afec": {
+   "collection": "CG",
+   "files": {
+    "ClinicalAssessment": "Kimore/CG/NotExpert/NE_ID27/Es2/Label/ClinicalAssessment_NE_ID27.xlsx",
+    "JointOrientation": "Kimore/CG/NotExpert/NE_ID27/Es2/Raw/JointOrientation050216_104554.csv",
+    "JointPosition": "Kimore/CG/NotExpert/NE_ID27/Es2/Raw/JointPosition050216_104554.csv",
+    "SuppInfo": "Kimore/CG/NotExpert/NE_ID27/Es2/Label/SuppInfo_NE_ID27.xlsx",
+    "TimeStamp": "Kimore/CG/NotExpert/NE_ID27/Es2/Raw/TimeStamp050216_104554.csv"
+   },
+   "group": "NotExpert",
+   "in_cohort_67": false,
+   "sample_id": "Es2-5cbfeab88bab3842afec",
+   "subject": "NE_ID27",
+   "trial": "050216_104554"
+  },
+  "Es2-6014c0adb9c7c8eea99c": {
+   "collection": "GPP",
+   "files": {
+    "ClinicalAssessment": "Kimore/GPP/Stroke/S_ID5/Es2/Label/ClinicalAssessment_S_ID5.xlsx",
+    "JointOrientation": "Kimore/GPP/Stroke/S_ID5/Es2/Raw/JointOrientation040716_111159.csv",
+    "JointPosition": "Kimore/GPP/Stroke/S_ID5/Es2/Raw/JointPosition040716_111159.csv",
+    "SuppInfo": "Kimore/GPP/Stroke/S_ID5/Es2/Label/SuppInfo_S_ID5.xlsx",
+    "TimeStamp": "Kimore/GPP/Stroke/S_ID5/Es2/Raw/TimeStamp040716_111159.csv"
+   },
+   "group": "Stroke",
+   "in_cohort_67": true,
+   "sample_id": "Es2-6014c0adb9c7c8eea99c",
+   "subject": "S_ID5",
+   "trial": "040716_111159"
+  },
+  "Es2-6331d06c03427025533d": {
+   "collection": "GPP",
+   "files": {
+    "ClinicalAssessment": "Kimore/GPP/Parkinson/P_ID13/Es2/Label/ClinicalAssessment_P_ID13.xlsx",
+    "JointOrientation": "Kimore/GPP/Parkinson/P_ID13/Es2/Raw/JointOrientation021214_115011.csv",
+    "JointPosition": "Kimore/GPP/Parkinson/P_ID13/Es2/Raw/JointPosition021214_115011.csv",
+    "SuppInfo": "Kimore/GPP/Parkinson/P_ID13/Es2/Label/SuppInfo_P_ID13.xlsx",
+    "TimeStamp": "Kimore/GPP/Parkinson/P_ID13/Es2/Raw/TimeStamp021214_115011.csv"
+   },
+   "group": "Parkinson",
+   "in_cohort_67": true,
+   "sample_id": "Es2-6331d06c03427025533d",
+   "subject": "P_ID13",
+   "trial": "021214_115011"
+  },
+  "Es2-6a1bcbcf82333cc30231": {
+   "collection": "CG",
+   "files": {
+    "ClinicalAssessment": "Kimore/CG/NotExpert/NE_ID22/Es2/Label/ClinicalAssessment_NE_ID22.xlsx",
+    "JointOrientation": "Kimore/CG/NotExpert/NE_ID22/Es2/Raw/JointOrientation050216_112509.csv",
+    "JointPosition": "Kimore/CG/NotExpert/NE_ID22/Es2/Raw/JointPosition050216_112509.csv",
+    "SuppInfo": "Kimore/CG/NotExpert/NE_ID22/Es2/Label/SuppInfo_NE_ID22.xlsx",
+    "TimeStamp": "Kimore/CG/NotExpert/NE_ID22/Es2/Raw/TimeStamp050216_112509.csv"
+   },
+   "group": "NotExpert",
+   "in_cohort_67": true,
+   "sample_id": "Es2-6a1bcbcf82333cc30231",
+   "subject": "NE_ID22",
+   "trial": "050216_112509"
+  },
+  "Es2-6ce94d1cb9e8e5e114f7": {
+   "collection": "CG",
+   "files": {
+    "ClinicalAssessment": "Kimore/CG/NotExpert/NE_ID18/Es2/Label/ClinicalAssessment_NE_ID18.xlsx",
+    "JointOrientation": "Kimore/CG/NotExpert/NE_ID18/Es2/Raw/JointOrientation050216_121001.csv",
+    "JointPosition": "Kimore/CG/NotExpert/NE_ID18/Es2/Raw/JointPosition050216_121001.csv",
+    "SuppInfo": "Kimore/CG/NotExpert/NE_ID18/Es2/Label/SuppInfo_NE_ID18.xlsx",
+    "TimeStamp": "Kimore/CG/NotExpert/NE_ID18/Es2/Raw/TimeStamp050216_121001.csv"
+   },
+   "group": "NotExpert",
+   "in_cohort_67": true,
+   "sample_id": "Es2-6ce94d1cb9e8e5e114f7",
+   "subject": "NE_ID18",
+   "trial": "050216_121001"
+  },
+  "Es2-6d0d358794da6784de27": {
+   "collection": "GPP",
+   "files": {
+    "ClinicalAssessment": "Kimore/GPP/Parkinson/P_ID6/Es2/Label/ClinicalAssessment_P_ID6.xlsx",
+    "JointOrientation": "Kimore/GPP/Parkinson/P_ID6/Es2/Raw/JointOrientation110616_113003.csv",
+    "JointPosition": "Kimore/GPP/Parkinson/P_ID6/Es2/Raw/JointPosition110616_113003.csv",
+    "SuppInfo": "Kimore/GPP/Parkinson/P_ID6/Es2/Label/SuppInfo_P_ID6.xlsx",
+    "TimeStamp": "Kimore/GPP/Parkinson/P_ID6/Es2/Raw/TimeStamp110616_113003.csv"
+   },
+   "group": "Parkinson",
+   "in_cohort_67": true,
+   "sample_id": "Es2-6d0d358794da6784de27",
+   "subject": "P_ID6",
+   "trial": "110616_113003"
+  },
+  "Es2-711cc4ea7f2dde34b531": {
+   "collection": "CG",
+   "files": {
+    "ClinicalAssessment": "Kimore/CG/NotExpert/NE_ID13/Es2/Label/ClinicalAssessment_NE_ID13.xlsx",
+    "JointOrientation": "Kimore/CG/NotExpert/NE_ID13/Es2/Raw/JointOrientation130616_110932.csv",
+    "JointPosition": "Kimore/CG/NotExpert/NE_ID13/Es2/Raw/JointPosition130616_110932.csv",
+    "SuppInfo": "Kimore/CG/NotExpert/NE_ID13/Es2/Label/SuppInfo_NE_ID13.xlsx",
+    "TimeStamp": "Kimore/CG/NotExpert/NE_ID13/Es2/Raw/TimeStamp130616_110932.csv"
+   },
+   "group": "NotExpert",
+   "in_cohort_67": true,
+   "sample_id": "Es2-711cc4ea7f2dde34b531",
+   "subject": "NE_ID13",
+   "trial": "130616_110932"
+  },
+  "Es2-7856d6a10d55a45ce567": {
+   "collection": "GPP",
+   "files": {
+    "ClinicalAssessment": "Kimore/GPP/Parkinson/P_ID10/Es2/Label/ClinicalAssessment_P_ID10.xlsx",
+    "JointOrientation": "Kimore/GPP/Parkinson/P_ID10/Es2/Raw/JointOrientation040716_113944.csv",
+    "JointPosition": "Kimore/GPP/Parkinson/P_ID10/Es2/Raw/JointPosition040716_113944.csv",
+    "SuppInfo": "Kimore/GPP/Parkinson/P_ID10/Es2/Label/SuppInfo_P_ID10.xlsx",
+    "TimeStamp": "Kimore/GPP/Parkinson/P_ID10/Es2/Raw/TimeStamp040716_113944.csv"
+   },
+   "group": "Parkinson",
+   "in_cohort_67": true,
+   "sample_id": "Es2-7856d6a10d55a45ce567",
+   "subject": "P_ID10",
+   "trial": "040716_113944"
+  },
+  "Es2-7a425436390a6e7fede5": {
+   "collection": "GPP",
+   "files": {
+    "ClinicalAssessment": "Kimore/GPP/Parkinson/P_ID8/Es2/Label/ClinicalAssessment_P_ID8.xlsx",
+    "JointOrientation": "Kimore/GPP/Parkinson/P_ID8/Es2/Raw/JointOrientation130616_105115.csv",
+    "JointPosition": "Kimore/GPP/Parkinson/P_ID8/Es2/Raw/JointPosition130616_105115.csv",
+    "SuppInfo": "Kimore/GPP/Parkinson/P_ID8/Es2/Label/SuppInfo_P_ID8.xlsx",
+    "TimeStamp": "Kimore/GPP/Parkinson/P_ID8/Es2/Raw/TimeStamp130616_105115.csv"
+   },
+   "group": "Parkinson",
+   "in_cohort_67": true,
+   "sample_id": "Es2-7a425436390a6e7fede5",
+   "subject": "P_ID8",
+   "trial": "130616_105115"
+  },
+  "Es2-7b3e5cfe7a7b7ac84402": {
+   "collection": "GPP",
+   "files": {
+    "ClinicalAssessment": "Kimore/GPP/Parkinson/P_ID15/Es2/Label/ClinicalAssessment_P_ID15.xlsx",
+    "JointOrientation": "Kimore/GPP/Parkinson/P_ID15/Es2/Raw/JointOrientation021214_124603.csv",
+    "JointPosition": "Kimore/GPP/Parkinson/P_ID15/Es2/Raw/JointPosition021214_124603.csv",
+    "SuppInfo": "Kimore/GPP/Parkinson/P_ID15/Es2/Label/SuppInfo_P_ID15.xlsx",
+    "TimeStamp": "Kimore/GPP/Parkinson/P_ID15/Es2/Raw/TimeStamp021214_124603.csv"
+   },
+   "group": "Parkinson",
+   "in_cohort_67": true,
+   "sample_id": "Es2-7b3e5cfe7a7b7ac84402",
+   "subject": "P_ID15",
+   "trial": "021214_124603"
+  },
+  "Es2-7bb6f1c55091ba73fc54": {
+   "collection": "CG",
+   "files": {
+    "ClinicalAssessment": "Kimore/CG/Expert/E_ID4/Es2/Label/ClinicalAssessment_E_ID4.xlsx",
+    "JointOrientation": "Kimore/CG/Expert/E_ID4/Es2/Raw/JointOrientation021214_122827.csv",
+    "JointPosition": "Kimore/CG/Expert/E_ID4/Es2/Raw/JointPosition021214_122827.csv",
+    "SuppInfo": "Kimore/CG/Expert/E_ID4/Es2/Label/SuppInfo_E_ID4.xlsx",
+    "TimeStamp": "Kimore/CG/Expert/E_ID4/Es2/Raw/TimeStamp021214_122827.csv"
+   },
+   "group": "Expert",
+   "in_cohort_67": true,
+   "sample_id": "Es2-7bb6f1c55091ba73fc54",
+   "subject": "E_ID4",
+   "trial": "021214_122827"
+  },
+  "Es2-7fa7546208ba6c3c8b70": {
+   "collection": "CG",
+   "files": {
+    "ClinicalAssessment": "Kimore/CG/Expert/E_ID9/Es2/Label/ClinicalAssessment_E_ID9.xlsx",
+    "JointOrientation": "Kimore/CG/Expert/E_ID9/Es2/Raw/JointOrientation271114_123411.csv",
+    "JointPosition": "Kimore/CG/Expert/E_ID9/Es2/Raw/JointPosition271114_123411.csv",
+    "SuppInfo": "Kimore/CG/Expert/E_ID9/Es2/Label/SuppInfo_E_ID9.xlsx",
+    "TimeStamp": "Kimore/CG/Expert/E_ID9/Es2/Raw/TimeStamp271114_123411.csv"
+   },
+   "group": "Expert",
+   "in_cohort_67": true,
+   "sample_id": "Es2-7fa7546208ba6c3c8b70",
+   "subject": "E_ID9",
+   "trial": "271114_123411"
+  },
+  "Es2-903812fbc97cb5b02b3c": {
+   "collection": "GPP",
+   "files": {
+    "ClinicalAssessment": "Kimore/GPP/Stroke/S_ID6/Es2/Label/ClinicalAssessment_S_ID6.xlsx",
+    "JointOrientation": "Kimore/GPP/Stroke/S_ID6/Es2/Raw/JointOrientation040716_112330.csv",
+    "JointPosition": "Kimore/GPP/Stroke/S_ID6/Es2/Raw/JointPosition040716_112330.csv",
+    "SuppInfo": "Kimore/GPP/Stroke/S_ID6/Es2/Label/SuppInfo_S_ID6.xlsx",
+    "TimeStamp": "Kimore/GPP/Stroke/S_ID6/Es2/Raw/TimeStamp040716_112330.csv"
+   },
+   "group": "Stroke",
+   "in_cohort_67": true,
+   "sample_id": "Es2-903812fbc97cb5b02b3c",
+   "subject": "S_ID6",
+   "trial": "040716_112330"
+  },
+  "Es2-9223474419ed0bd844e3": {
+   "collection": "GPP",
+   "files": {
+    "ClinicalAssessment": "Kimore/GPP/Parkinson/P_ID5/Es2/Label/ClinicalAssessment_P_ID5.xlsx",
+    "JointOrientation": "Kimore/GPP/Parkinson/P_ID5/Es2/Raw/JointOrientation070616_104810.csv",
+    "JointPosition": "Kimore/GPP/Parkinson/P_ID5/Es2/Raw/JointPosition070616_104810.csv",
+    "SuppInfo": "Kimore/GPP/Parkinson/P_ID5/Es2/Label/SuppInfo_P_ID5.xlsx",
+    "TimeStamp": "Kimore/GPP/Parkinson/P_ID5/Es2/Raw/TimeStamp070616_104810.csv"
+   },
+   "group": "Parkinson",
+   "in_cohort_67": true,
+   "sample_id": "Es2-9223474419ed0bd844e3",
+   "subject": "P_ID5",
+   "trial": "070616_104810"
+  },
+  "Es2-980c8d55602403578cbf": {
+   "collection": "CG",
+   "files": {
+    "ClinicalAssessment": "Kimore/CG/Expert/E_ID16/Es2/Label/ClinicalAssessment_E_ID16.xlsx",
+    "JointOrientation": "Kimore/CG/Expert/E_ID16/Es2/Raw/JointOrientation160616_155902.csv",
+    "JointPosition": "Kimore/CG/Expert/E_ID16/Es2/Raw/JointPosition160616_155902.csv",
+    "SuppInfo": "Kimore/CG/Expert/E_ID16/Es2/Label/SuppInfo_E_ID16.xlsx",
+    "TimeStamp": "Kimore/CG/Expert/E_ID16/Es2/Raw/TimeStamp160616_155902.csv"
+   },
+   "group": "Expert",
+   "in_cohort_67": false,
+   "sample_id": "Es2-980c8d55602403578cbf",
+   "subject": "E_ID16",
+   "trial": "160616_155902"
+  },
+  "Es2-99f9c57958095df101ee": {
+   "collection": "GPP",
+   "files": {
+    "ClinicalAssessment": "Kimore/GPP/Parkinson/P_ID3/Es2/Label/ClinicalAssessment_P_ID3.xlsx",
+    "JointOrientation": "Kimore/GPP/Parkinson/P_ID3/Es2/Raw/JointOrientation060616_120338.csv",
+    "JointPosition": "Kimore/GPP/Parkinson/P_ID3/Es2/Raw/JointPosition060616_120338.csv",
+    "SuppInfo": "Kimore/GPP/Parkinson/P_ID3/Es2/Label/SuppInfo_P_ID3.xlsx",
+    "TimeStamp": "Kimore/GPP/Parkinson/P_ID3/Es2/Raw/TimeStamp060616_120338.csv"
+   },
+   "group": "Parkinson",
+   "in_cohort_67": true,
+   "sample_id": "Es2-99f9c57958095df101ee",
+   "subject": "P_ID3",
+   "trial": "060616_120338"
+  },
+  "Es2-a6fa83325536325cc1c9": {
+   "collection": "CG",
+   "files": {
+    "ClinicalAssessment": "Kimore/CG/NotExpert/NE_ID8/Es2/Label/ClinicalAssessment_NE_ID8.xlsx",
+    "JointOrientation": "Kimore/CG/NotExpert/NE_ID8/Es2/Raw/JointOrientation300516_130943.csv",
+    "JointPosition": "Kimore/CG/NotExpert/NE_ID8/Es2/Raw/JointPosition300516_130943.csv",
+    "SuppInfo": "Kimore/CG/NotExpert/NE_ID8/Es2/Label/SuppInfo_NE_ID8.xlsx",
+    "TimeStamp": "Kimore/CG/NotExpert/NE_ID8/Es2/Raw/TimeStamp300516_130943.csv"
+   },
+   "group": "NotExpert",
+   "in_cohort_67": true,
+   "sample_id": "Es2-a6fa83325536325cc1c9",
+   "subject": "NE_ID8",
+   "trial": "300516_130943"
+  },
+  "Es2-a89faa8de0501d3f14b3": {
+   "collection": "GPP",
+   "files": {
+    "ClinicalAssessment": "Kimore/GPP/Stroke/S_ID3/Es2/Label/ClinicalAssessment_S_ID3.xlsx",
+    "JointOrientation": "Kimore/GPP/Stroke/S_ID3/Es2/Raw/JointOrientation130616_104335.csv",
+    "JointPosition": "Kimore/GPP/Stroke/S_ID3/Es2/Raw/JointPosition130616_104335.csv",
+    "SuppInfo": "Kimore/GPP/Stroke/S_ID3/Es2/Label/SuppInfo_S_ID3.xlsx",
+    "TimeStamp": "Kimore/GPP/Stroke/S_ID3/Es2/Raw/TimeStamp130616_104335.csv"
+   },
+   "group": "Stroke",
+   "in_cohort_67": false,
+   "sample_id": "Es2-a89faa8de0501d3f14b3",
+   "subject": "S_ID3",
+   "trial": "130616_104335"
+  },
+  "Es2-b2fd7aa4f0ef9b4d278e": {
+   "collection": "CG",
+   "files": {
+    "ClinicalAssessment": "Kimore/CG/NotExpert/NE_ID4/Es2/Label/ClinicalAssessment_NE_ID4.xlsx",
+    "JointOrientation": "Kimore/CG/NotExpert/NE_ID4/Es2/Raw/JointOrientation240415_103413.csv",
+    "JointPosition": "Kimore/CG/NotExpert/NE_ID4/Es2/Raw/JointPosition240415_103413.csv",
+    "SuppInfo": "Kimore/CG/NotExpert/NE_ID4/Es2/Label/SuppInfo_NE_ID4.xlsx",
+    "TimeStamp": "Kimore/CG/NotExpert/NE_ID4/Es2/Raw/TimeStamp240415_103413.csv"
+   },
+   "group": "NotExpert",
+   "in_cohort_67": true,
+   "sample_id": "Es2-b2fd7aa4f0ef9b4d278e",
+   "subject": "NE_ID4",
+   "trial": "240415_103413"
+  },
+  "Es2-b844a5dc0c68ad1400d0": {
+   "collection": "GPP",
+   "files": {
+    "ClinicalAssessment": "Kimore/GPP/BackPain/B_ID7/Es2/Label/ClinicalAssessment_B_ID7.xlsx",
+    "JointOrientation": "Kimore/GPP/BackPain/B_ID7/Es2/Raw/JointOrientation021214_120034.csv",
+    "JointPosition": "Kimore/GPP/BackPain/B_ID7/Es2/Raw/JointPosition021214_120034.csv",
+    "SuppInfo": "Kimore/GPP/BackPain/B_ID7/Es2/Label/SuppInfo_B_ID7.xlsx",
+    "TimeStamp": "Kimore/GPP/BackPain/B_ID7/Es2/Raw/TimeStamp021214_120034.csv"
+   },
+   "group": "BackPain",
+   "in_cohort_67": true,
+   "sample_id": "Es2-b844a5dc0c68ad1400d0",
+   "subject": "B_ID7",
+   "trial": "021214_120034"
+  },
+  "Es2-b94345ee4d36db5f6838": {
+   "collection": "GPP",
+   "files": {
+    "ClinicalAssessment": "Kimore/GPP/BackPain/B_ID3/Es2/Label/ClinicalAssessment_B_ID3.xlsx",
+    "JointOrientation": "Kimore/GPP/BackPain/B_ID3/Es2/Raw/JointOrientation040716_114753.csv",
+    "JointPosition": "Kimore/GPP/BackPain/B_ID3/Es2/Raw/JointPosition040716_114753.csv",
+    "SuppInfo": "Kimore/GPP/BackPain/B_ID3/Es2/Label/SuppInfo_B_ID3.xlsx",
+    "TimeStamp": "Kimore/GPP/BackPain/B_ID3/Es2/Raw/TimeStamp040716_114753.csv"
+   },
+   "group": "BackPain",
+   "in_cohort_67": true,
+   "sample_id": "Es2-b94345ee4d36db5f6838",
+   "subject": "B_ID3",
+   "trial": "040716_114753"
+  },
+  "Es2-bb55e27c6a1d6f9f3aaf": {
+   "collection": "GPP",
+   "files": {
+    "ClinicalAssessment": "Kimore/GPP/BackPain/B_ID2/Es2/Label/ClinicalAssessment_B_ID2.xlsx",
+    "JointOrientation": "Kimore/GPP/BackPain/B_ID2/Es2/Raw/JointOrientation110616_122223.csv",
+    "JointPosition": "Kimore/GPP/BackPain/B_ID2/Es2/Raw/JointPosition110616_122223.csv",
+    "SuppInfo": "Kimore/GPP/BackPain/B_ID2/Es2/Label/SuppInfo_B_ID2.xlsx",
+    "TimeStamp": "Kimore/GPP/BackPain/B_ID2/Es2/Raw/TimeStamp110616_122223.csv"
+   },
+   "group": "BackPain",
+   "in_cohort_67": true,
+   "sample_id": "Es2-bb55e27c6a1d6f9f3aaf",
+   "subject": "B_ID2",
+   "trial": "110616_122223"
+  },
+  "Es2-bbc825f04005722d4621": {
+   "collection": "CG",
+   "files": {
+    "ClinicalAssessment": "Kimore/CG/NotExpert/NE_ID14/Es2/Label/ClinicalAssessment_NE_ID14.xlsx",
+    "JointOrientation": "Kimore/CG/NotExpert/NE_ID14/Es2/Raw/JointOrientation050216_154442.csv",
+    "JointPosition": "Kimore/CG/NotExpert/NE_ID14/Es2/Raw/JointPosition050216_154442.csv",
+    "SuppInfo": "Kimore/CG/NotExpert/NE_ID14/Es2/Label/SuppInfo_NE_ID14.xlsx",
+    "TimeStamp": "Kimore/CG/NotExpert/NE_ID14/Es2/Raw/TimeStamp050216_154442.csv"
+   },
+   "group": "NotExpert",
+   "in_cohort_67": true,
+   "sample_id": "Es2-bbc825f04005722d4621",
+   "subject": "NE_ID14",
+   "trial": "050216_154442"
+  },
+  "Es2-bc8268538947a98ea307": {
+   "collection": "CG",
+   "files": {
+    "ClinicalAssessment": "Kimore/CG/NotExpert/NE_ID17/Es2/Label/ClinicalAssessment_NE_ID17.xlsx",
+    "JointOrientation": "Kimore/CG/NotExpert/NE_ID17/Es2/Raw/JointOrientation050216_100116.csv",
+    "JointPosition": "Kimore/CG/NotExpert/NE_ID17/Es2/Raw/JointPosition050216_100116.csv",
+    "SuppInfo": "Kimore/CG/NotExpert/NE_ID17/Es2/Label/SuppInfo_NE_ID17.xlsx",
+    "TimeStamp": "Kimore/CG/NotExpert/NE_ID17/Es2/Raw/TimeStamp050216_100116.csv"
+   },
+   "group": "NotExpert",
+   "in_cohort_67": true,
+   "sample_id": "Es2-bc8268538947a98ea307",
+   "subject": "NE_ID17",
+   "trial": "050216_100116"
+  },
+  "Es2-bf065d41ff636ae0a6d6": {
+   "collection": "CG",
+   "files": {
+    "ClinicalAssessment": "Kimore/CG/NotExpert/NE_ID12/Es2/Label/ClinicalAssessment_NE_ID12.xlsx",
+    "JointOrientation": "Kimore/CG/NotExpert/NE_ID12/Es2/Raw/JointOrientation110616_113613.csv",
+    "JointPosition": "Kimore/CG/NotExpert/NE_ID12/Es2/Raw/JointPosition110616_113613.csv",
+    "SuppInfo": "Kimore/CG/NotExpert/NE_ID12/Es2/Label/SuppInfo_NE_ID12.xlsx",
+    "TimeStamp": "Kimore/CG/NotExpert/NE_ID12/Es2/Raw/TimeStamp110616_113613.csv"
+   },
+   "group": "NotExpert",
+   "in_cohort_67": true,
+   "sample_id": "Es2-bf065d41ff636ae0a6d6",
+   "subject": "NE_ID12",
+   "trial": "110616_113613"
+  },
+  "Es2-c149ce6b79d5bea4d267": {
+   "collection": "CG",
+   "files": {
+    "ClinicalAssessment": "Kimore/CG/Expert/E_ID11/Es2/Label/ClinicalAssessment_E_ID11.xlsx",
+    "JointOrientation": "Kimore/CG/Expert/E_ID11/Es2/Raw/JointOrientation011214_105050.csv",
+    "JointPosition": "Kimore/CG/Expert/E_ID11/Es2/Raw/JointPosition011214_105050.csv",
+    "SuppInfo": "Kimore/CG/Expert/E_ID11/Es2/Label/SuppInfo_E_ID11.xlsx",
+    "TimeStamp": "Kimore/CG/Expert/E_ID11/Es2/Raw/TimeStamp011214_105050.csv"
+   },
+   "group": "Expert",
+   "in_cohort_67": true,
+   "sample_id": "Es2-c149ce6b79d5bea4d267",
+   "subject": "E_ID11",
+   "trial": "011214_105050"
+  },
+  "Es2-c248b79b6ab3ebf3affa": {
+   "collection": "CG",
+   "files": {
+    "ClinicalAssessment": "Kimore/CG/NotExpert/NE_ID23/Es2/Label/ClinicalAssessment_NE_ID23.xlsx",
+    "JointOrientation": "Kimore/CG/NotExpert/NE_ID23/Es2/Raw/JointOrientation050216_131025.csv",
+    "JointPosition": "Kimore/CG/NotExpert/NE_ID23/Es2/Raw/JointPosition050216_131025.csv",
+    "SuppInfo": "Kimore/CG/NotExpert/NE_ID23/Es2/Label/SuppInfo_NE_ID23.xlsx",
+    "TimeStamp": "Kimore/CG/NotExpert/NE_ID23/Es2/Raw/TimeStamp050216_131025.csv"
+   },
+   "group": "NotExpert",
+   "in_cohort_67": true,
+   "sample_id": "Es2-c248b79b6ab3ebf3affa",
+   "subject": "NE_ID23",
+   "trial": "050216_131025"
+  },
+  "Es2-c818bacaf7fbe75bf6b9": {
+   "collection": "CG",
+   "files": {
+    "ClinicalAssessment": "Kimore/CG/NotExpert/NE_ID19/Es2/Label/ClinicalAssessment_NE_ID19.xlsx",
+    "JointOrientation": "Kimore/CG/NotExpert/NE_ID19/Es2/Raw/JointOrientation050216_145656.csv",
+    "JointPosition": "Kimore/CG/NotExpert/NE_ID19/Es2/Raw/JointPosition050216_145656.csv",
+    "SuppInfo": "Kimore/CG/NotExpert/NE_ID19/Es2/Label/SuppInfo_NE_ID19.xlsx",
+    "TimeStamp": "Kimore/CG/NotExpert/NE_ID19/Es2/Raw/TimeStamp050216_145656.csv"
+   },
+   "group": "NotExpert",
+   "in_cohort_67": false,
+   "sample_id": "Es2-c818bacaf7fbe75bf6b9",
+   "subject": "NE_ID19",
+   "trial": "050216_145656"
+  },
+  "Es2-cb208cba1d36c25f82c8": {
+   "collection": "GPP",
+   "files": {
+    "ClinicalAssessment": "Kimore/GPP/Stroke/S_ID2/Es2/Label/ClinicalAssessment_S_ID2.xlsx",
+    "JointOrientation": "Kimore/GPP/Stroke/S_ID2/Es2/Raw/JointOrientation130616_103602.csv",
+    "JointPosition": "Kimore/GPP/Stroke/S_ID2/Es2/Raw/JointPosition130616_103602.csv",
+    "SuppInfo": "Kimore/GPP/Stroke/S_ID2/Es2/Label/SuppInfo_S_ID2.xlsx",
+    "TimeStamp": "Kimore/GPP/Stroke/S_ID2/Es2/Raw/TimeStamp130616_103602.csv"
+   },
+   "group": "Stroke",
+   "in_cohort_67": false,
+   "sample_id": "Es2-cb208cba1d36c25f82c8",
+   "subject": "S_ID2",
+   "trial": "130616_103602"
+  },
+  "Es2-cc11d12ccc78b9afd215": {
+   "collection": "GPP",
+   "files": {
+    "ClinicalAssessment": "Kimore/GPP/Stroke/S_ID1/Es2/Label/ClinicalAssessment_S_ID1.xlsx",
+    "JointOrientation": "Kimore/GPP/Stroke/S_ID1/Es2/Raw/JointOrientation060616_122346.csv",
+    "JointPosition": "Kimore/GPP/Stroke/S_ID1/Es2/Raw/JointPosition060616_122346.csv",
+    "SuppInfo": "Kimore/GPP/Stroke/S_ID1/Es2/Label/SuppInfo_S_ID1.xlsx",
+    "TimeStamp": "Kimore/GPP/Stroke/S_ID1/Es2/Raw/TimeStamp060616_122346.csv"
+   },
+   "group": "Stroke",
+   "in_cohort_67": true,
+   "sample_id": "Es2-cc11d12ccc78b9afd215",
+   "subject": "S_ID1",
+   "trial": "060616_122346"
+  },
+  "Es2-cd0a3c6eafa8755cdb90": {
+   "collection": "CG",
+   "files": {
+    "ClinicalAssessment": "Kimore/CG/Expert/E_ID15/Es2/Label/ClinicalAssessment_E_ID15.xlsx",
+    "JointOrientation": "Kimore/CG/Expert/E_ID15/Es2/Raw/JointOrientation300516_120956.csv",
+    "JointPosition": "Kimore/CG/Expert/E_ID15/Es2/Raw/JointPosition300516_120956.csv",
+    "SuppInfo": "Kimore/CG/Expert/E_ID15/Es2/Label/SuppInfo_E_ID15.xlsx",
+    "TimeStamp": "Kimore/CG/Expert/E_ID15/Es2/Raw/TimeStamp300516_120956.csv"
+   },
+   "group": "Expert",
+   "in_cohort_67": true,
+   "sample_id": "Es2-cd0a3c6eafa8755cdb90",
+   "subject": "E_ID15",
+   "trial": "300516_120956"
+  },
+  "Es2-cee2bbb367db9cef2d2c": {
+   "collection": "CG",
+   "files": {
+    "ClinicalAssessment": "Kimore/CG/NotExpert/NE_ID3/Es2/Label/ClinicalAssessment_NE_ID3.xlsx",
+    "JointOrientation": "Kimore/CG/NotExpert/NE_ID3/Es2/Raw/JointOrientation230215_105215.csv",
+    "JointPosition": "Kimore/CG/NotExpert/NE_ID3/Es2/Raw/JointPosition230215_105215.csv",
+    "SuppInfo": "Kimore/CG/NotExpert/NE_ID3/Es2/Label/SuppInfo_NE_ID3.xlsx",
+    "TimeStamp": "Kimore/CG/NotExpert/NE_ID3/Es2/Raw/TimeStamp230215_105215.csv"
+   },
+   "group": "NotExpert",
+   "in_cohort_67": true,
+   "sample_id": "Es2-cee2bbb367db9cef2d2c",
+   "subject": "NE_ID3",
+   "trial": "230215_105215"
+  },
+  "Es2-cf07c9a6cc350b8b0f1d": {
+   "collection": "CG",
+   "files": {
+    "ClinicalAssessment": "Kimore/CG/Expert/E_ID10/Es2/Label/ClinicalAssessment_E_ID10.xlsx",
+    "JointOrientation": "Kimore/CG/Expert/E_ID10/Es2/Raw/JointOrientation011214_104520.csv",
+    "JointPosition": "Kimore/CG/Expert/E_ID10/Es2/Raw/JointPosition011214_104520.csv",
+    "SuppInfo": "Kimore/CG/Expert/E_ID10/Es2/Label/SuppInfo_E_ID10.xlsx",
+    "TimeStamp": "Kimore/CG/Expert/E_ID10/Es2/Raw/TimeStamp011214_104520.csv"
+   },
+   "group": "Expert",
+   "in_cohort_67": true,
+   "sample_id": "Es2-cf07c9a6cc350b8b0f1d",
+   "subject": "E_ID10",
+   "trial": "011214_104520"
+  },
+  "Es2-d498d4a6c0faf6fa1719": {
+   "collection": "GPP",
+   "files": {
+    "ClinicalAssessment": "Kimore/GPP/Parkinson/P_ID7/Es2/Label/ClinicalAssessment_P_ID7.xlsx",
+    "JointOrientation": "Kimore/GPP/Parkinson/P_ID7/Es2/Raw/JointOrientation110616_123907.csv",
+    "JointPosition": "Kimore/GPP/Parkinson/P_ID7/Es2/Raw/JointPosition110616_123907.csv",
+    "SuppInfo": "Kimore/GPP/Parkinson/P_ID7/Es2/Label/SuppInfo_P_ID7.xlsx",
+    "TimeStamp": "Kimore/GPP/Parkinson/P_ID7/Es2/Raw/TimeStamp110616_123907.csv"
+   },
+   "group": "Parkinson",
+   "in_cohort_67": true,
+   "sample_id": "Es2-d498d4a6c0faf6fa1719",
+   "subject": "P_ID7",
+   "trial": "110616_123907"
+  },
+  "Es2-d6601ed0b6694ec63a28": {
+   "collection": "CG",
+   "files": {
+    "ClinicalAssessment": "Kimore/CG/NotExpert/NE_ID25/Es2/Label/ClinicalAssessment_NE_ID25.xlsx",
+    "JointOrientation": "Kimore/CG/NotExpert/NE_ID25/Es2/Raw/JointOrientation050216_133118.csv",
+    "JointPosition": "Kimore/CG/NotExpert/NE_ID25/Es2/Raw/JointPosition050216_133118.csv",
+    "SuppInfo": "Kimore/CG/NotExpert/NE_ID25/Es2/Label/SuppInfo_NE_ID25.xlsx",
+    "TimeStamp": "Kimore/CG/NotExpert/NE_ID25/Es2/Raw/TimeStamp050216_133118.csv"
+   },
+   "group": "NotExpert",
+   "in_cohort_67": true,
+   "sample_id": "Es2-d6601ed0b6694ec63a28",
+   "subject": "NE_ID25",
+   "trial": "050216_133118"
+  },
+  "Es2-e5aca46723f6c70d49bd": {
+   "collection": "CG",
+   "files": {
+    "ClinicalAssessment": "Kimore/CG/NotExpert/NE_ID27/Es2/Label/ClinicalAssessment_NE_ID27.xlsx",
+    "JointOrientation": "Kimore/CG/NotExpert/NE_ID27/Es2/Raw/JointOrientation050216_104456.csv",
+    "JointPosition": "Kimore/CG/NotExpert/NE_ID27/Es2/Raw/JointPosition050216_104456.csv",
+    "SuppInfo": "Kimore/CG/NotExpert/NE_ID27/Es2/Label/SuppInfo_NE_ID27.xlsx",
+    "TimeStamp": "Kimore/CG/NotExpert/NE_ID27/Es2/Raw/TimeStamp050216_104456.csv"
+   },
+   "group": "NotExpert",
+   "in_cohort_67": false,
+   "sample_id": "Es2-e5aca46723f6c70d49bd",
+   "subject": "NE_ID27",
+   "trial": "050216_104456"
+  },
+  "Es2-e8363ffccc335e7c4019": {
+   "collection": "GPP",
+   "files": {
+    "ClinicalAssessment": "Kimore/GPP/Parkinson/P_ID1/Es2/Label/ClinicalAssessment_P_ID1.xlsx",
+    "JointOrientation": "Kimore/GPP/Parkinson/P_ID1/Es2/Raw/JointOrientation300516_124816.csv",
+    "JointPosition": "Kimore/GPP/Parkinson/P_ID1/Es2/Raw/JointPosition300516_124816.csv",
+    "SuppInfo": "Kimore/GPP/Parkinson/P_ID1/Es2/Label/SuppInfo_P_ID1.xlsx",
+    "TimeStamp": "Kimore/GPP/Parkinson/P_ID1/Es2/Raw/TimeStamp300516_124816.csv"
+   },
+   "group": "Parkinson",
+   "in_cohort_67": true,
+   "sample_id": "Es2-e8363ffccc335e7c4019",
+   "subject": "P_ID1",
+   "trial": "300516_124816"
+  },
+  "Es2-e9e64f168a6f2a8ecbf3": {
+   "collection": "GPP",
+   "files": {
+    "ClinicalAssessment": "Kimore/GPP/Stroke/S_ID8/Es2/Label/ClinicalAssessment_S_ID8.xlsx",
+    "JointOrientation": "Kimore/GPP/Stroke/S_ID8/Es2/Raw/JointOrientation271114_113727.csv",
+    "JointPosition": "Kimore/GPP/Stroke/S_ID8/Es2/Raw/JointPosition271114_113727.csv",
+    "SuppInfo": "Kimore/GPP/Stroke/S_ID8/Es2/Label/SuppInfo_S_ID8.xlsx",
+    "TimeStamp": "Kimore/GPP/Stroke/S_ID8/Es2/Raw/TimeStamp271114_113727.csv"
+   },
+   "group": "Stroke",
+   "in_cohort_67": true,
+   "sample_id": "Es2-e9e64f168a6f2a8ecbf3",
+   "subject": "S_ID8",
+   "trial": "271114_113727"
+  },
+  "Es2-ea2bc6384500f6629b90": {
+   "collection": "GPP",
+   "files": {
+    "ClinicalAssessment": "Kimore/GPP/Parkinson/P_ID9/Es2/Label/ClinicalAssessment_P_ID9.xlsx",
+    "JointOrientation": "Kimore/GPP/Parkinson/P_ID9/Es2/Raw/JointOrientation130616_161225.csv",
+    "JointPosition": "Kimore/GPP/Parkinson/P_ID9/Es2/Raw/JointPosition130616_161225.csv",
+    "SuppInfo": "Kimore/GPP/Parkinson/P_ID9/Es2/Label/SuppInfo_P_ID9.xlsx",
+    "TimeStamp": "Kimore/GPP/Parkinson/P_ID9/Es2/Raw/TimeStamp130616_161225.csv"
+   },
+   "group": "Parkinson",
+   "in_cohort_67": true,
+   "sample_id": "Es2-ea2bc6384500f6629b90",
+   "subject": "P_ID9",
+   "trial": "130616_161225"
+  },
+  "Es2-ea7789d7991f9f9eb73f": {
+   "collection": "GPP",
+   "files": {
+    "ClinicalAssessment": "Kimore/GPP/BackPain/B_ID4/Es2/Label/ClinicalAssessment_B_ID4.xlsx",
+    "JointOrientation": "Kimore/GPP/BackPain/B_ID4/Es2/Raw/JointOrientation040716_150556.csv",
+    "JointPosition": "Kimore/GPP/BackPain/B_ID4/Es2/Raw/JointPosition040716_150556.csv",
+    "SuppInfo": "Kimore/GPP/BackPain/B_ID4/Es2/Label/SuppInfo_B_ID4.xlsx",
+    "TimeStamp": "Kimore/GPP/BackPain/B_ID4/Es2/Raw/TimeStamp040716_150556.csv"
+   },
+   "group": "BackPain",
+   "in_cohort_67": true,
+   "sample_id": "Es2-ea7789d7991f9f9eb73f",
+   "subject": "B_ID4",
+   "trial": "040716_150556"
+  },
+  "Es2-ebaa11e54b78c444815f": {
+   "collection": "CG",
+   "files": {
+    "ClinicalAssessment": "Kimore/CG/Expert/E_ID17/Es2/Label/ClinicalAssessment_E_ID17.xlsx",
+    "JointOrientation": "Kimore/CG/Expert/E_ID17/Es2/Raw/JointOrientation040716_162256.csv",
+    "JointPosition": "Kimore/CG/Expert/E_ID17/Es2/Raw/JointPosition040716_162256.csv",
+    "SuppInfo": "Kimore/CG/Expert/E_ID17/Es2/Label/SuppInfo_E_ID17.xlsx",
+    "TimeStamp": "Kimore/CG/Expert/E_ID17/Es2/Raw/TimeStamp040716_162256.csv"
+   },
+   "group": "Expert",
+   "in_cohort_67": false,
+   "sample_id": "Es2-ebaa11e54b78c444815f",
+   "subject": "E_ID17",
+   "trial": "040716_162256"
+  },
+  "Es2-f70754020ad5f7a9729e": {
+   "collection": "GPP",
+   "files": {
+    "ClinicalAssessment": "Kimore/GPP/Parkinson/P_ID16/Es2/Label/ClinicalAssessment_P_ID16.xlsx",
+    "JointOrientation": "Kimore/GPP/Parkinson/P_ID16/Es2/Raw/JointOrientation021214_125426.csv",
+    "JointPosition": "Kimore/GPP/Parkinson/P_ID16/Es2/Raw/JointPosition021214_125426.csv",
+    "SuppInfo": "Kimore/GPP/Parkinson/P_ID16/Es2/Label/SuppInfo_P_ID16.xlsx",
+    "TimeStamp": "Kimore/GPP/Parkinson/P_ID16/Es2/Raw/TimeStamp021214_125426.csv"
+   },
+   "group": "Parkinson",
+   "in_cohort_67": true,
+   "sample_id": "Es2-f70754020ad5f7a9729e",
+   "subject": "P_ID16",
+   "trial": "021214_125426"
+  },
+  "Es2-f9edf164047e0abc2448": {
+   "collection": "GPP",
+   "files": {
+    "ClinicalAssessment": "Kimore/GPP/Stroke/S_ID4/Es2/Label/ClinicalAssessment_S_ID4.xlsx",
+    "JointOrientation": "Kimore/GPP/Stroke/S_ID4/Es2/Raw/JointOrientation130616_154133.csv",
+    "JointPosition": "Kimore/GPP/Stroke/S_ID4/Es2/Raw/JointPosition130616_154133.csv",
+    "SuppInfo": "Kimore/GPP/Stroke/S_ID4/Es2/Label/SuppInfo_S_ID4.xlsx",
+    "TimeStamp": "Kimore/GPP/Stroke/S_ID4/Es2/Raw/TimeStamp130616_154133.csv"
+   },
+   "group": "Stroke",
+   "in_cohort_67": true,
+   "sample_id": "Es2-f9edf164047e0abc2448",
+   "subject": "S_ID4",
+   "trial": "130616_154133"
+  },
+  "Es2-fa260a0e45398de3fd9b": {
+   "collection": "CG",
+   "files": {
+    "ClinicalAssessment": "Kimore/CG/Expert/E_ID14/Es2/Label/ClinicalAssessment_E_ID14.xlsx",
+    "JointOrientation": "Kimore/CG/Expert/E_ID14/Es2/Raw/JointOrientation021214_121955.csv",
+    "JointPosition": "Kimore/CG/Expert/E_ID14/Es2/Raw/JointPosition021214_121955.csv",
+    "SuppInfo": "Kimore/CG/Expert/E_ID14/Es2/Label/SuppInfo_E_ID14.xlsx",
+    "TimeStamp": "Kimore/CG/Expert/E_ID14/Es2/Raw/TimeStamp021214_121955.csv"
+   },
+   "group": "Expert",
+   "in_cohort_67": true,
+   "sample_id": "Es2-fa260a0e45398de3fd9b",
+   "subject": "E_ID14",
+   "trial": "021214_121955"
+  },
+  "Es2-fbab3ba3e46a4ea94233": {
+   "collection": "GPP",
+   "files": {
+    "ClinicalAssessment": "Kimore/GPP/BackPain/B_ID1/Es2/Label/ClinicalAssessment_B_ID1.xlsx",
+    "JointOrientation": "Kimore/GPP/BackPain/B_ID1/Es2/Raw/JointOrientation110616_123131.csv",
+    "JointPosition": "Kimore/GPP/BackPain/B_ID1/Es2/Raw/JointPosition110616_123131.csv",
+    "SuppInfo": "Kimore/GPP/BackPain/B_ID1/Es2/Label/SuppInfo_B_ID1.xlsx",
+    "TimeStamp": "Kimore/GPP/BackPain/B_ID1/Es2/Raw/TimeStamp110616_123131.csv"
+   },
+   "group": "BackPain",
+   "in_cohort_67": true,
+   "sample_id": "Es2-fbab3ba3e46a4ea94233",
+   "subject": "B_ID1",
+   "trial": "110616_123131"
+  },
+  "Es2-fc1487baf32e0641adb0": {
+   "collection": "CG",
+   "files": {
+    "ClinicalAssessment": "Kimore/CG/NotExpert/NE_ID27/Es2/Label/ClinicalAssessment_NE_ID27.xlsx",
+    "JointOrientation": "Kimore/CG/NotExpert/NE_ID27/Es2/Raw/JointOrientation050216_105856.csv",
+    "JointPosition": "Kimore/CG/NotExpert/NE_ID27/Es2/Raw/JointPosition050216_105856.csv",
+    "SuppInfo": "Kimore/CG/NotExpert/NE_ID27/Es2/Label/SuppInfo_NE_ID27.xlsx",
+    "TimeStamp": "Kimore/CG/NotExpert/NE_ID27/Es2/Raw/TimeStamp050216_105856.csv"
+   },
+   "group": "NotExpert",
+   "in_cohort_67": false,
+   "sample_id": "Es2-fc1487baf32e0641adb0",
+   "subject": "NE_ID27",
+   "trial": "050216_105856"
+  }
+ },
+ "exercise_id": "Es2",
+ "note": "由 archive.zip 目录结构反解 sample_id（sha256(KIMORE,subject,Es2,trial)[:20]）。",
+ "schema_version": "sample-index-1.0"
+}

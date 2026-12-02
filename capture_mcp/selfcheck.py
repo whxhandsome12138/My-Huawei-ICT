@@ -18,6 +18,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 SAMPLES = HERE / "samples"
+REPORT_DIR = Path(os.environ.get("REPORT_DIR") or (HERE.parent / "media_share" / "reports"))
 
 PASS: list[str] = []
 FAIL: list[str] = []
@@ -75,6 +76,19 @@ async def run_tools(port: int, media_base: str) -> dict:
             out["rep_empty"] = await call("dual_report", {})
             out["rep_narrative_only"] = await call("dual_report", {"narrative": "我最近腰不舒服。"})
             out["rep_badmedia"] = await call("dual_report", {"video_path_or_url": r"C:\definitely\not\here.mp4"})
+            # 定位 + PDF（v1.3 新增）：给编号时康复师版要能反解到数据集路径
+            out["rep_located"] = await call("dual_report", {
+                "narrative": "我腰疼，往左边弯的时候更明显。",
+                "sample_id": "Es2-467acf3acb6a8191d6ef",
+            })
+            out["rep_bad_id"] = await call("dual_report", {
+                "narrative": "我腰疼。",
+                "sample_id": "Es2-00000000000000000000",
+            })
+            # 红旗信号：命中就不该只谈素材
+            out["rep_redflag"] = await call("dual_report", {
+                "narrative": "腰疼，最近大小便有点控制不住，腿也越来越没力。",
+            })
     return out
 
 
@@ -258,6 +272,56 @@ def main() -> int:
               and bool(rn.get("warnings")))
         check("双报告：素材不存在 → FILE_NOT_FOUND（不静默降级成纯文本报告）",
               res["rep_badmedia"].get("error", {}).get("code") == "FILE_NOT_FOUND")
+
+        # ---- 定位与 PDF（v1.3 新增）
+        rl = res["rep_located"].get("data") or {}
+        lclin = (rl.get("clinician") or {}).get("markdown", "")
+        check("定位：给了编号 → found=true 且反解到受试者与录制批次",
+              (rl.get("locate") or {}).get("found") is True
+              and (rl.get("locate") or {}).get("subject") == "E_ID1",
+              str(rl.get("locate")))
+        check("定位：康复师版第一节就是「结果定位」且给出原始文件路径",
+              "结果定位" in lclin
+              and "JointPosition011214_103845.csv" in lclin
+              and lclin.find("结果定位") < lclin.find("素材清单"),
+              "节次顺序或路径缺失")
+        check("定位：给出同批分位（百分位是描述性的）",
+              "cTS 在队列中的百分位" in lclin and "不代表正常/异常" in lclin)
+        check("定位：编号对不上 → found=false 但报告仍产出（不拦）",
+              (res["rep_bad_id"].get("data") or {}).get("locate", {}).get("found") is False
+              and res["rep_bad_id"].get("status") in ("ok", "partial"))
+
+        # ---- 居家版详细建议（v1.3 新增）
+        rv = res["rep_video"].get("data") or {}
+        vlay = (rv.get("layperson") or {}).get("markdown", "")
+        check("建议：居家版含素材整改分步（编号列表）与面诊提问清单",
+              "怎么改：一步一步来" in vlay and "面诊时可以直接照着问" in vlay)
+        check("建议：明确不开处方（不写组数/次数/时长）",
+              (rv.get("advice") or {}).get("no_prescription") is True
+              and "不能当训练方案" in vlay)
+        rf = res["rep_redflag"].get("data") or {}
+        check("红旗：命中大小便/下肢无力 → 置顶警示并要求先就医",
+              (rf.get("advice") or {}).get("priority") == "urgent"
+              and "先去医院骨科或康复科就诊"
+                  in (rf.get("layperson") or {}).get("markdown", "")
+              and len((rf.get("advice") or {}).get("red_flags") or []) >= 2,
+              str((rf.get("advice") or {}).get("red_flags")))
+
+        # ---- PDF 输出（v1.3 新增）
+        pdf = rv.get("pdf") or {}
+        files = pdf.get("files") or []
+        check("PDF：两份都生成了，且带可访问的 URL",
+              pdf.get("available") is True and len(files) == 2
+              and all(f.get("url", "").endswith(".pdf") for f in files),
+              str([f.get("name") for f in files]))
+        check("PDF：文件真实落盘且字节数与返回一致",
+              all(os.path.isfile(os.path.join(str(REPORT_DIR), f["name"]))
+                  and os.path.getsize(os.path.join(str(REPORT_DIR), f["name"])) == f["bytes"]
+                  for f in files),
+              "落盘校验失败")
+        check("PDF：渲染耗时在可接受范围（单份 < 30s）",
+              all(f.get("elapsed_ms", 1e9) < 30000 for f in files),
+              str([f.get("elapsed_ms") for f in files]))
 
         print(f"\n结果：PASS {len(PASS)} / FAIL {len(FAIL)}")
         if FAIL:
