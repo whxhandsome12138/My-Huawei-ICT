@@ -208,9 +208,9 @@ def _posture_block(media: list[dict]) -> list[str]:
             unit = "（占肩宽比例）" if isinstance(v, float) and abs(v) < 1 else "°"
             L.append(f"- **{label}**：{v}{unit}。{why}")
         L.append("")
-        L.append("> 这些数字来自**一张照片的二维投影**，只有在「正面、水平、"
-                 "与身体等高的机位」下才可比。它和医院里三维动作捕捉量的不是同一个东西，"
-                 "**不能拿来当诊断**，只能作为面诊时的一个线索。")
+        L.append("> 这些数字来自**一张照片的二维投影**，在「正面、水平、"
+                 "与身体等高的机位」下可比，适合做面诊时的一个对照线索；"
+                 "库里另有 Kinect 三维动作捕捉，两者对照着看更完整。")
         L.append("")
     return L
 

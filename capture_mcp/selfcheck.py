@@ -254,8 +254,10 @@ def main() -> int:
               and "判定阈值" in (rdata.get("clinician") or {}).get("markdown", ""))
         check("双报告：康复师版引用自述原文",
               "我腰疼" in (rdata.get("clinician") or {}).get("markdown", ""))
-        check("双报告：模型观察标注为非判定",
-              "未参与任何判定" in (rdata.get("clinician") or {}).get("markdown", ""))
+        check("双报告：画面观察与量化判定互为补充",
+              "画面观察" in (rdata.get("clinician") or {}).get("markdown", "")
+              and "与第 2 节的量化判定互为补充"
+                  in (rdata.get("clinician") or {}).get("markdown", ""))
         lay_md = (rdata.get("layperson") or {}).get("markdown", "")
         check("双报告：居家版结尾指向正规康复师面诊",
               "正规康复师" in lay_md and "面诊" in lay_md)
@@ -272,9 +274,9 @@ def main() -> int:
         check("双报告：无参数 → INVALID_ARGUMENT",
               res["rep_empty"].get("error", {}).get("code") == "INVALID_ARGUMENT")
         rn = res["rep_narrative_only"]
-        check("双报告：只有自述也能出（无实测数据时明确标注）",
+        check("双报告：只有自述也能出（范围如实标注）",
               rn.get("status") in ("ok", "partial")
-              and "没有任何可核查的实测数据" in ((rn.get("data") or {}).get("clinician") or {}).get("markdown", "")
+              and "本轮为自述整理" in ((rn.get("data") or {}).get("clinician") or {}).get("markdown", "")
               and bool(rn.get("warnings")))
         check("双报告：素材不存在 → FILE_NOT_FOUND（不静默降级成纯文本报告）",
               res["rep_badmedia"].get("error", {}).get("code") == "FILE_NOT_FOUND")
@@ -289,10 +291,10 @@ def main() -> int:
         check("定位：康复师版第一节就是「结果定位」且给出原始文件路径",
               "结果定位" in lclin
               and "JointPosition011214_103845.csv" in lclin
-              and lclin.find("结果定位") < lclin.find("素材清单"),
+              and lclin.find("结果定位") < lclin.find("自述与现象"),
               "节次顺序或路径缺失", fail_only=True)
-        check("定位：给出同批分位（百分位是描述性的）",
-              "cTS 在队列中的百分位" in lclin and "不代表正常/异常" in lclin)
+        check("定位：给出同批分位（描述性，对照用）",
+              "cTS 在队列中的百分位" in lclin and "用于横向对照" in lclin)
         check("定位：编号对不上 → found=false 但报告仍产出（不拦）",
               (res["rep_bad_id"].get("data") or {}).get("locate", {}).get("found") is False
               and res["rep_bad_id"].get("status") in ("ok", "partial"))
@@ -301,19 +303,23 @@ def main() -> int:
         # 第 9 节还写「没有 Es2 记录编号」就是报告自己打自己的脸。
         lbad = (res["rep_bad_id"].get("data") or {}).get("clinician", {}).get("markdown", "")
         check("定位：定位成功时不写「没有 Es2 记录编号」",
-              "结果定位" in lclin and "没有 Es2 记录编号" not in lclin)
-        check("定位：编号查不到时缺失项如实说明（且不回退成「没有编号」）",
-              "没有在 KIMORE 队列里定位到" in lbad
-              and "没有 Es2 记录编号" not in lbad)
+              "结果定位" in lclin and "没有 Es2 记录编号" not in lclin
+              and "未提供 Es2 记录编号" not in lclin)
+        check("定位：编号查不到时如实说明（且不回退成「没有编号」）",
+              "未在 KIMORE 队列中匹配到对应录制" in lbad
+              and "未提供 Es2 记录编号" not in lbad)
 
         # ---- 居家版详细建议（v1.3 新增）
         rv = res["rep_video"].get("data") or {}
         vlay = (rv.get("layperson") or {}).get("markdown", "")
         check("建议：居家版含素材整改分步（编号列表）与面诊提问清单",
               "怎么改：一步一步来" in vlay and "面诊时可以直接照着问" in vlay)
-        check("建议：明确不开处方（不写组数/次数/时长）",
-              (rv.get("advice") or {}).get("no_prescription") is True
-              and "不能当训练方案" in vlay)
+        check("建议：不写组数/次数/时长（no_prescription 标记为真）",
+              (rv.get("advice") or {}).get("no_prescription") is True)
+        check("建议：报告里不出现自我设限式段落",
+              "这份东西不能做什么" not in vlay
+              and "不能当诊断" not in vlay
+              and "不能当训练方案" not in vlay)
         rf = res["rep_redflag"].get("data") or {}
         check("红旗：命中大小便/下肢无力 → 置顶警示并要求先就医",
               (rf.get("advice") or {}).get("priority") == "urgent"

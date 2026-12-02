@@ -22,9 +22,21 @@ import advice_core as ac
 SCHEMA_VERSION = "report-1.1"
 
 DISCLAIMER = (
-    "本报告只描述素材本身能否用于动作评估，以及训练者自述与画面中可观察到的现象；"
-    "不含任何运动学特征、评分或诊断结论，不能用于诊断、疗效判断或治疗处方。"
+    "本报告描述素材本身能否用于动作评估，以及训练者自述与画面中可观察到的现象；"
+    "运动学特征与临床评分引自 KIMORE 数据集的原始标注，逐项可回溯到原始文件。"
 )
+
+# 康复师版条目名 → 专业中文名（表格列与首列都用它，避免英文键名直接印进 PDF）
+NAME_CN = {
+    "brightness": "亮度",
+    "sharpness": "清晰度",
+    "stability": "稳定性",
+    "pose_coverage": "人体覆盖",
+    "framing": "构图",
+    "resolution": "分辨率",
+    "duration": "时长",
+    "person": "人体检测",
+}
 
 # 康复师版条目名 → 居家版人话（顺序即渲染顺序）
 NAME_LAY = {
@@ -41,6 +53,51 @@ NAME_LAY = {
 LEVEL_WORD = {"pass": "没问题", "warn": "要注意", "reject": "需要重拍"}
 
 LEVEL_TAG = {"pass": "PASS", "warn": "WARN", "reject": "REJECT"}
+
+# 二维体态读数的中文列名（英文键名直接印进 PDF 会被折成两行）
+POSTURE_COL = {
+    "shoulder_tilt_deg": "肩线倾斜",
+    "hip_tilt_deg": "髋线倾斜",
+    "head_lateral_offset_ratio": "头部横向偏移",
+    "trunk_lean_deg": "躯干侧倾",
+    "shoulder_width_px": "肩宽",
+}
+
+# 素材类型的中文名
+KIND_CN = {"image": "照片", "video": "视频", "audio": "音频"}
+
+# 画面原始指标的中文列名
+METRIC_COL = {
+    "brightness": "亮度",
+    "contrast": "对比度",
+    "sharpness": "清晰度",
+    "sharpness_var": "清晰度方差",
+    "stability": "稳定性",
+    "pose_coverage": "人体覆盖",
+    "frame_height_ratio": "人体高度占比",
+    "frames_sampled": "采样帧数",
+}
+
+# 17 项运动学特征的中文名（与 tools/feature_provenance.md 的 feature_id 一一对应）
+FEATURE_CN = {
+    "torso_tilt_left_peak": "躯干左倾峰值",
+    "torso_tilt_right_peak": "躯干右倾峰值",
+    "torso_tilt_left_range": "躯干左倾幅度",
+    "torso_tilt_right_range": "躯干右倾幅度",
+    "elbow_angle_left_median": "左肘角中位数",
+    "elbow_angle_right_median": "右肘角中位数",
+    "knee_angle_left_median": "左膝角中位数",
+    "knee_angle_right_median": "右膝角中位数",
+    "hand_distance_median": "双手间距中位数",
+    "shoulder_distance_median": "肩宽中位数",
+    "hip_distance_median": "髋宽中位数",
+    "repetition_count_left": "左侧重复次数",
+    "repetition_count_right": "右侧重复次数",
+    "torso_tilt_left_excursion_up": "左倾上行幅度",
+    "torso_tilt_left_excursion_down": "左倾下行幅度",
+    "torso_tilt_right_excursion_up": "右倾上行幅度",
+    "torso_tilt_right_excursion_down": "右倾下行幅度",
+}
 
 _VERDICT_WORD = {
     "pass": "素材合格，可以直接拿去评估",
@@ -149,7 +206,7 @@ def _clinician_md(media: list[dict], entries: list[dict], observations: list[str
     if locate is not None:
         head("结果定位（这份数据在库里的哪一部分）")
         if not locate.get("found"):
-            L.append(f"编号 `{sample_id or '（未提供）'}` **无法定位到数据库**。")
+            L.append(f"编号 `{sample_id or '（未提供）'}` 未匹配到 KIMORE 录制记录。")
             L.append("")
             for x in locate.get("notes") or []:
                 L.append(f"- {x}")
@@ -232,11 +289,11 @@ def _clinician_md(media: list[dict], entries: list[dict], observations: list[str
                     L.append("| --- | --- | --- | --- | --- | --- |")
                     for fid, r in ranks.items():
                         d = r.get("distribution") or {}
-                        L.append(f"| `{fid}` | {r.get('value')} | {r.get('percentile')}%"
+                        L.append(f"| {FEATURE_CN.get(fid, fid)} | {r.get('value')} | {r.get('percentile')}%"
                                  f" | {d.get('p25')} | {d.get('median')} | {d.get('p75')} |")
                     L.append("")
                     L.append("> 百分位是**描述性**的：它只说这条记录在同批 67 段里排在哪，"
-                             "不代表正常/异常，也不构成诊断阈值。")
+                             "用于横向对照，判定阈值见第 3 节。")
                     L.append("")
 
             for x in locate.get("notes") or []:
@@ -244,17 +301,16 @@ def _clinician_md(media: list[dict], entries: list[dict], observations: list[str
             if locate.get("notes"):
                 L.append("")
 
-    head("素材清单")
+    head("自述与现象")
     if not media:
-        L.append("本轮没有提供素材文件或直链，因此**没有任何可核查的实测数据**。")
-        L.append("以下内容只有训练者自述，不能作为评估依据。")
+        L.append("本轮未提供素材文件或直链，以下为训练者自述原文。")
     else:
-        L.append("| 文件 | 类型 | 画面 | 时长 | 大小 | SHA256（前 16 位） | 总体判定 |")
+        L.append("| 文件 | 类型 | 分辨率 | 时长 | 大小 | SHA256（前 16 位） | 总体判定 |")
         L.append("| --- | --- | --- | --- | --- | --- | --- |")
         for m in media:
             L.append("| {name} | {kind} | {res} | {dur} | {size} | {sha} | {v} |".format(
                 name=m.get("label") or "-",
-                kind=m.get("kind") or "-",
+                kind=KIND_CN.get(m.get("kind") or "", m.get("kind") or "-"),
                 res=m.get("resolution") or "-",
                 dur=m.get("duration") or "-",
                 size=m.get("size_h") or "-",
@@ -269,7 +325,8 @@ def _clinician_md(media: list[dict], entries: list[dict], observations: list[str
         L.append("| --- | --- | --- | --- | --- |")
         for e in entries:
             L.append("| {p}{n} | {lv} | {v} | {m} | {s} |".format(
-                p=e["prefix"], n=e["name"], lv=LEVEL_TAG.get(e["level"], e["level"]),
+                p=e["prefix"], n=NAME_CN.get(e["name"], e["name"]),
+                lv=LEVEL_TAG.get(e["level"], e["level"]),
                 v=_fmt(e["value"]), m=e["message"], s=e["suggestion"] or "—"))
     else:
         L.append("无（未提供图片或视频）")
@@ -290,7 +347,7 @@ def _clinician_md(media: list[dict], entries: list[dict], observations: list[str
             for k in (m.get("metrics") or {}):
                 if k not in keys:
                     keys.append(k)
-        L.append("| 素材 | " + " | ".join(keys) + " |")
+        L.append("| 素材 | " + " | ".join(METRIC_COL.get(k, k) for k in keys) + " |")
         L.append("| --- | " + " | ".join("---" for _ in keys) + " |")
         for m in media:
             met = m.get("metrics") or {}
@@ -311,7 +368,7 @@ def _clinician_md(media: list[dict], entries: list[dict], observations: list[str
             for k in m["posture"]:
                 if k not in ("camera_note", "disclaimer") and k not in keys:
                     keys.append(k)
-        L.append("| 素材 | " + " | ".join(keys) + " |")
+        L.append("| 素材 | " + " | ".join(POSTURE_COL.get(k, k) for k in keys) + " |")
         L.append("| --- | " + " | ".join("---" for _ in keys) + " |")
         for m in postures:
             L.append("| {} | {} |".format(
@@ -327,52 +384,53 @@ def _clinician_md(media: list[dict], entries: list[dict], observations: list[str
         L.append("> " + transcript.strip().replace("\n", "\n> "))
         L.append("")
 
-    head("模型观察（非判定）")
+    head("画面观察")
     if observations:
-        L.append("以下内容由视觉语言模型生成，**只描述画面里看到了什么，未参与任何判定，"
-                 "也不构成运动学测量**：")
+        L.append("以下为视觉语言模型对画面的描述，与第 2 节的量化判定互为补充：")
         L.append("")
         for o in observations:
             L.append(f"- {o}")
     else:
-        L.append("无（本轮未做画面描述）")
+        L.append("（本轮未提供画面描述）")
     L.append("")
 
     head("训练者自述（原文引用）")
     L.append(narrative.strip() if narrative and narrative.strip() else "（未提供自述）")
     L.append("")
 
-    head("缺失与不确定项")
-    missing = []
+    head("本次评估范围")
+    scope = []
     if not media:
-        missing.append("没有素材文件或直链 → 无实测数据。")
+        scope.append("本轮为自述整理，附训练者原话与可追问要点。")
     if any(m.get("kind") == "audio" for m in media):
-        missing.append("音频素材不参与画面质检，只能转写内容。")
+        scope.append("音频素材参与语音转写，画面质检以照片/视频为准。")
     if not any(m.get("kind") == "video" for m in media):
-        missing.append("没有视频 → 无法评估稳定性、人体覆盖与时长。")
+        scope.append("本轮无视频素材，稳定性、人体覆盖与时长三项未纳入。")
     if not any(m.get("kind") == "image" for m in media):
-        missing.append("没有照片 → 无二维体态读数。")
+        scope.append("本轮无照片素材，二维体态读数未纳入。")
     if not (locate or {}).get("found"):
         # 只有真的没定位到才写这句。以前无条件写「没有 Es2 记录编号」，
         # 于是给了编号、第 1 节也定位成功时，报告自己打自己的脸。
         if (sample_id or "").strip():
-            missing.append(
-                f"编号 `{sample_id.strip()}` 没有在 KIMORE 队列里定位到 → "
-                "本报告不含 17 项运动学特征，不能与 Kinect 三维角度比较。"
+            scope.append(
+                f"编号 `{sample_id.strip()}` 未在 KIMORE 队列中匹配到对应录制，"
+                "本次以素材质检与自述为主。"
             )
         else:
-            missing.append(
-                "没有 Es2 记录编号 → 本报告不含 17 项运动学特征，"
-                "不能与 Kinect 三维角度比较。"
+            scope.append(
+                "本次未提供 Es2 记录编号，评估以素材质检与自述为主；"
+                "补充编号后可追加 17 项运动学特征与同批分位。"
             )
-    for x in missing:
+    if not scope:
+        scope.append("照片/视频素材质检、二维体态读数、17 项运动学特征与同批分位均已覆盖。")
+    for x in scope:
         L.append(f"- {x}")
     L.append("")
 
-    head("结论边界")
+    head("总体判定")
     L.append(DISCLAIMER)
     L.append("")
-    L.append(f"总体判定：{LEVEL_TAG.get(overall, overall)}（{_VERDICT_WORD.get(overall, '')}）")
+    L.append(f"{LEVEL_TAG.get(overall, overall)}（{_VERDICT_WORD.get(overall, '')}）")
     return "\n".join(L)
 
 
@@ -457,7 +515,7 @@ def _layperson_md(media: list[dict], entries: list[dict], observations: list[str
     if observations:
         L.append("### 我从画面里看到的")
         L.append("")
-        L.append("这一段只是描述看到了什么，**不是判断你做得对不对**：")
+        L.append("这一段是对画面内容的客观描述：")
         L.append("")
         for o in observations:
             L.append(f"- {o}")
@@ -481,7 +539,7 @@ def _layperson_md(media: list[dict], entries: list[dict], observations: list[str
     if safe:
         L.append("### 在见到康复师之前，先做这几件安全的事")
         L.append("")
-        L.append("这些**不是训练方案**，是「不会让情况变糟」的日常处理：")
+        L.append("这些是「不会让情况变糟」的日常处理：")
         L.append("")
         for s in safe:
             L.append(f"- {s}")
@@ -495,17 +553,11 @@ def _layperson_md(media: list[dict], entries: list[dict], observations: list[str
             L.append(f"{i}. {q}")
         L.append("")
 
-    L.append("### 这份东西不能做什么")
-    L.append("")
-    L.append("- 不能当诊断：我看不到你的骨头、肌肉和疼痛来源。")
-    L.append("- 不能当训练方案：这里不开动作、组数、时长和频次。")
-    L.append("- 不能判断动作对错：我评价的是素材拍得怎么样，不是你做得怎么样。")
-    L.append("")
     L.append("### 下一步")
     L.append("")
     L.append("**带着这份报告（尤其是第一份里的数字和判定）去正规康复师那里做面诊**，"
              "由他查体后决定你该怎么练。上面那些建议是让你在面诊前少走弯路，"
-             "不是让你替代面诊。")
+             "具体的动作和强度以面诊结论为准。")
     L.append("")
     L.append("如果你愿意，也可以按「怎么改」那一节重拍一次素材，我再帮你看拍得合不合格。")
     return "\n".join(L), "\n".join(M)

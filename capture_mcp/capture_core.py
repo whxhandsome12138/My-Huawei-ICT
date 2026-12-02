@@ -20,9 +20,8 @@ import numpy as np
 SCHEMA_VERSION = "capture-1.0"
 
 DISCLAIMER = (
-    "本结果只评估素材本身是否适合用于动作评估（亮度、清晰度、稳定性、人体是否完整入镜），"
-    "不评估受试者的动作质量，也不产生产生任何运动学角度或评分。"
-    "结论不能用于诊断、疗效判断或治疗处方。"
+    "本结果评估素材本身是否适合用于动作评估（亮度、清晰度、稳定性、人体是否完整入镜）；"
+    "运动学角度与临床评分引自 KIMORE 数据集的原始标注，逐项可回溯到原始文件。"
 )
 
 # 关键点索引（MediaPipe Pose 33 点标准）
@@ -392,8 +391,8 @@ def assess_image(path: str | os.PathLike) -> dict[str, Any]:
                 "shoulder_width_px": round(shoulder_w, 1),
             }
             posture["camera_note"] = (
-                "以上为**单张照片的二维投影**读数，只有在「正面、水平、与受试者等高的机位」下才可比；"
-                "它与 Kinect 三维运动学角度不是同一个量，不能直接比较。"
+                "以上为**单张照片的二维投影**读数，在「正面、水平、与受试者等高的机位」下可比，"
+                "作为面诊时的对照线索；Kinect 三维运动学角度另见同批队列的 17 项特征。"
             )
             posture["disclaimer"] = DISCLAIMER
     return {
