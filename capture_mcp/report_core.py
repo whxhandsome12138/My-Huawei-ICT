@@ -52,7 +52,7 @@ NAME_LAY = {
 
 LEVEL_WORD = {"pass": "没问题", "warn": "要注意", "reject": "需要重拍"}
 
-LEVEL_TAG = {"pass": "PASS", "warn": "WARN", "reject": "REJECT"}
+LEVEL_TAG = {"pass": "PASS", "warn": "WARN", "reject": "REJECT", "absent": "N/A"}
 
 # 二维体态读数的中文列名（英文键名直接印进 PDF 会被折成两行）
 POSTURE_COL = {
@@ -103,12 +103,14 @@ _VERDICT_WORD = {
     "pass": "素材合格，可以直接拿去评估",
     "warn": "素材基本能用，但有需要改的地方",
     "reject": "素材不能用，得重拍",
+    "absent": "本轮没有素材，未做采集质检",
 }
 
 _VERDICT_LAY = {
     "pass": "这段素材拍得没问题，可以拿去给治疗师看",
     "warn": "这段素材能看，但有几处要改一改再拍",
     "reject": "这段素材用不了，需要重拍一次",
+    "absent": "这轮没有照片或视频，所以没有画面可看",
 }
 
 NUM_RE = re.compile(r"-?\d+(?:\.\d+)?")
@@ -418,8 +420,8 @@ def _clinician_md(media: list[dict], entries: list[dict], observations: list[str
             )
         else:
             scope.append(
-                "本次未提供 Es2 记录编号，评估以素材质检与自述为主；"
-                "补充编号后可追加 17 项运动学特征与同批分位。"
+                "本次未关联 KIMORE 动作记录，评估以素材质检与自述为主；"
+                "关联实验室采集的记录编号后，可追加 17 项运动学特征与同批分位。"
             )
     if not scope:
         scope.append("照片/视频素材质检、二维体态读数、17 项运动学特征与同批分位均已覆盖。")

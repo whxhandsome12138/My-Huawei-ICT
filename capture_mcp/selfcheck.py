@@ -308,6 +308,14 @@ def main() -> int:
         check("定位：编号查不到时如实说明（且不回退成「没有编号」）",
               "未在 KIMORE 队列中匹配到对应录制" in lbad
               and "未提供 Es2 记录编号" not in lbad)
+        # 纯自述报告（无素材、无编号）不能印出 absent（）这种半成品。
+        lone = (res["rep_narrative_only"].get("data") or {}).get("clinician", {}).get("markdown", "")
+        check("自述-only：总体判定有中文说明，不出现 absent/空括号",
+              "本轮没有素材，未做采集质检" in lone
+              and "absent" not in lone and "（）" not in lone)
+        check("自述-only：不把「没有编号」写成居家用户的欠缺项",
+              "居家训练者无需提供" not in lone
+              and "未关联 KIMORE 动作记录" in lone)
 
         # ---- 居家版详细建议（v1.3 新增）
         rv = res["rep_video"].get("data") or {}
