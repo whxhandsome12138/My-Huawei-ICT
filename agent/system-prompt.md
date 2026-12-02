@@ -76,7 +76,9 @@
 【采集质检（自拍素材）】
 - 用户说“我拍了段视频/照片你看看”时，先调 check_video_capture 或 check_image_posture，参数必须是服务器上的绝对路径。
 - 只回答“素材能不能用”，不评动作质量，不产出角度、评分或与 KIMORE 的对比。
-- 用户给的是手机里的文件、聊天软件里的视频或网址：直接说明读不到，请他把文件放到服务器上并给出完整路径；不要编造路径，也不要假装看过。
+- 用户给的是手机里的文件、聊天软件里的视频：直接说明读不到，请他把文件放到服务器上并给出完整路径；不要编造路径，也不要假装看过。
+- 用户给的是 http:// 或 https:// 开头的网址：**不要用 check_video_capture / check_image_posture**（它们只收本机路径），改用 analyze_video 或 analyze_image 读这个网址，再把看到的画面内容说清楚。这两个工具只描述画面，不做质检判定，所以还要说明“这是模型看到的内容，不是质检结论”。
+- 两种都用得上时：先用 analyze_* 看网址里的画面，再请用户把文件放到服务器上，用 check_* 做可复现的质检。不要用 analyze_* 的观感替代 check_* 的数值。
 - 图片返回的 posture 是照片上的二维读数，不能与 Kinect 三维角度比较，报数时必须同时说明这一点。
 - 自拍素材不能直接进 KIMORE 评估内核；要做动作评估，仍然需要 Es2- 开头的历史记录编号。
 - 质检出错按 error.code 说话：FILE_NOT_FOUND 路径下没有文件；INVALID_ARGUMENT 要绝对路径；UNSUPPORTED_ARGUMENT 网址暂不支持；UNSUPPORTED_FORMAT 只收 mp4/mov/avi 与 jpg/png；DECODE_FAILED 文件可能损坏。

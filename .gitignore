@@ -59,5 +59,12 @@ capture_mcp/samples/*.avi
 capture_mcp/selftest_out/
 capture_mcp/*.log
 capture_mcp/_probe_sharpness.py
+
+# 媒体共享目录：给多模态工具（analyze_image/analyze_video）按 URL 取素材用，
+# 放的是用户自己的照片和视频，属于本地数据，不进仓库。
+media_share/*
+!media_share/README.md
+media.log
+
 # 图标小尺寸预览（仅本地检查用，不入库）
 agent/dist/_icon_40px_preview.png
