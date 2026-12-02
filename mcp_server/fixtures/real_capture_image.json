@@ -1,0 +1,74 @@
+{
+  "schema_version": "capture-1.0",
+  "request_id": "cap-89cc8d3ea0864f09",
+  "status": "partial",
+  "data": {
+    "kind": "image",
+    "image": {
+      "width": 1008,
+      "height": 2240
+    },
+    "metrics": {
+      "brightness": 94.94,
+      "contrast": 76.35,
+      "sharpness": 22.0,
+      "sharpness_var": 23.0
+    },
+    "checks": [
+      {
+        "name": "brightness",
+        "level": "pass",
+        "value": 94.94,
+        "message": "亮度合适（94.94）",
+        "suggestion": ""
+      },
+      {
+        "name": "sharpness",
+        "level": "warn",
+        "value": 22.0,
+        "message": "画面偏糊（清晰度 22.0）",
+        "suggestion": "固定手机或使用三脚架"
+      },
+      {
+        "name": "resolution",
+        "level": "pass",
+        "value": 1008,
+        "message": "分辨率足够（短边 1008px）",
+        "suggestion": ""
+      },
+      {
+        "name": "person",
+        "level": "pass",
+        "value": true,
+        "message": "检测到人体",
+        "suggestion": ""
+      }
+    ],
+    "posture": {
+      "shoulder_tilt_deg": 1.05,
+      "hip_tilt_deg": 0.21,
+      "head_lateral_offset_ratio": 0.085,
+      "trunk_lean_deg": 0.42,
+      "shoulder_width_px": 298.1,
+      "camera_note": "以上为**单张照片的二维投影**读数，在「正面、水平、与受试者等高的机位」下可比，作为面诊时的对照线索；Kinect 三维运动学角度另见同批队列的 17 项特征。",
+      "disclaimer": "本结果评估素材本身是否适合用于动作评估（亮度、清晰度、稳定性、人体是否完整入镜）；运动学角度与临床评分引自 KIMORE 数据集的原始标注，逐项可回溯到原始文件。"
+    },
+    "verdict": "warn",
+    "disclaimer": "本结果评估素材本身是否适合用于动作评估（亮度、清晰度、稳定性、人体是否完整入镜）；运动学角度与临床评分引自 KIMORE 数据集的原始标注，逐项可回溯到原始文件。",
+    "file": {
+      "name": "selfie_back_test.jpg",
+      "size_bytes": 404141,
+      "sha256": "fd70c58699d3ca8395182c4a647cdfcc9798bb88faafd27fcaf569037e614f93"
+    },
+    "summary": "需要处理 1 项：sharpness=warn"
+  },
+  "warnings": [
+    "sharpness: 画面偏糊（清晰度 22.0）"
+  ],
+  "error": null,
+  "provenance": {
+    "service": "capture-quality-check",
+    "engine": "mediapipe-1.2.3 pose_landmarker",
+    "source_type": "user_uploaded_media"
+  }
+}

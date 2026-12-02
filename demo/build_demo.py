@@ -64,6 +64,10 @@ DATA = {
     "errNotFound": load("real_error_sample_not_found.json"),
     "errInvalid": load("real_error_invalid_argument.json"),
     "errModel": load("real_error_model_unavailable.json"),
+    # ⑤ 采集质检与双份报告（capture_quality MCP 的真实返回）
+    "dual": load("real_dual_report.json"),
+    "capVideo": load("real_capture_video.json"),
+    "capImage": load("real_capture_image.json"),
 }
 
 
@@ -179,6 +183,43 @@ SCENARIOS = [
         ],
         "render": "error",
     },
+    {
+        "id": "dual",
+        "tag": "居家",
+        "title": "一张照片 + 一段自述 → 两份 PDF 报告",
+        "desc": "同一次调用出两份：康复师版第一节定位到库里哪一段录制，居家版给素材整改与面诊提问，两份都出 PDF。",
+        "steps": [
+            {
+                "tool": "dual_report",
+                "args": {
+                    "sample_id": SID,
+                    "narrative": "我腰疼半年了，做侧弯的时候左边更明显，每天练两次，一次十分钟。",
+                    "image_path_or_url": "http://192.168.138.1:9703/selfie_back_test.jpg",
+                },
+                "resp": "dual",
+            },
+        ],
+        "render": "dual",
+    },
+    {
+        "id": "capture",
+        "tag": "采集",
+        "title": "素材质检 · 视频与照片",
+        "desc": "判「这段素材能不能用来做动作评估」：亮度、清晰度、抖动、人体是否完整入镜。阈值写死，可复现。",
+        "steps": [
+            {
+                "tool": "check_video_capture",
+                "args": {"path_or_url": "http://192.168.138.1:9703/synth_good.mp4", "sample_n": 12},
+                "resp": "capVideo",
+            },
+            {
+                "tool": "check_image_posture",
+                "args": {"path_or_url": "http://192.168.138.1:9703/selfie_back_test.jpg"},
+                "resp": "capImage",
+            },
+        ],
+        "render": "capture",
+    },
 ]
 
 QA = [
@@ -216,6 +257,22 @@ QA = [
         "a": [
             "可以传，但结果会和这里的数字不一样，而且不能保证可比。",
             "这批数据来自 Kinect 深度相机，手机是单目视频，关节位置精度、视角、竖直轴标定都不同。手机测出来的角度既不能和 Kinect 的数值比，也不能拿去和这 71 人的参照分布算偏离。",
+        ],
+    },
+    {
+        "q": "我就拍了一张照片，再口述几句，能出报告吗？",
+        "a": [
+            "能。一次调用出两份：康复师版第一节先定位这段数据在库里的哪一部分（集合、受试者、录制批次、五个原始文件），再逐项讲采集质量与特征分位。",
+            "居家版是同一份条目的另一种读法——数字逐条对齐，说法换成日常话，建议只覆盖素材整改、就诊前的安全事项和面诊提问，动作与强度以面诊结论为准。",
+            "两份都渲染成 PDF，链接在回答最前面。",
+        ],
+    },
+    {
+        "q": "这段视频能用来做动作评估吗？",
+        "a": [
+            "先过采集质检：亮度、清晰度、抖动、人体是否完整入镜、分辨率、时长，六项各有阈值。",
+            "判定不过就先整改——把手机固定住、退后到能拍到全身、打开正面光源，重拍一次比硬评一次有用。",
+            "质检给的是判定，不是描述：同一段素材跑两次结果一致，所以它能当门禁；画面「看起来怎么样」另由视觉模型补充，两者不混用。",
         ],
     },
 ]
@@ -298,8 +355,10 @@ HTML = r"""<!DOCTYPE html>
   table{width:100%;border-collapse:collapse;margin:10px 0;font-size:13.5px}
   th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line)}
   th{font-weight:600;font-size:12.5px;color:var(--muted);background:#fafaf8}
+  td.nw{white-space:nowrap}
   td.num{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px}
   .note{font-size:12.5px;color:var(--muted);margin-top:10px}
+  .note.url{word-break:break-all;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px}
   .kv{display:flex;gap:18px;flex-wrap:wrap;margin:8px 0}
   .kv div{font-size:13px}
   .kv b{display:block;font-size:11.5px;color:var(--muted);font-weight:400;margin-bottom:2px}
@@ -354,8 +413,8 @@ HTML = r"""<!DOCTYPE html>
 
   <div class="banner">
     <b>这是回放演示，不是实时评估。</b>
-    下面所有数值来自 KIMORE 数据集的历史 Kinect 记录，通过 MCP 工具原样返回；
-    不做诊断、不给训练处方、不评价疗效。真实的智能体在 Nexent 平台上运行，本页只是把同一批工具返回摊开给你看。
+    下面所有数值来自 KIMORE 数据集的历史 Kinect 记录与采集质检工具的真实返回，通过 MCP 工具原样呈现；
+    动作与强度以面诊结论为准。真实的智能体在 Nexent 平台上运行，本页只是把同一批工具返回摊开给你看。
   </div>
 
   <section>
@@ -437,7 +496,8 @@ function renderChain(s) {
 }
 
 function renderOutput(s) {
-  const fn = { assess: outAssess, label: outLabel, plan: outPlan, error: outError }[s.render];
+  const fn = { assess: outAssess, label: outLabel, plan: outPlan, error: outError,
+               dual: outDual, capture: outCapture }[s.render];
   $("output").innerHTML = `<div class="out">${fn(s)}</div>`;
 }
 
@@ -618,6 +678,119 @@ function outAssess(s) {
     <p class="note">服务端还有 ${npc} 项指标被明确标注为「不可得」（腰椎角度、髋角 psi 等），不会用近似值顶替。</p>`;
 }
 
+function outDual(s) {
+  const res = DATA[s.steps[0].resp];
+  const d = res.data || {};
+  const loc = d.locate || {};
+  const adv = d.advice || {};
+  const con = d.consistency || {};
+  const pdf = d.pdf || {};
+  const files = pdf.files || [];
+
+  const VERD = { pass: "PASS", warn: "WARN", reject: "REJECT" };
+  const locRow = loc.found
+    ? `<table><thead><tr><th>项</th><th>值</th></tr></thead><tbody>
+        <tr><td>集合 / 分组</td><td>${esc(loc.collection)} / ${esc(loc.group)}</td></tr>
+        <tr><td>受试者 / 录制批次</td><td><code>${esc(loc.subject)}</code> / <code>${esc(loc.trial)}</code></td></tr>
+        <tr><td>是否在 67 段队列</td><td>${loc.in_cohort_67 ? "是" : "否"}</td></tr>
+        <tr><td>质量位</td><td>${esc(VERD[loc.quality_status] || loc.quality_status)}</td></tr>
+        <tr><td>cTS 在同批队列的百分位</td><td class="num">${fmt(loc.cts_percentile, 1)}%</td></tr>
+        <tr><td>参照人群</td><td>${loc.reference_n_subjects} 名其他受试者</td></tr>
+      </tbody></table>`
+    : `<p>本次未提供可定位的记录编号，报告以素材质检与自述为主。</p>`;
+
+  const pdfRows = files.map((f) => `<li>
+      <b>${f.kind === "clinician" ? "康复师版" : "居家训练者版"}</b>
+      <span class="note">${esc(f.name)}　${(f.bytes / 1024).toFixed(0)} KB　生成 ${f.elapsed_ms} ms</span>
+      <div class="note url">${esc(f.url)}</div>
+    </li>`).join("");
+
+  return `<h3>结论</h3>
+    <p class="lead">一次调用出两份报告：同一份结构化条目派生出两种读法，数字逐条对齐（一致性校验 ${con.ok ? "通过" : "未通过"}），两份都渲染成 PDF。</p>
+    <div class="kv">
+      <div><b>总体判定</b>${esc(VERD[d.overall] || d.overall)}</div>
+      <div><b>素材数</b>${d.media_count}</div>
+      <div><b>康复师版</b>${(d.clinician || {}).chars} 字符</div>
+      <div><b>居家版</b>${(d.layperson || {}).chars} 字符</div>
+      <div><b>建议优先级</b>${esc(adv.priority)}</div>
+    </div>
+
+    <h3>康复师版第一节：这段数据在库里的哪一部分</h3>
+    ${locRow}
+
+    <h3>居家版的建议口径</h3>
+    <p>只覆盖三件事：素材怎么整改、见康复师之前哪些事别做、面诊时照着问什么。${adv.no_prescription ? "不含动作、组数、时长、频次。" : ""}</p>
+    <p class="note">${esc(adv.note || "")}　识别到的自述线索：${esc((adv.cue_labels || []).join("、") || "无")}</p>
+
+    <h3>两份 PDF</h3>
+    <ul>${pdfRows}</ul>
+    <p class="note">上面是报告服务返回的原始地址，指向演示机的内网端口（<code>9703</code>），公网打不开；演示时在演示机上直接点开即可。</p>
+
+    <h3>康复师版正文</h3>
+    <details><summary>展开看 ${(d.clinician || {}).chars} 字符的完整 markdown</summary>
+      <pre>${esc((d.clinician || {}).markdown || "")}</pre>
+    </details>
+
+    <h3>居家训练者版正文</h3>
+    <details><summary>展开看 ${(d.layperson || {}).chars} 字符的完整 markdown</summary>
+      <pre>${esc((d.layperson || {}).markdown || "")}</pre>
+    </details>`;
+}
+
+const CAP_NAME = {
+  brightness: "亮度", sharpness: "清晰度", stability: "稳定性",
+  pose_coverage: "人体覆盖", framing: "构图", resolution: "分辨率",
+  duration: "时长", person: "人体检测",
+};
+
+function outCapture(s) {
+  const v = (DATA[s.steps[0].resp].data) || {};
+  const i = (DATA[s.steps[1].resp].data) || {};
+
+  const block = (title, d, meta) => {
+    const rows = (d.checks || []).map((c) => `<tr>
+        <td class="nw">${esc(CAP_NAME[c.name] || c.name)}</td>
+        <td class="num">${c.level === "pass" ? "PASS" : c.level === "warn" ? "WARN" : "REJECT"}</td>
+        <td class="num">${typeof c.value === "number" ? fmt(c.value, 2) : (c.value == null ? "—" : (c.value === true ? "是" : (c.value === false ? "否" : esc(c.value))))}</td>
+        <td>${esc(c.message)}</td>
+        <td>${esc(c.suggestion || "—")}</td>
+      </tr>`).join("");
+    return `<h3>${title}</h3>
+      <div class="kv">
+        <div><b>总体判定</b>${esc(d.verdict)}</div>
+        <div><b>尺寸</b>${esc(meta)}</div>
+      </div>
+      <table><thead><tr><th>项</th><th>结果</th><th>实测值</th><th>说明</th><th>怎么改</th></tr></thead>
+      <tbody>${rows}</tbody></table>`;
+  };
+
+  const vmeta = v.video ? `${v.video.width}×${v.video.height} · ${fmt(v.video.fps, 2)} fps · ${fmt(v.video.duration_s, 1)} s` : "";
+  const imeta = i.image ? `${i.image.width}×${i.image.height}` : "";
+
+  const pos = i.posture && Object.keys(i.posture).length
+    ? `<h3>二维体态读数（单张照片）</h3>
+       <table><thead><tr><th>项</th><th>值</th></tr></thead><tbody>
+         <tr><td>肩线倾斜</td><td class="num">${fmt(i.posture.shoulder_tilt_deg, 2)}°</td></tr>
+         <tr><td>髋线倾斜</td><td class="num">${fmt(i.posture.hip_tilt_deg, 2)}°</td></tr>
+         <tr><td>头部横向偏移</td><td class="num">${fmt(i.posture.head_lateral_offset_ratio, 3)}</td></tr>
+         <tr><td>躯干侧倾</td><td class="num">${fmt(i.posture.trunk_lean_deg, 2)}°</td></tr>
+         <tr><td>肩宽</td><td class="num">${fmt(i.posture.shoulder_width_px, 1)} px</td></tr>
+       </tbody></table>
+       <p class="note">${esc((i.posture.camera_note || "").replace(/\*\*/g, ""))}</p>`
+    : "";
+
+  const bad = (d) => (d.checks || []).filter((c) => c.level === "reject").map((c) => CAP_NAME[c.name] || c.name);
+  const vb = bad(v), ib = bad(i);
+  const lead = `视频判定 ${esc(v.verdict)}${vb.length ? `（${esc(vb.join("、"))}不过）` : ""}，照片判定 ${esc(i.verdict)}${ib.length ? `（${esc(ib.join("、"))}不过）` : ""}。下面的整改建议逐条可执行。`;
+
+  return `<h3>结论</h3>
+    <p class="lead">${lead}</p>
+    <p class="note">阈值写死在服务里，同一段素材两次判定一致——这是它能当门禁用的原因。</p>
+    ${block("视频素材", v, vmeta)}
+    ${block("照片素材", i, imeta)}
+    ${pos}`;
+}
+
 function featureName(id, d) {
   const f = (d.features || []).find((x) => x.feature_id === id);
   return f && f.display_name ? f.display_name : id;
@@ -678,8 +851,10 @@ function renderFoot() {
   $("foot").innerHTML = `
     <p>数据：KIMORE 公开数据集（Capecci et al. 2019, IEEE TNSRE），78 名受试者 / 398 段动作。</p>
     <p>本页数值全部来自 MCP 工具的真实返回（<code>assess_exercise</code> / <code>query_criteria</code> /
-    <code>explain_deviation</code> / <code>plan_session</code> / <code>list_samples</code>），未做修改。</p>
-    <p>回放演示 · 生成于 2026-11-26 · 完整智能体需在 Nexent 平台运行</p>`;
+    <code>explain_deviation</code> / <code>plan_session</code> / <code>list_samples</code> /
+    <code>check_video_capture</code> / <code>check_image_posture</code> / <code>dual_report</code>），未做修改。</p>
+    <p>两个 MCP 服务、十二个工具、六个技能；智能体在 Nexent 平台运行，本页只是把同一批工具返回摊开给你看。</p>
+    <p>回放演示 · 生成于 2026-12-02 · 完整智能体需在 Nexent 平台运行</p>`;
 }
 
 renderScenarios();

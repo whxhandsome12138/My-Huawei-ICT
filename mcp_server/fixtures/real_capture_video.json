@@ -1,0 +1,92 @@
+{
+  "schema_version": "capture-1.0",
+  "request_id": "cap-7280c20dcd6a4e28",
+  "status": "rejected",
+  "data": {
+    "kind": "video",
+    "video": {
+      "width": 720,
+      "height": 1280,
+      "fps": 25.0,
+      "n_frames": 300,
+      "duration_s": 12.0
+    },
+    "metrics": {
+      "brightness": 158.72,
+      "sharpness": 34.0,
+      "stability": 0.0,
+      "pose_coverage": 0.0,
+      "frame_height_ratio": null,
+      "frames_sampled": 12
+    },
+    "checks": [
+      {
+        "name": "brightness",
+        "level": "pass",
+        "value": 158.72,
+        "message": "亮度合适（158.72）",
+        "suggestion": ""
+      },
+      {
+        "name": "sharpness",
+        "level": "pass",
+        "value": 34.0,
+        "message": "画面清晰（34.0）",
+        "suggestion": ""
+      },
+      {
+        "name": "stability",
+        "level": "pass",
+        "value": 0.0,
+        "message": "画面稳定（0.0）",
+        "suggestion": ""
+      },
+      {
+        "name": "pose_coverage",
+        "level": "reject",
+        "value": 0.0,
+        "message": "大部分时间没检测到完整的人（0% 的采样帧可见肩髋）",
+        "suggestion": "退后到能拍到全身（含脚踝），并让受试者站在画面中央"
+      },
+      {
+        "name": "framing",
+        "level": "warn",
+        "value": null,
+        "message": "无法评估构图",
+        "suggestion": "确保全身入镜"
+      },
+      {
+        "name": "resolution",
+        "level": "pass",
+        "value": 720,
+        "message": "分辨率足够（短边 720px）",
+        "suggestion": ""
+      },
+      {
+        "name": "duration",
+        "level": "pass",
+        "value": 12.0,
+        "message": "时长合适（12.0s）",
+        "suggestion": ""
+      }
+    ],
+    "verdict": "reject",
+    "disclaimer": "本结果评估素材本身是否适合用于动作评估（亮度、清晰度、稳定性、人体是否完整入镜）；运动学角度与临床评分引自 KIMORE 数据集的原始标注，逐项可回溯到原始文件。",
+    "file": {
+      "name": "synth_good.mp4",
+      "size_bytes": 552629,
+      "sha256": "cf47fa82a5ce0ae32963bc7dd4b2f9acb63dd1a24b41c744d29eaf68e24afb4f"
+    },
+    "summary": "需要处理 2 项：pose_coverage=reject, framing=warn"
+  },
+  "warnings": [
+    "pose_coverage: 大部分时间没检测到完整的人（0% 的采样帧可见肩髋）",
+    "framing: 无法评估构图"
+  ],
+  "error": null,
+  "provenance": {
+    "service": "capture-quality-check",
+    "engine": "mediapipe-1.2.3 pose_landmarker",
+    "source_type": "user_uploaded_media"
+  }
+}
