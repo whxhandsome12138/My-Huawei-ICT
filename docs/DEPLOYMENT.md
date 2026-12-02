@@ -199,4 +199,4 @@ Get-ChildItem "E:\study\3u\ICT\test\My-Huawei-ICT" -Recurse -Filter *.log |
 ## 附：仓库与发布
 
 - 仓库：https://github.com/whxhandsome12138/My-Huawei-ICT
-- 发布：`v1.3.0`（源码 + 智能体配置包 + PDF + SHA256）；数据集 `data-v1.0`
+- 发布：`v1.3.1`（源码 + 智能体配置包 + SHA256）；数据集 `data-v1.0`

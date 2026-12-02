@@ -3,7 +3,7 @@
 | 文件 | 说明 |
 | :-- | :-- |
 | `system-prompt.md` | 完整系统提示词（v41，含采集质检、多模态与双份 PDF 报告段），直接贴进 Nexent「模型与提示词 → 系统提示词」 |
-| `dist/聊愈有方-agent-配置包.zip` | 可导入的配置包：`agent.json` + 六个 `skills/*/SKILL.md`（1.3.0） |
+| `dist/聊愈有方-agent-配置包.zip` | 可导入的配置包：`agent.json` + 六个 `skills/*/SKILL.md`（1.3.1） |
 | `build_agent_package.py` | 生成配置包的脚本（见 `../tools/build_agent_package.py`） |
 
 ## 配置包在哪
@@ -15,7 +15,7 @@ Release 上另有早期版本 `liaoyuyoufang-agent-config-1.0.0.zip`（只有五
 `agent.json` 的结构照 Nexent 官方导出格式（`name` / `version` / `model` /
 `prompt{role,requirements,examples}` / `tools[]` / `skills[]` / `collaborators[]` / `memory`）。
 
-当前包内容：版本 `1.3.0`、**12 个工具**（评估 5 + 质检 3 + 多模态 3 + 知识库 1）、
+当前包内容：版本 `1.3.1`、**12 个工具**（评估 5 + 质检 3 + 多模态 3 + 知识库 1）、
 **6 个技能**（S1–S6）、提示词 6,053 字符。
 
 ## 为什么不是「Nexent 原生导出」的
