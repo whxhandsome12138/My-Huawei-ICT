@@ -18,7 +18,7 @@
 | 智能体 | 聊愈有方 · 动作评估（`agent_id = 3`，租户 `ict-team`） |
 | 被测版本 | v13（2026-11-28）、v14（2026-11-30）、v16、v21（2026-12-01）、**v26 / v26b / v26c（2026-12-02，受众分流）** |
 | 模型 | DeepSeek-V4.1-Flash（`model_id = 1`） |
-| 工具 | MCP `kimore_eval`（5 个工具，`http://192.168.138.1:9700/sse`）、MCP `capture_quality`（2 个工具，`:9702/sse`，v21 起） |
+| 工具 | MCP `kimore_eval`（5 个工具，`http://192.168.138.1:9700/sse`）、MCP `capture_quality`（3 个工具，`:9702/sse`，v21 起；`dual_report` 自 v36 起）、多模态 `analyze_image` / `analyze_video` / `analyze_audio`（v29 起） |
 | 技能 | S1_intake / S2_assess_explain / S3_plan_compare / S4_followup / S5_override（v21 起加 S6_capture_check） |
 | 判分模型 | 同为 DeepSeek-V4.1-Flash（平台内置 LLM Judge） |
 

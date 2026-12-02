@@ -41,7 +41,7 @@
 | 目录 | 是什么 | 给谁用 |
 | :-- | :-- | :-- |
 | [`mcp_server/`](mcp_server/) | MCP 服务，5 个工具：`list_samples` / `assess_exercise` / `explain_deviation` / `query_criteria` / `plan_session` | 想让任何一个 MCP 客户端（Nexent、Claude、自研 Agent）接进来的人 |
-| [`capture_mcp/`](capture_mcp/) | 采集质检 MCP，2 个工具：`check_video_capture` / `check_image_posture` | 想让用户自己拍视频/照片进来、先判断素材能不能用的人 |
+| [`capture_mcp/`](capture_mcp/) | 采集质检 MCP，3 个工具：`check_video_capture` / `check_image_posture` / `dual_report` | 想让用户自己拍视频/照片进来、先判断素材能不能用、并一次拿到两份报告的人 |
 | [`ontology/`](ontology/) | 本体 `ontology.ttl` + 特征实例 + SHACL 约束，管「不许说什么」 | 关心可解释性与合规的人 |
 | [`skills/`](skills/) | 6 个 Nexent 技能（S1–S6），管「应该怎么说」 | 用 Nexent 搭智能体的人 |
 | [`demo/`](demo/) | 单文件演示页，双击即开，把一次完整调用链摆出来 | 什么都不想装、只想看一眼的人 |
