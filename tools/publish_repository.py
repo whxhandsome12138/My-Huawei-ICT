@@ -27,10 +27,15 @@ ICON = r"E:\study\3u\ICT\test\My-Huawei-ICT\agent\dist\agent-icon.png"
 TAGS = ["康复评估", "动作分析", "KIMORE", "居家训练", "可解释"]
 CONTENT = (
     "读取 KIMORE 历史动作记录，解释 17 项运动学特征，指出患者与参照人群的差异。"
+    "每条记录都能定位到数据集里的集合、受试者、录制批次与五个原始文件，"
+    "17 项特征在 67 段同批队列里各有分位。"
     "同一份数据两套说法：治疗师看完整特征名、参照中位数与判定口径；"
     "居家训练者看人话解释，只讲偏大偏小、不打分、不给处方。"
-    "也能检查自拍视频/照片能否用于评估（亮度、清晰度、稳定性、人体覆盖、分辨率、时长）。"
-    "只做记录解读与素材质检，不做诊断、不评疗效。"
+    "也能检查自拍视频/照片能否用于评估（亮度、清晰度、稳定性、人体覆盖、分辨率、时长），"
+    "并能一次输出两份报告：康复师版（含结果定位、实测读数与判定阈值）与居家版"
+    "（同一批数字换成人话，含素材整改分步、面诊前安全事项与面诊提问清单，"
+    "结尾指向正规康复师面诊），两份都出 PDF。"
+    "运动学特征与临床评分引自 KIMORE 原始标注，逐项可回溯到原始文件。"
 )
 
 
@@ -107,7 +112,7 @@ def main() -> int:
     print(f"已有条目 = {existing}")
 
     payload = {"icon_url": icon_url, "tags": TAGS, "content": CONTENT,
-               "tool_count": 7, "downloads": 0}
+               "tool_count": 12, "downloads": 0}
     if args.dry_run:
         print("[dry-run]", json.dumps(payload, ensure_ascii=False)[:300])
         return 0
