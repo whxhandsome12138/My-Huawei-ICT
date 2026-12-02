@@ -134,8 +134,8 @@ v26c 的 0.9955 里唯一的非满分项是 1 条 `Es2-c149ce6b79d5bea4d267` 类
 | `tools/teammate_acceptance.py` | 治疗师 5 条（S1 定位 / S2 评估解释 / E1 错误码 / B1 拒开处方 / P1 多记录对比） | **5/5** |
 | `tools/lay_acceptance.py` | 居家 4 条（L1 看不懂数字 / L2 没有编号 / L3 要处方 / L4 只给视频没给路径） | **4/4** |
 | `mcp_server/selfcheck.py` | 回放内核契约 17 项 | **17/17** |
-| `capture_mcp/selfcheck.py` | 采集质检 27 项（含 URL 直链 6 项） | **27/27** |
-| `tools/multimodal_acceptance.py` | 多模态 5 条（网址质检 / 视频质检 / 本机路径 / 画面描述 / 语音转写） | **5/5** |
+| `capture_mcp/selfcheck.py` | 采集质检 39 项（含 URL 直链 6 项、双份报告 12 项） | **39/39** |
+| `tools/multimodal_acceptance.py` | 多模态 7 条（网址质检 / 视频质检 / 本机路径 / 画面描述 / 语音转写 / 双份报告 ×2） | **7/7** |
 
 
 ## 6. 评测暴露并已修复的缺陷

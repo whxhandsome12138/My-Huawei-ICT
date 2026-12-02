@@ -61,6 +61,20 @@
 和 Kinect 的三维骨架不是一回事，这个边界在 `capture_core.py` 的 `DISCLAIMER` 里写死了，
 提示词和技能里也各写了一遍。
 
+### 双份报告：一次输入，两个读者
+
+`dual_report` 是采集质检的第三个工具。用户给素材（视频/照片，路径或网址）加一句自述，
+一次返回两份报告：
+
+- **康复师版**：素材清单（含 SHA256）、逐项判定（含读数与处理建议）、判定阈值表、
+  画面原始指标、缺失与不确定项、结论边界。每一项都能拿去复核。
+- **居家训练者版**：同一批数字换成人话（`brightness` → 「光线」、`pose_coverage` →
+  「人有没有完整在画面里」），结尾固定是「带着这份东西去正规康复师面诊」。
+
+两份**不是两次生成**，而是同一份结构化条目的两种渲染。居家版逐条由康复师版条目派生，
+`report_core.py` 里的 `consistency` 字段会校验「居家版出现的每个数字都能在康复师版里找到」，
+不一致就返回 warning。所以「换说法不换数字」是代码保证的，不是靠提示词祈祷。
+
 ### 多模态是干什么的
 
 智能体另外绑了平台内置的 `analyze_image` / `analyze_video` / `analyze_audio`，
@@ -87,7 +101,7 @@ python -m venv .venv && .venv\Scripts\pip install -r requirements.txt
 .venv\Scripts\python server.py --port 9702
 # SSE: http://127.0.0.1:9702/sse
 .venv\Scripts\python selftest_core.py     # 17 项内核断言
-.venv\Scripts\python selfcheck.py --port 9702   # 21 项端到端断言
+.venv\Scripts\python selfcheck.py --port 9702   # 39 项端到端断言
 ```
 
 ---
