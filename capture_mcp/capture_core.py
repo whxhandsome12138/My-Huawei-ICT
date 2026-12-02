@@ -408,8 +408,18 @@ def assess_image(path: str | os.PathLike) -> dict[str, Any]:
 
 
 def _tilt(a: tuple, b: tuple) -> float:
-    """两点连线相对水平线的夹角（度），向右上为正。"""
-    return math.degrees(math.atan2(-(b[1] - a[1]), (b[0] - a[0])))
+    """两点连线相对水平线的夹角（度），向右上为正，归一到 (-90, 90]。
+
+    MediaPipe 的 left_shoulder 是受试者的左侧，在画面里位于右边（x 更大），
+    所以直接 atan2 会得到接近 ±180 的读数。肩线、髋线本来就接近水平，
+    统一归一到 (-90, 90] 之后「平肩」读作 0°，临床上才好用。
+    """
+    ang = math.degrees(math.atan2(-(b[1] - a[1]), (b[0] - a[0])))
+    if ang > 90.0:
+        ang -= 180.0
+    elif ang <= -90.0:
+        ang += 180.0
+    return ang
 
 
 def _trunk_lean(lh, rh, ls, rs) -> float:
