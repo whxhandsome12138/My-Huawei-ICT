@@ -4,18 +4,10 @@
 
 ---
 
-## 路线 0：只想看一眼（0 分钟，不装任何东西）
+## 路线 0：先看它到底能干什么（1 分钟，不装任何东西）
 
-双击 `demo/index.html`，或：
-
-```bash
-python -m http.server 8080 --directory demo
-# 浏览器打开 http://127.0.0.1:8080
-```
-
-页面上有 8 个场景（含双份 PDF 报告与素材质检），每个场景右侧的「查看原始 JSON」是该次调用的真实返回。
-**所有数字都来自 Tools 返回值，不是写死在页面里的文案。**
-线上版：<https://whxhandsome12138.github.io/My-Huawei-ICT/>
+读 [`docs/VIDEO_SCRIPT.md`](VIDEO_SCRIPT.md)——那是照着念的三分钟讲稿，里面每条输入都是可以直接粘进 Nexent 的真实句子。
+想看工具返回的原始 JSON，看 `mcp_server/fixtures/`（15 个真实抓包）。
 
 ---
 
@@ -118,7 +110,7 @@ Nexent 左侧 → **资源仓库 → MCP 仓库 → 我的 MCP → 添加 MCP �
 Nexent 只是我们把「编排 + 技能 + 评测 + 发布」串起来的那一层。
 
 **Q：没有 KIMORE 数据能跑吗？**
-能。仓库自带 `mcp_server/fixtures/`（10 个真实工具返回样例），演示与自检都靠它。
+能。仓库自带 `mcp_server/fixtures/`（15 个真实工具返回样例），自检靠它。
 接真实数据见 [`DATA.md`](DATA.md)。
 
 **Q：能商用吗？**

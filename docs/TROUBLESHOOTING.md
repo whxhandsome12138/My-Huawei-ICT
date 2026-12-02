@@ -115,7 +115,8 @@ python tools/ensure_ps1_bom.py
 | 3000 | Nexent Web |
 | 5010/5011/5012/5013/5014/5015 | Nexent 各服务 |
 | 9100 | 本仓库 MCP（默认） |
-| 9101 | 演示页 `serve.py` |
+| 9702 | 采集质检 MCP（`capture_mcp/server.py`） |
+| 9703 | 只读媒体服务（`tools/media_server.py`） |
 
 改端口：`python server.py --port 9110`，然后 **Nexent 里的 URL 也要跟着改**，改完点 ⟳ 复验。
 

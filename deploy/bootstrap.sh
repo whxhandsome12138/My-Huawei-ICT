@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 一台全新的 Ubuntu（22.04 / 24.04）上，一条命令把「评估服务 + 演示站」跑起来。
+# 一台全新的 Ubuntu（22.04 / 24.04）上，一条命令把「评估服务」跑起来。
 #
 #   curl -fsSL https://raw.githubusercontent.com/<org>/My-Huawei-ICT/main/deploy/bootstrap.sh | bash
 # 或本地已 clone：
@@ -59,7 +59,6 @@ IP="$(curl -fsS -m 5 https://api.ipify.org 2>/dev/null || hostname -I | awk '{pr
 cat <<EOF
 
 ==================== 部署完成 ====================
-演示页      http://${IP}/
 健康检查    http://${IP}/healthz
 MCP (SSE)   http://${IP}/sse
 MCP (HTTP)  http://${IP}/mcp

@@ -44,7 +44,7 @@
 | [`capture_mcp/`](capture_mcp/) | 采集质检 MCP，3 个工具：`check_video_capture` / `check_image_posture` / `dual_report` | 想让用户自己拍视频/照片进来、先判断素材能不能用、并一次拿到两份报告的人 |
 | [`ontology/`](ontology/) | 本体 `ontology.ttl` + 特征实例 + SHACL 约束，管「不许说什么」 | 关心可解释性与合规的人 |
 | [`skills/`](skills/) | 6 个 Nexent 技能（S1–S6），管「应该怎么说」 | 用 Nexent 搭智能体的人 |
-| [`demo/`](demo/) | 单文件演示页，双击即开，把一次完整调用链摆出来 | 什么都不想装、只想看一眼的人 |
+| [`docs/`](docs/) | 溯源表、数据说明、评测报告、三分钟讲稿、排障 | 想核对数字或自己跑一遍的人 |
 
 ### 采集质检是干什么的
 
@@ -126,11 +126,10 @@ python -m venv .venv && .venv\Scripts\pip install -r requirements.txt
 
 ## 三种用起来的方式
 
-### 1. 什么都不装：看演示页
+### 1. 什么都不装：先看讲稿和抓包
 
-双击 `demo/index.html`。里面有 8 个场景（主路径、历史评分、两条记录对比、三种错误、双份 PDF 报告、素材质检），
-每个数值都能点开「查看原始 JSON」核对——**这不是视频，是真实工具返回值的内嵌回放**。
-也可以直接看线上版：<https://whxhandsome12138.github.io/My-Huawei-ICT/>。
+读 [`docs/VIDEO_SCRIPT.md`](docs/VIDEO_SCRIPT.md)——三分钟讲稿，每条输入都能直接粘进 Nexent 试。
+想看工具真实返回，看 [`mcp_server/fixtures/`](mcp_server/fixtures/)（15 个真实抓包，自检和评测都基于它们）。
 
 ### 2. 只要评估能力：起 MCP 服务
 
@@ -199,13 +198,13 @@ python tools/check_data.py --root <放 zip 的目录>   # 跨平台，逐条报�
 > Neural Systems and Rehabilitation Engineering*, 2019, 27(7): 1436–1448.
 
 数据仅用于科研与教学。仓库里带的 `mcp_server/fixtures/` 是**脱敏后的工具返回值**，
-用于离线演示与自检，不是原始骨架。
+用于自检与评测，不是原始骨架。
 
 ---
 
 ## 部署到云上（一台机器搞定）
 
-只想要「演示页 + 评估服务」公网可访问，2C2G 就够：
+只想要评估服务公网可访问，2C2G 就够：
 
 ```bash
 # 全新的 Ubuntu 22.04/24.04 上，一条命令
@@ -220,9 +219,6 @@ bash deploy/bootstrap.sh
 
 脚本会装 Docker、拉代码、起 compose、跑 17 项自检，最后打印访问地址。
 详细说明（安全组、HTTPS、SSE 反代为什么必须关缓冲）见 [`deploy/README.md`](deploy/README.md)。
-
-演示页也可以挂 GitHub Pages（`.github/workflows/pages.yml` 已就绪），
-评委点个链接就能看，不用任何环境。
 
 ---
 

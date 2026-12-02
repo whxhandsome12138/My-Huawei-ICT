@@ -1,6 +1,6 @@
-﻿# 华为云 ECS 部署（手把手）
+# 华为云 ECS 部署（手把手）
 
-目标：一台云服务器上跑起「演示页 + MCP 评估服务」，公网可访问。
+目标：一台云服务器上跑起 MCP 评估服务，公网可访问。
 预计 20 分钟，其中 15 分钟是等开机和装 Docker。
 
 ---
@@ -16,7 +16,7 @@
 | 要跑 Nexent 的话 | **4 vCPU / 8 GB**，系统盘 100 G | Nexent 官方最低 4C8G40G，再低会 OOM |
 | 镜像 | **Ubuntu 22.04 64 位** | `bootstrap.sh` 在 22.04/24.04 上验过 |
 | 系统盘 | 40 G 起 | 镜像 + Docker 层占几 G |
-| 弹性公网 IP | **买一个，带宽按流量计费 5 Mbps** | 演示页 76 KB，流量计费最便宜 |
+| 弹性公网 IP | **买一个，带宽按流量计费 5 Mbps** | MCP 只有 JSON 往返，流量计费最便宜 |
 
 大赛给的是代金券，在「费用中心 → 优惠券」里确认已到账再下单。
 
@@ -27,7 +27,7 @@ ECS 详情 → 安全组 → **配置规则 → 入方向 → 添加**：
 | 端口 | 协议 | 源地址 | 用途 |
 | :-- | :-- | :-- | :-- |
 | 22 | TCP | 你的出口 IP/32 | SSH（**别开 0.0.0.0/0**） |
-| 80 | TCP | 0.0.0.0/0 | 演示页 + MCP 反代 |
+| 80 | TCP | 0.0.0.0/0 | MCP 反代 |
 | 443 | TCP | 0.0.0.0/0 | 上 HTTPS 后 |
 | 9100 | TCP | 0.0.0.0/0 | 可选：Nexent 直连（不反代时才需要） |
 
@@ -58,7 +58,7 @@ curl -s http://127.0.0.1/healthz            # ok
 curl -sN http://127.0.0.1/sse | head -3     # 应该立刻出 event: endpoint
 ```
 
-浏览器打开 `http://<公网IP>/` —— 看到「聊愈有方」演示页就成功了。
+浏览器打开 `http://<公网IP>/` —— 看到一行 `liaoyuyoufang mcp:` 就成功了。
 
 在 Nexent 里注册 MCP：
 
@@ -96,6 +96,3 @@ docker compose -f /opt/My-Huawei-ICT/deploy/docker-compose.prod.yml up -d
 
 **Q：2G 内存构建镜像时被 OOM kill**
 加 swap：`fallocate -l 2G /swapfile && chmod 600 /swapfile && mkswap /swapfile && swapon /swapfile`。
-
-**Q：想省事，只部署演示页**
-演示页是纯静态的，扔到对象存储（OBS）开静态网站托管更便宜，甚至可以直接用 GitHub Pages。

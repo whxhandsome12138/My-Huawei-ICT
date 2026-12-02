@@ -1,4 +1,4 @@
-# 生产用：评估服务 + 演示站
+# 生产用：评估服务（MCP over SSE），Nginx 反代
 #   docker compose -f docker-compose.prod.yml up -d --build
 # 只用 80 起步；上了域名再放开 443（见 README）。
 
@@ -36,7 +36,6 @@ services:
       # 配好证书再放开：
       # - "443:443"
     volumes:
-      - ../demo:/usr/share/nginx/html:ro
       - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
       # - ./certs:/etc/nginx/certs:ro
     logging:

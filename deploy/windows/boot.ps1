@@ -1,4 +1,4 @@
-﻿# Bring the whole demo stack up on Windows: MCP server + static demo page (+ optional TCP forward).
+# Bring the MCP stack up on Windows: MCP server + capture-quality MCP server + media server (+ optional TCP forward).
 # ASCII only on purpose: PowerShell 5.1 mis-parses UTF-8 .ps1 files without a BOM.
 #
 #   powershell -NoProfile -ExecutionPolicy Bypass -File boot.ps1 -RepoRoot "D:\code\My-Huawei-ICT"
@@ -7,7 +7,6 @@
 param(
     [string]$RepoRoot = (Split-Path (Split-Path $PSScriptRoot -Parent) -Parent),
     [int]$McpPort = 9700,
-    [int]$DemoPort = 9701,
     [int]$ForwardPort = 0,
     [string]$ForwardTarget = "",
     [string]$Vmx = "",
@@ -50,16 +49,7 @@ if (Test-Port $McpPort) {
     Log ("mcp start rc={0} listening={1}" -f $rc, (Test-Port $McpPort))
 }
 
-# 2) demo page
-if (Test-Port $DemoPort) {
-    Log "demo already listening on $DemoPort"
-} else {
-    $rc = Start-Bat (Join-Path $Here 'launch_demo.bat')
-    for ($i = 0; $i -lt 20; $i++) { Start-Sleep -Milliseconds 500; if (Test-Port $DemoPort) { break } }
-    Log ("demo start rc={0} listening={1}" -f $rc, (Test-Port $DemoPort))
-}
-
-# 3) optional TCP forward
+# 2) optional TCP forward
 if ($ForwardPort -gt 0) {
     if (Test-Port $ForwardPort) {
         Log "forward already listening on $ForwardPort"
@@ -72,11 +62,7 @@ if ($ForwardPort -gt 0) {
     }
 }
 
-# 4) summary
-$ips = (Get-NetIPAddress -AddressFamily IPv4 |
-    Where-Object { $_.IPAddress -notlike '127.*' -and $_.IPAddress -notlike '169.254.*' } |
-    Select-Object -ExpandProperty IPAddress)
-Log ("final: mcp={0} demo={1} forward={2}" -f (Test-Port $McpPort), (Test-Port $DemoPort), (Test-Port $ForwardPort))
+# 3) summary
+Log ("final: mcp={0} forward={1}" -f (Test-Port $McpPort), (Test-Port $ForwardPort))
 Log '=== boot done ==='
-Write-Host ("mcp http://127.0.0.1:{0}/sse   demo http://127.0.0.1:{1}/" -f $McpPort, $DemoPort)
-foreach ($ip in $ips) { Write-Host ("  LAN: http://{0}:{1}/" -f $ip, $DemoPort) }
+Write-Host ("mcp http://127.0.0.1:{0}/sse" -f $McpPort)

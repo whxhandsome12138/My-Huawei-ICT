@@ -7,7 +7,7 @@
 
 ## 1. 部署形态
 
-三个进程 + 一台虚拟机，全部跑在**同一台 Windows 宿主机**上。
+四个进程 + 一台虚拟机，全部跑在**同一台 Windows 宿主机**上。
 
 ```
 ┌─────────────────────────── Windows 宿主机 ───────────────────────────┐
@@ -20,7 +20,8 @@
 │              └────────────────────────────────────────────┘          │
 │                                                                      │
 │   :9700 replay MCP（KIMORE 五工具，Python）                          │
-│   :9701 演示页（单文件 HTML，python -m http.server）                  │
+│   :9702 capture MCP（采集质检 + 双份报告，Python）                    │
+│   :9703 media server（只读素材目录，供虚机取图/视频）                  │
 └──────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -28,7 +29,8 @@
 | :-- | :-- | :-- | :-- |
 | 3300 | `deploy/windows/forward.py` | 宿主机 → 虚机 `:3000` 的 TCP 转发，队友访问入口 | 所有队友、演示 |
 | 9700 | `mcp_server/server.py` | KIMORE 评估 MCP（5 工具 + 17 特征） | Nexent 智能体的工具调用 |
-| 9701 | `demo/serve.py` | 单文件演示页 | 现场演示 |
+| 9702 | `capture_mcp/server.py` | 采集质检 MCP（3 工具：视频/照片质检 + 双份报告） | 居家路径与报告生成 |
+| 9703 | `tools/media_server.py` | 只读 HTTP，暴露 `media_share/`（含生成的 PDF） | 虚机里的智能体取素材 |
 
 **为什么要有 3300**：Nexent 跑在 VMware NAT 虚机里，地址是 `192.168.138.128`，只有宿主机能直接访问。队友必须走宿主机网卡 IP（`100.81.23.253` 同 Wi-Fi / `26.146.64.1` Radmin），所以用 3300 做转发。
 
@@ -54,10 +56,10 @@ E:\study\3u\ICT\停止Nexent.bat     # 停三个服务 + 软关虚机
 两个 bat 都是 **GB18030 + CRLF** 编码，内部调用 `test\start_all.ps1` / `stop_all.ps1`：
 
 ```
-start_all.ps1 -McpPort 9700 -DemoPort 9701 -ForwardPort 3300 -ForwardTarget 192.168.138.128:3000
+start_all.ps1 -McpPort 9700 -CapturePort 9702 -MediaPort 9703 -ForwardPort 3300 -ForwardTarget 192.168.138.128:3000
 ```
 
-`start_all.ps1` 的顺序：看门狗任务 → 冷启动虚机并等 3000 就绪（最长 300 秒）→ 检查 MCP/演示页 → 起 3300 转发。
+`start_all.ps1` 的顺序：看门狗任务 → 冷启动虚机并等 3000 就绪（最长 300 秒）→ 检查 MCP/采集质检/媒体服务 → 起 3300 转发。
 
 ### 2.2 看门狗（自愈）
 
@@ -65,8 +67,8 @@ start_all.ps1 -McpPort 9700 -DemoPort 9701 -ForwardPort 3300 -ForwardTarget 192.
 | :-- | :-- |
 | 计划任务名 | `LiaoyuYoufangWatchdog` |
 | 触发 | 每 **5 分钟** |
-| 动作 | `wscript.exe //nologo "...\deploy\windows\watchdog_hidden.vbs" 9700 9701 3300 192.168.138.128:3000` |
-| 逻辑 | 三个端口各探一次，挂了就 `launch_*.bat` 拉起；失败重试 2 次；端口没起但进程已存在时先等 6×500ms（防竞态起两份）；`Remove-Orphans` 只保留「端口所有者 + 其祖先进程链」 |
+| 动作 | `wscript.exe //nologo "...\deploy\windows\watchdog_hidden.vbs" 9700 9702 9703 3300 192.168.138.128:3000` |
+| 逻辑 | 四个端口各探一次，挂了就 `launch_*.bat` 拉起；失败重试 2 次；端口没起但进程已存在时先等 6×500ms（防竞态起两份）；`Remove-Orphans` 只保留「端口所有者 + 其祖先进程链」 |
 | 日志 | `deploy\windows\watchdog.log` |
 
 **必须用 `wscript.exe` 而不是 `powershell.exe`**：以 taskscheduler 起交互式 PowerShell 会分配控制台窗口，演示时突然弹黑框。
@@ -77,9 +79,9 @@ start_all.ps1 -McpPort 9700 -DemoPort 9701 -ForwardPort 3300 -ForwardTarget 192.
 | :-- | :-- | :-- |
 | VMware 挂起 | 恢复报 `[msg.checkpoint.restore.cpufail]` | **绝对不要点"挂起"**，关机用 `vmrun stop` |
 | 系统代理劫持回环 | 请求本机 9700 报 **502** | 请求前 `NO_PROXY=*`；`selfcheck.py` 已内置兜底 |
-| Windows 保留端口漂移 | 曾 9261–9360 覆盖 9300/9301 | 只用 9700/9701/3300 三段固定端口 |
+| Windows 保留端口漂移 | 曾 9261–9360 覆盖 9300/9301 | 只用 9700/9702/9703/3300 四段固定端口 |
 | `.ps1` 丢 BOM | PowerShell 5.1 解析失败 | 含中文的 ps1 改完必须补 UTF-8 BOM（`tools\ensure_ps1_bom.py`） |
-| 每服务 2 个 `pythonw` | 看着像僵尸 | **正常**：venv 的 `pythonw.exe` 是转发桩，外层拉基础解释器、内层绑端口，共 6 个 |
+| 每服务 2 个 `pythonw` | 看着像僵尸 | **正常**：venv 的 `pythonw.exe` 是转发桩，外层拉基础解释器、内层绑端口，共 8 个 |
 
 ---
 
@@ -88,11 +90,11 @@ start_all.ps1 -McpPort 9700 -DemoPort 9701 -ForwardPort 3300 -ForwardTarget 192.
 ### 3.1 观测方法
 
 ```powershell
-# 三端口是否在听
-Get-NetTCPConnection -State Listen | Where-Object LocalPort -in 3300,9700,9701 |
+# 四端口是否在听
+Get-NetTCPConnection -State Listen | Where-Object LocalPort -in 3300,9700,9702,9703 |
   Select-Object LocalAddress,LocalPort,OwningProcess
 
-# 进程数（正常 = 6）
+# 进程数（正常 = 8）
 (Get-Process pythonw -ErrorAction SilentlyContinue).Count
 
 # 看门狗最近 10 条
@@ -107,13 +109,14 @@ cd E:\study\3u\ICT\test\My-Huawei-ICT\mcp_server
 
 | 指标 | 期望 |
 | :-- | :-- |
-| `pythonw` 进程数 | 6（3 服务 × 2） |
+| `pythonw` 进程数 | 8（4 服务 × 2） |
 | `watchdog.log` | 无 `down -> restart` 连续出现 |
 | `selfcheck.py` | `17/17 PASS` |
 | 3300 探活 | HTTP **307**（跳 `/zh`） |
-| 9701 探活 | HTTP **200** |
+| 9702 探活 | TCP 可连（SSE 长连接，别用 `Invoke-WebRequest` 探） |
+| 9703 探活 | `/health` 返回 `{"ok":true}` |
 
-> 历史问题已修：早期 `watchdog.ps1` 只守 9700/9701，**3300 无人守**，转发进程一死页面就 `ERR_CONNECTION_REFUSED`，且每 30–50 分钟复现一次。现版本（`82b3f0c` 起）已把 3300 纳入 `Ensure`，并在 `start_all.ps1` 重建任务时补传 `-ForwardPort/-ForwardTarget`（`a34e2f4`）。
+> 历史问题已修：早期 `watchdog.ps1` 只守 9700，**3300 无人守**，转发进程一死页面就 `ERR_CONNECTION_REFUSED`，且每 30–50 分钟复现一次。现版本（`82b3f0c` 起）已把 3300 纳入 `Ensure`，并在 `start_all.ps1` 重建任务时补传 `-ForwardPort/-ForwardTarget`（`a34e2f4`）。
 
 ---
 
@@ -123,7 +126,6 @@ cd E:\study\3u\ICT\test\My-Huawei-ICT\mcp_server
 | :-- | :-- | :-- | :-- |
 | `watchdog.log` | `deploy\windows\` | 每次探活/重启 | 保留，按需清空 |
 | `forward.log` | `deploy\windows\` | 3300 每条连接 | 体积增长最快，**演示前清空** |
-| `demo.log` | 仓库根 | 9701 访问日志 | 同上 |
 | `mcp_server\server.log` | `mcp_server\` | MCP 工具调用 | 排查用 |
 | `boot.log` / `start_all.log` | `deploy\windows\` | 启动过程 | 排查用 |
 
@@ -134,7 +136,7 @@ Get-ChildItem "E:\study\3u\ICT\test\My-Huawei-ICT" -Recurse -Filter *.log |
   Where-Object { $_.Length -gt 5MB } | ForEach-Object { Clear-Content $_.FullName }
 ```
 
-> 曾经因为 `cmd /c` 引号被吞导致 python 退化成 REPL，把 `demo.log` 撑到 **509 MB**。所有启动脚本都必须是「CRLF + ASCII 的 .bat 包装 + WMI `Win32_Process.Create` 只调 bat」。
+> 曾经因为 `cmd /c` 引号被吞导致 python 退化成 REPL，把一个访问日志撑到 **509 MB**。所有启动脚本都必须是「CRLF + ASCII 的 .bat 包装 + WMI `Win32_Process.Create` 只调 bat」。
 
 ---
 
@@ -143,10 +145,10 @@ Get-ChildItem "E:\study\3u\ICT\test\My-Huawei-ICT" -Recurse -Filter *.log |
 ### 5.1 演示前 15 分钟清单
 
 1. 宿主机**不休眠、不锁屏**（电源计划改"从不"）
-2. 跑一次 `启动Nexent.bat`，等三端口全 UP
+2. 跑一次 `启动Nexent.bat`，等四端口全 UP
 3. 跑 `selfcheck.py --port 9700`，确认 **17/17**
-4. 打开 `http://127.0.0.1:9701/`，滚到第 ⑤ 节「本体演进」确认能渲染
-5. 打开 Nexent，用两个样本各问一句，确认回答里**没有 1103/1565 这类写死的帧号**
+4. 打开 Nexent，发一次双报告请求，确认两份 PDF 链接都能打开
+5. 用两个样本各问一句，确认回答里**没有 1103/1565 这类写死的帧号**
 6. 清空大日志（见第 4 节）
 7. 手机热点备用（Wi-Fi 断了用 Radmin `26.146.64.1:3300`）
 
@@ -154,10 +156,11 @@ Get-ChildItem "E:\study\3u\ICT\test\My-Huawei-ICT" -Recurse -Filter *.log |
 
 | 故障 | 降级 |
 | :-- | :-- |
-| 虚机起不来 / Nexent 挂了 | 直接用 **9701 演示页**（单文件 HTML，不依赖平台） |
+| 虚机起不来 / Nexent 挂了 | 放**预先录好的 3 分钟视频**（`F:\deepseek-harness\华为ICT\deliver\video\`） |
 | B 的真实内核不可达 | 9700 回放服务**离线可用**（`provenance.replay.mode=offline_bulk`，67 条全覆盖） |
-| 网络全断 | 本地演示页 + 已抓好的响应 JSON（`mcp_server/fixtures/`） |
+| 网络全断 | 预先录好的视频 + 已抓好的响应 JSON（`mcp_server/fixtures/`） |
 | 模型 API 超时 | 换成预先录好的四轮评测报告（`docs/EVALUATION.md`） |
+| PDF 生成失败 | 工具会降级返回两份 markdown 正文，照样能讲 |
 
 ### 5.3 讲解口径（三句）
 
@@ -177,8 +180,8 @@ Get-ChildItem "E:\study\3u\ICT\test\My-Huawei-ICT" -Recurse -Filter *.log |
            http://26.146.64.1:3300            （Radmin）
            邀请码 LLRXEC
 
-【服务】3300 转发 / 9700 MCP / 9701 演示页
-【正常】pythonw = 6 个；3300→307；9701→200
+【服务】3300 转发 / 9700 MCP / 9702 采集质检 / 9703 媒体
+【正常】pythonw = 8 个；3300→307；9703/health→ok
 
 【判活】cd ...\mcp_server
        .\.venv\Scripts\python.exe selfcheck.py --port 9700
@@ -196,5 +199,4 @@ Get-ChildItem "E:\study\3u\ICT\test\My-Huawei-ICT" -Recurse -Filter *.log |
 ## 附：仓库与发布
 
 - 仓库：https://github.com/whxhandsome12138/My-Huawei-ICT
-- 演示页：https://whxhandsome12138.github.io/My-Huawei-ICT/
-- 发布：`v1.0.1`（源码 + 智能体配置包 + PDF + SHA256）；数据集 `data-v1.0`
+- 发布：`v1.3.0`（源码 + 智能体配置包 + PDF + SHA256）；数据集 `data-v1.0`
