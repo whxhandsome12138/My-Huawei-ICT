@@ -1,4 +1,4 @@
-# 云上部署：一台机器起「评估服务 + 演示站」
+﻿# 云上部署：一台机器起「评估服务 + 演示站」
 
 这个 compose 只跑**两件事**：MCP 评估服务、Nginx（静态演示页 + 反代 SSE）。
 Nexent 本身不在这里——它按官方 `deploy.sh` 装（见 `docs/QUICKSTART.md` 路线 2），
@@ -13,7 +13,7 @@ docker compose -f docker-compose.prod.yml up -d --build
 
 | 地址 | 是什么 |
 | :-- | :-- |
-| `http://<公网IP>/` | 演示页（静态，46 KB，无依赖） |
+| `http://<公网IP>/` | 演示页（静态，76 KB，无依赖） |
 | `http://<公网IP>/sse` | MCP 的 SSE 端点（Nginx 反代到容器 9100） |
 | `http://<公网IP>/mcp` | Streamable HTTP 兜底 |
 | `http://<公网IP>:9100/sse` | 直连容器（安全组放行了才通） |

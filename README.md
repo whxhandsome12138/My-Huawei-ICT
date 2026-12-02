@@ -128,8 +128,9 @@ python -m venv .venv && .venv\Scripts\pip install -r requirements.txt
 
 ### 1. 什么都不装：看演示页
 
-双击 `demo/index.html`。里面有 6 个场景（主路径、历史评分、两条记录对比、三种错误），
+双击 `demo/index.html`。里面有 8 个场景（主路径、历史评分、两条记录对比、三种错误、双份 PDF 报告、素材质检），
 每个数值都能点开「查看原始 JSON」核对——**这不是视频，是真实工具返回值的内嵌回放**。
+也可以直接看线上版：<https://whxhandsome12138.github.io/My-Huawei-ICT/>。
 
 ### 2. 只要评估能力：起 MCP 服务
 

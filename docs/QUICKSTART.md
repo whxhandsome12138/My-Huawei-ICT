@@ -13,8 +13,9 @@ python -m http.server 8080 --directory demo
 # 浏览器打开 http://127.0.0.1:8080
 ```
 
-页面上有 6 个场景，每个场景右侧的「查看原始 JSON」是该次调用的真实返回。
+页面上有 8 个场景（含双份 PDF 报告与素材质检），每个场景右侧的「查看原始 JSON」是该次调用的真实返回。
 **所有数字都来自 Tools 返回值，不是写死在页面里的文案。**
+线上版：<https://whxhandsome12138.github.io/My-Huawei-ICT/>
 
 ---
 
