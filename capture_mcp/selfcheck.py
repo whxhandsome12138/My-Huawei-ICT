@@ -24,9 +24,15 @@ PASS: list[str] = []
 FAIL: list[str] = []
 
 
-def check(name: str, cond: bool, detail: str = "") -> None:
+def check(name: str, cond: bool, detail: str = "", fail_only: bool = False) -> None:
+    """fail_only=True 的 detail 是「失败时才该看到的文案」，通过时不要打。
+
+    以前 detail 无条件拼在行尾，于是「落盘校验失败」「error」这类失败文案会
+    跟着 PASS 一起打出来，看日志的人会以为挂了。
+    """
     (PASS if cond else FAIL).append(name)
-    print(f"{'PASS' if cond else 'FAIL'}  {name}{('  ' + detail) if detail else ''}")
+    show = detail and (not fail_only or not cond)
+    print(f"{'PASS' if cond else 'FAIL'}  {name}{('  ' + detail) if show else ''}")
 
 
 async def run_tools(port: int, media_base: str) -> dict:
@@ -171,7 +177,7 @@ def main() -> int:
         good = res["good_ok"]
         check("正常素材：信封完整",
               all(k in good for k in ("schema_version", "request_id", "status", "data", "warnings", "error", "provenance")),
-              str(good.get("status")))
+              f"status={good.get('status')} error={good.get('error')}", fail_only=True)
         check("正常素材：亮度判 pass", level_of(good, "brightness") == "pass")
         check("正常素材：清晰度判 pass", level_of(good, "sharpness") == "pass")
         check("正常素材：稳定性判 pass", level_of(good, "stability") == "pass")
@@ -318,7 +324,7 @@ def main() -> int:
               all(os.path.isfile(os.path.join(str(REPORT_DIR), f["name"]))
                   and os.path.getsize(os.path.join(str(REPORT_DIR), f["name"])) == f["bytes"]
                   for f in files),
-              "落盘校验失败")
+              "落盘校验失败", fail_only=True)
         check("PDF：渲染耗时在可接受范围（单份 < 30s）",
               all(f.get("elapsed_ms", 1e9) < 30000 for f in files),
               str([f.get("elapsed_ms") for f in files]))
