@@ -82,32 +82,162 @@ def _business_error(code: str, message: str, retryable: bool = False,
     return _envelope("rejected" if not retryable else "error", None, err)
 
 
-def _resolve(path_or_url: str) -> tuple[str | None, dict | None]:
-    """只接受本机存在的文件路径或 http(s) 直链；不接受相对穿越。"""
+def _resolve(path_or_url: str) -> tuple[str | None, dict | None, dict]:
+    """接受本机存在的文件路径，或 http(s) 直链（下载到临时文件后返回其路径）。
+
+    返回值是 (path, err, origin)：
+        origin = {"name": 展示用文件名, "url": 原始网址或 "", "temp": 是否临时文件}
+
+    为什么现在支持 URL：
+        参数名一直叫 path_or_url，但早期版本直接拒绝 URL。模型看到名字就会
+        把网址传进来，被拒之后才改道多模态工具，白白多一轮失败。
+        让工具自己下载，比在提示词里反复叮嘱"别传网址"更可靠。
+
+    安全边界：
+        - 只接受 http/https，其它 scheme 一律拒绝；
+        - 只下载到系统临时目录，调用方用完即删；
+        - 限制大小与超时，避免一个坏链接拖住整个服务。
+    """
     raw = (path_or_url or "").strip()
     if not raw:
-        return None, _business_error("INVALID_ARGUMENT", "path_or_url 不能为空。")
-    if raw.startswith(("http://", "https://")):
-        return None, _business_error(
-            "UNSUPPORTED_ARGUMENT",
-            "当前版本只支持本机文件路径；远程 URL 需要先下载到本机（v1.1 计划支持）。",
-            hint="把视频/图片放到本机任意目录，再把绝对路径传进来。",
+        return None, _business_error("INVALID_ARGUMENT", "path_or_url 不能为空。"), {}
+
+    if raw.lower().startswith(("http://", "https://")):
+        return _download(raw)
+
+    if "://" in raw:
+        return (
+            None,
+            _business_error(
+                "UNSUPPORTED_ARGUMENT",
+                "只支持本机绝对路径或 http(s) 直链。",
+                hint="把文件放到本机任意目录给绝对路径，或用 http(s) 网址。",
+            ),
+            {},
         )
+
     p = Path(raw)
     if not p.is_absolute():
-        return None, _business_error(
-            "INVALID_ARGUMENT",
-            "请传绝对路径，例如 D:\\videos\\demo.mp4。",
+        return (
+            None,
+            _business_error("INVALID_ARGUMENT", "请传绝对路径，例如 D:\\videos\\demo.mp4。"),
+            {},
         )
     if ".." in p.parts:
-        return None, _business_error("INVALID_ARGUMENT", "路径不能包含 ..，请直接给绝对路径。")
+        return None, _business_error("INVALID_ARGUMENT", "路径不能包含 ..，请直接给绝对路径。"), {}
     if not p.exists():
-        return None, _business_error(
-            "FILE_NOT_FOUND", f"找不到文件：{p}", hint="确认路径拼写与文件是否已被移动。"
+        return (
+            None,
+            _business_error("FILE_NOT_FOUND", f"找不到文件：{p}", hint="确认路径拼写与文件是否已被移动。"),
+            {},
         )
     if not p.is_file():
-        return None, _business_error("INVALID_ARGUMENT", f"这不是一个文件：{p}")
-    return str(p), None
+        return None, _business_error("INVALID_ARGUMENT", f"这不是一个文件：{p}"), {}
+    return str(p), None, {"name": p.name, "url": "", "temp": False}
+
+
+MAX_DOWNLOAD_BYTES = 200 * 1024 * 1024  # 200 MB，够 3 分钟手机视频
+DOWNLOAD_TIMEOUT = 30
+
+
+def _download(url: str) -> tuple[str | None, dict | None, dict]:
+    """把 http(s) 直链下载到临时文件，返回本地路径。"""
+    import tempfile
+    import urllib.error
+    import urllib.parse
+    import urllib.request
+
+    parsed = urllib.parse.urlparse(url)
+    suffix = Path(parsed.path).suffix.lower()
+    if suffix not in VIDEO_EXT | IMAGE_EXT:
+        return (
+            None,
+            _business_error(
+                "UNSUPPORTED_FORMAT",
+                f"网址指向的文件类型 {suffix or '（无扩展名）'} 不支持。",
+                hint="只收 mp4/mov/avi/mkv/webm 与 jpg/png/bmp/webp。",
+            ),
+            {},
+        )
+
+    tmp_dir = Path(tempfile.gettempdir()) / "capture_mcp_dl"
+    tmp_dir.mkdir(parents=True, exist_ok=True)
+    target = tmp_dir / f"{uuid.uuid4().hex}{suffix}"
+    origin = {"name": Path(parsed.path).name or f"remote{suffix}", "url": url, "temp": True}
+
+    try:
+        with urllib.request.urlopen(url, timeout=DOWNLOAD_TIMEOUT) as resp:
+            length = resp.headers.get("Content-Length")
+            if length and int(length) > MAX_DOWNLOAD_BYTES:
+                return (
+                    None,
+                    _business_error(
+                        "UNSUPPORTED_ARGUMENT",
+                        f"远程文件 {int(length) / 1048576:.1f} MB，超过 200 MB 上限。",
+                        hint="截取关键片段，或把文件放到本机后传绝对路径。",
+                    ),
+                    {},
+                )
+            written = 0
+            with open(target, "wb") as fh:
+                while True:
+                    chunk = resp.read(1 << 20)
+                    if not chunk:
+                        break
+                    written += len(chunk)
+                    if written > MAX_DOWNLOAD_BYTES:
+                        fh.close()
+                        target.unlink(missing_ok=True)
+                        return (
+                            None,
+                            _business_error(
+                                "UNSUPPORTED_ARGUMENT",
+                                "远程文件超过 200 MB 上限。",
+                                hint="截取关键片段，或把文件放到本机后传绝对路径。",
+                            ),
+                            {},
+                        )
+                    fh.write(chunk)
+    except urllib.error.HTTPError as exc:
+        target.unlink(missing_ok=True)
+        return (
+            None,
+            _business_error(
+                "FILE_NOT_FOUND",
+                f"下载失败：HTTP {exc.code}。",
+                hint="确认网址能在浏览器里直接打开，且不需要登录。",
+            ),
+            {},
+        )
+    except (urllib.error.URLError, TimeoutError, OSError) as exc:
+        target.unlink(missing_ok=True)
+        return (
+            None,
+            _business_error(
+                "FILE_NOT_FOUND",
+                f"下载失败：{exc}。",
+                hint="确认网址可访问；内网地址需要虚拟机或本机能连通。",
+            ),
+            {},
+        )
+    except Exception as exc:  # noqa: BLE001
+        target.unlink(missing_ok=True)
+        return None, _business_error("DECODE_FAILED", f"下载出错：{exc}"), {}
+
+    if not target.exists() or target.stat().st_size == 0:
+        target.unlink(missing_ok=True)
+        return None, _business_error("DECODE_FAILED", "下载到的文件是空的。"), {}
+    return str(target), None, origin
+
+
+def _cleanup_download(path: str, origin: dict) -> None:
+    """只删自己下载的临时文件；用户的本机文件绝不碰。"""
+    if not origin.get("temp"):
+        return
+    try:
+        Path(path).unlink(missing_ok=True)
+    except OSError:
+        pass
 
 
 def _sha256(path: str) -> str:
@@ -131,32 +261,38 @@ def _summary_line(result: dict) -> str:
     description=(
         "检查一段视频能否用于动作评估：亮度、清晰度、稳定性、人体是否完整入镜、构图与时长。"
         "只评价素材质量，不评价动作，不产出角度或评分。"
+        "接受本机绝对路径或 http(s) 直链（后者会自动下载后检测）。"
     ),
 )
 def check_video_capture(
     path_or_url: str,
     sample_n: Annotated[int, Field(ge=4, le=40)] = 12,
 ) -> dict:
-    path, err = _resolve(path_or_url)
+    path, err, origin = _resolve(path_or_url)
     if err:
         return err
-    ext = Path(path).suffix.lower()
-    if ext not in VIDEO_EXT:
-        return _business_error(
-            "UNSUPPORTED_FORMAT",
-            f"不支持的视频格式 {ext or '(无扩展名)'}；支持 {', '.join(sorted(VIDEO_EXT))}。",
-        )
     try:
-        result = cc.assess_video(path, sample_n=sample_n)
-    except Exception as exc:  # noqa: BLE001
-        return _business_error("DECODE_FAILED", f"视频解码失败：{type(exc).__name__}: {exc}", retryable=True)
+        ext = Path(path).suffix.lower()
+        if ext not in VIDEO_EXT:
+            return _business_error(
+                "UNSUPPORTED_FORMAT",
+                f"不支持的视频格式 {ext or '(无扩展名)'}；支持 {', '.join(sorted(VIDEO_EXT))}。",
+            )
+        try:
+            result = cc.assess_video(path, sample_n=sample_n)
+        except Exception as exc:  # noqa: BLE001
+            return _business_error("DECODE_FAILED", f"视频解码失败：{type(exc).__name__}: {exc}", retryable=True)
 
-    result["file"] = {"name": Path(path).name, "size_bytes": os.path.getsize(path),
-                      "sha256": _sha256(path)}
-    result["summary"] = _summary_line(result)
-    status = {"pass": "ok", "warn": "partial", "reject": "rejected"}[result["verdict"]]
-    warnings = [f"{c['name']}: {c['message']}" for c in result["checks"] if c["level"] != "pass"]
-    return _envelope(status, result, None, warnings)
+        result["file"] = {"name": origin["name"], "size_bytes": os.path.getsize(path),
+                          "sha256": _sha256(path)}
+        if origin["url"]:
+            result["file"]["source_url"] = origin["url"]
+        result["summary"] = _summary_line(result)
+        status = {"pass": "ok", "warn": "partial", "reject": "rejected"}[result["verdict"]]
+        warnings = [f"{c['name']}: {c['message']}" for c in result["checks"] if c["level"] != "pass"]
+        return _envelope(status, result, None, warnings)
+    finally:
+        _cleanup_download(path, origin)
 
 
 @mcp.tool(
@@ -164,29 +300,35 @@ def check_video_capture(
     description=(
         "检查一张正面站姿照片：采集质量（亮度/清晰度/分辨率/人体）与二维体态读数"
         "（肩线倾斜、髋线倾斜、头侧偏、躯干倾斜）。二维读数不能与 Kinect 三维角度比较。"
+        "接受本机绝对路径或 http(s) 直链（后者会自动下载后检测）。"
     ),
 )
 def check_image_posture(path_or_url: str) -> dict:
-    path, err = _resolve(path_or_url)
+    path, err, origin = _resolve(path_or_url)
     if err:
         return err
-    ext = Path(path).suffix.lower()
-    if ext not in IMAGE_EXT:
-        return _business_error(
-            "UNSUPPORTED_FORMAT",
-            f"不支持的图片格式 {ext or '(无扩展名)'}；支持 {', '.join(sorted(IMAGE_EXT))}。",
-        )
     try:
-        result = cc.assess_image(path)
-    except Exception as exc:  # noqa: BLE001
-        return _business_error("DECODE_FAILED", f"图片解码失败：{type(exc).__name__}: {exc}", retryable=True)
+        ext = Path(path).suffix.lower()
+        if ext not in IMAGE_EXT:
+            return _business_error(
+                "UNSUPPORTED_FORMAT",
+                f"不支持的图片格式 {ext or '(无扩展名)'}；支持 {', '.join(sorted(IMAGE_EXT))}。",
+            )
+        try:
+            result = cc.assess_image(path)
+        except Exception as exc:  # noqa: BLE001
+            return _business_error("DECODE_FAILED", f"图片解码失败：{type(exc).__name__}: {exc}", retryable=True)
 
-    result["file"] = {"name": Path(path).name, "size_bytes": os.path.getsize(path),
-                      "sha256": _sha256(path)}
-    result["summary"] = _summary_line(result)
-    status = {"pass": "ok", "warn": "partial", "reject": "rejected"}[result["verdict"]]
-    warnings = [f"{c['name']}: {c['message']}" for c in result["checks"] if c["level"] != "pass"]
-    return _envelope(status, result, None, warnings)
+        result["file"] = {"name": origin["name"], "size_bytes": os.path.getsize(path),
+                          "sha256": _sha256(path)}
+        if origin["url"]:
+            result["file"]["source_url"] = origin["url"]
+        result["summary"] = _summary_line(result)
+        status = {"pass": "ok", "warn": "partial", "reject": "rejected"}[result["verdict"]]
+        warnings = [f"{c['name']}: {c['message']}" for c in result["checks"] if c["level"] != "pass"]
+        return _envelope(status, result, None, warnings)
+    finally:
+        _cleanup_download(path, origin)
 
 
 def main() -> None:
