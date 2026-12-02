@@ -317,6 +317,57 @@ def assess_image(path: str | os.PathLike) -> dict[str, Any]:
 
     checks = []
     posture = {}
+
+    # 照片也要做基础采集判定，否则康复师版只剩一行「有没有拍到人」，
+    # 亮度/清晰度/分辨率这些能直接看出问题的项反而漏掉。
+    b = TH["brightness"]
+    if q["brightness"] < b["reject_low"]:
+        checks.append({"name": "brightness", "level": "reject", "value": q["brightness"],
+                       "message": f"画面过暗（亮度 {q['brightness']}）",
+                       "suggestion": "换到光线充足的地方，避免背光或只开一盏侧灯"})
+    elif q["brightness"] < b["warn_low"]:
+        checks.append({"name": "brightness", "level": "warn", "value": q["brightness"],
+                       "message": f"画面偏暗（亮度 {q['brightness']}）",
+                       "suggestion": "把正面光源打开，亮度建议 60–200"})
+    elif q["brightness"] > b["reject_high"]:
+        checks.append({"name": "brightness", "level": "reject", "value": q["brightness"],
+                       "message": f"画面过曝（亮度 {q['brightness']}）",
+                       "suggestion": "避开正对窗户或强光，减少逆光"})
+    elif q["brightness"] > b["warn_high"]:
+        checks.append({"name": "brightness", "level": "warn", "value": q["brightness"],
+                       "message": f"画面偏亮（亮度 {q['brightness']}）", "suggestion": "适当遮挡强光"})
+    else:
+        checks.append({"name": "brightness", "level": "pass", "value": q["brightness"],
+                       "message": f"亮度合适（{q['brightness']}）", "suggestion": ""})
+
+    s = TH["sharpness"]
+    if q["brightness"] < b["reject_low"]:
+        checks.append({"name": "sharpness", "level": "warn", "value": q["sharpness"],
+                       "message": f"画面过暗，清晰度无法可靠判断（{q['sharpness']}）",
+                       "suggestion": "先解决光线问题再重拍"})
+    elif q["sharpness"] < s["reject"]:
+        checks.append({"name": "sharpness", "level": "reject", "value": q["sharpness"],
+                       "message": f"画面模糊（清晰度 {q['sharpness']}）",
+                       "suggestion": "重新对焦，手机不要贴得太近"})
+    elif q["sharpness"] < s["warn"]:
+        checks.append({"name": "sharpness", "level": "warn", "value": q["sharpness"],
+                       "message": f"画面偏糊（清晰度 {q['sharpness']}）", "suggestion": "固定手机或使用三脚架"})
+    else:
+        checks.append({"name": "sharpness", "level": "pass", "value": q["sharpness"],
+                       "message": f"画面清晰（{q['sharpness']}）", "suggestion": ""})
+
+    short_side = min(w, h)
+    if short_side < TH["resolution"]["reject_min_side"]:
+        checks.append({"name": "resolution", "level": "reject", "value": short_side,
+                       "message": f"分辨率过低（短边 {short_side}px）",
+                       "suggestion": "用原相机拍，别用截图或压缩过的图"})
+    elif short_side < TH["resolution"]["warn_min_side"]:
+        checks.append({"name": "resolution", "level": "warn", "value": short_side,
+                       "message": f"分辨率偏低（短边 {short_side}px）", "suggestion": "推荐 720p 以上"})
+    else:
+        checks.append({"name": "resolution", "level": "pass", "value": short_side,
+                       "message": f"分辨率足够（短边 {short_side}px）", "suggestion": ""})
+
     if det is None:
         checks.append({"name": "person", "level": "reject", "value": False,
                        "message": "没有检测到人体", "suggestion": "让人站在画面中央，全身入镜"})

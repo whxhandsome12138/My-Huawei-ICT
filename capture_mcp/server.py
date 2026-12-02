@@ -15,6 +15,8 @@ kimore_eval 回答「这个人的动作偏离了多少」，本服务只回答
 ----
 - check_video_capture(path_or_url, sample_n)  视频采集质检
 - check_image_posture(path_or_url)            图片体态自查（二维投影读数）
+- dual_report(narrative, video_path_or_url, image_path_or_url, transcript, observations)
+                                              同一份数据 → 康复师版 + 居家版两份报告
 
 启动
 ----
@@ -36,11 +38,13 @@ from pydantic import Field
 from mcp.server.fastmcp import FastMCP
 
 import capture_core as cc
+import report_core as rc
 
 SERVER_NAME = "capture-quality-check"
 SCHEMA_VERSION = cc.SCHEMA_VERSION
 VIDEO_EXT = {".mp4", ".avi", ".mov", ".mkv", ".m4v", ".webm"}
 IMAGE_EXT = {".png", ".jpg", ".jpeg", ".bmp", ".webp"}
+AUDIO_EXT = {".wav", ".mp3", ".m4a", ".aac", ".ogg", ".flac"}
 
 mcp = FastMCP(
     SERVER_NAME,
@@ -329,6 +333,116 @@ def check_image_posture(path_or_url: str) -> dict:
         return _envelope(status, result, None, warnings)
     finally:
         _cleanup_download(path, origin)
+
+
+def _human_size(n: int) -> str:
+    for unit in ("B", "KB", "MB", "GB"):
+        if n < 1024 or unit == "GB":
+            return f"{n:.1f}{unit}" if unit != "B" else f"{n}B"
+        n /= 1024.0
+    return f"{n:.1f}GB"
+
+
+def _media_item(path: str, origin: dict, kind: str, sample_n: int) -> dict:
+    """把一次质检结果整理成 report_core 需要的素材条目。"""
+    if kind == "video":
+        result = cc.assess_video(path, sample_n=sample_n)
+        v = result["video"]
+        resolution = f"{v['width']}x{v['height']}"
+        duration = f"{v['duration_s']}s" if v.get("duration_s") is not None else None
+    else:
+        result = cc.assess_image(path)
+        v = result["image"]
+        resolution = f"{v['width']}x{v['height']}"
+        duration = None
+    result.update({
+        "label": origin.get("name") or Path(path).name,
+        "kind": result.get("kind") or kind,
+        "resolution": resolution,
+        "duration": duration,
+        "size_h": _human_size(os.path.getsize(path)),
+        "sha256": _sha256(path),
+    })
+    if origin.get("url"):
+        result["source_url"] = origin["url"]
+    return result
+
+
+@mcp.tool(
+    name="dual_report",
+    description=(
+        "根据用户给的素材（视频/照片，本机绝对路径或 http(s) 直链）和自述，"
+        "生成两份报告：一份给康复师（含实测读数、判定阈值、缺失项，可核查），"
+        "一份给居家训练者（同一批数字换成人话，结尾建议去正规康复师面诊）。"
+        "两份报告的数字由同一份数据派生，不会出现居家版有、康复师版没有的数字。"
+        "只做采集质量与现象描述，不产出运动学角度、评分或诊断。"
+    ),
+)
+def dual_report(
+    narrative: str = "",
+    video_path_or_url: str = "",
+    image_path_or_url: str = "",
+    transcript: str = "",
+    observations: Annotated[list[str] | None, Field(
+        description="视觉语言模型对画面的描述，原样引用，不参与判定")] = None,
+    sample_n: Annotated[int, Field(ge=4, le=40)] = 12,
+) -> dict:
+    media: list[dict] = []
+    warnings: list[str] = []
+    temps: list[tuple[str, dict]] = []
+
+    for raw, kind in ((video_path_or_url, "video"), (image_path_or_url, "image")):
+        if not raw or not raw.strip():
+            continue
+        path, err, origin = _resolve(raw)
+        if err:
+            return err
+        if origin.get("temp"):
+            temps.append((path, origin))
+        try:
+            ext = Path(path).suffix.lower()
+            allowed = VIDEO_EXT if kind == "video" else IMAGE_EXT
+            if ext not in allowed:
+                return _business_error(
+                    "UNSUPPORTED_FORMAT",
+                    f"{'视频' if kind == 'video' else '图片'}不支持格式 {ext or '(无扩展名)'}；"
+                    f"支持 {', '.join(sorted(allowed))}。",
+                )
+            try:
+                media.append(_media_item(path, origin, kind, sample_n))
+            except Exception as exc:  # noqa: BLE001
+                return _business_error(
+                    "DECODE_FAILED",
+                    f"{kind} 解码失败：{type(exc).__name__}: {exc}",
+                    retryable=True,
+                )
+        finally:
+            _cleanup_download(path, origin)
+
+    if not media and not (narrative or "").strip() and not (transcript or "").strip():
+        return _business_error(
+            "INVALID_ARGUMENT",
+            "至少要给一段自述或一个素材，否则没有任何可写进报告的内容。",
+            hint="传 narrative（自述原文）、transcript（语音转写），"
+                 "或 video_path_or_url / image_path_or_url。",
+        )
+
+    report = rc.build(
+        media=media,
+        observations=list(observations or []),
+        narrative=narrative or "",
+        thresholds=cc.TH,
+        transcript=transcript or "",
+    )
+    if not media:
+        warnings.append("本轮没有素材，报告里没有任何实测数据，只有自述。")
+    if not report["consistency"]["ok"]:
+        warnings.append(
+            "居家版出现了康复师版没有的数字："
+            + ", ".join(report["consistency"]["layperson_only_numbers"])
+        )
+    status = {"pass": "ok", "warn": "partial", "reject": "rejected"}.get(report["overall"], "partial")
+    return _envelope(status, report, None, warnings)
 
 
 def main() -> None:

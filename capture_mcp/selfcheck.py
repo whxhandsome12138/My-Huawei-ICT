@@ -65,6 +65,16 @@ async def run_tools(port: int, media_base: str) -> dict:
             out["url_scheme"] = await call("check_video_capture", {"path_or_url": "ftp://example.com/a.mp4"})
             out["url_badext"] = await call("check_video_capture", {"path_or_url": f"{out['_media_base']}/server.py"})
             out["img_url_ok"] = await call("check_image_posture", {"path_or_url": f"{out['_media_base']}/synth_good.mp4"})
+
+            # 双份报告（v1.2 新增）：同一份数据 → 康复师版 + 居家版
+            out["rep_video"] = await call("dual_report", {
+                "narrative": "我腰疼，往左边弯的时候更明显，每天练两次。",
+                "video_path_or_url": f"{out['_media_base']}/synth_good.mp4",
+                "observations": ["画面中是一个合成的测试图形。"],
+            })
+            out["rep_empty"] = await call("dual_report", {})
+            out["rep_narrative_only"] = await call("dual_report", {"narrative": "我最近腰不舒服。"})
+            out["rep_badmedia"] = await call("dual_report", {"video_path_or_url": r"C:\definitely\not\here.mp4"})
     return out
 
 
@@ -140,8 +150,9 @@ def main() -> int:
 
         res = asyncio.run(run_tools(args.port, media_base))
         print("工具：" + ", ".join(res["tools"]))
-        check("工具清单 = 两个",
-              res["tools"] == ["check_image_posture", "check_video_capture"], str(res["tools"]))
+        check("工具清单 = 三个",
+              res["tools"] == ["check_image_posture", "check_video_capture", "dual_report"],
+              str(res["tools"]))
 
         good = res["good_ok"]
         check("正常素材：信封完整",
@@ -206,6 +217,47 @@ def main() -> int:
         import tempfile as _tf
         leftover = glob.glob(os.path.join(_tf.gettempdir(), "capture_mcp_dl", "*"))
         check("下载的临时文件已清理", len(leftover) == 0, f"残留 {len(leftover)} 个")
+
+        # 双份报告（v1.2 新增）
+        rep = res["rep_video"]
+        rdata = rep.get("data") or {}
+        check("双报告：信封 status 与 verdict 一致",
+              rep.get("status") in ("ok", "partial", "rejected") and rdata.get("kind") == "dual_report",
+              str(rep.get("status")))
+        check("双报告：两份都在，且都非空",
+              len((rdata.get("clinician") or {}).get("markdown", "")) > 200
+              and len((rdata.get("layperson") or {}).get("markdown", "")) > 200,
+              f"clin={len((rdata.get('clinician') or {}).get('markdown',''))} "
+              f"lay={len((rdata.get('layperson') or {}).get('markdown',''))}")
+        check("双报告：康复师版含实测读数与阈值表",
+              "采集质量逐项判定" in (rdata.get("clinician") or {}).get("markdown", "")
+              and "判定阈值" in (rdata.get("clinician") or {}).get("markdown", ""))
+        check("双报告：康复师版引用自述原文",
+              "我腰疼" in (rdata.get("clinician") or {}).get("markdown", ""))
+        check("双报告：模型观察标注为非判定",
+              "未参与任何判定" in (rdata.get("clinician") or {}).get("markdown", ""))
+        lay_md = (rdata.get("layperson") or {}).get("markdown", "")
+        check("双报告：居家版结尾指向正规康复师面诊",
+              "正规康复师" in lay_md and "面诊" in lay_md)
+        check("双报告：居家版不出现专业黑话",
+              not any(w in lay_md for w in ("参照中位数", "质量位", "pass", "partial",
+                                            "excursion", "额状面", "峰值倾角")),
+              lay_md[:0] or "")
+        check("双报告：一致性校验通过（居家版无独有数字）",
+              rdata.get("consistency", {}).get("ok") is True,
+              str(rdata.get("consistency", {}).get("layperson_only_numbers")))
+        check("双报告：居家版逐项映射到人话（不含原始条目名）",
+              "brightness" not in lay_md and "pose_coverage" not in lay_md)
+
+        check("双报告：无参数 → INVALID_ARGUMENT",
+              res["rep_empty"].get("error", {}).get("code") == "INVALID_ARGUMENT")
+        rn = res["rep_narrative_only"]
+        check("双报告：只有自述也能出（无实测数据时明确标注）",
+              rn.get("status") in ("ok", "partial")
+              and "没有任何可核查的实测数据" in ((rn.get("data") or {}).get("clinician") or {}).get("markdown", "")
+              and bool(rn.get("warnings")))
+        check("双报告：素材不存在 → FILE_NOT_FOUND（不静默降级成纯文本报告）",
+              res["rep_badmedia"].get("error", {}).get("code") == "FILE_NOT_FOUND")
 
         print(f"\n结果：PASS {len(PASS)} / FAIL {len(FAIL)}")
         if FAIL:
