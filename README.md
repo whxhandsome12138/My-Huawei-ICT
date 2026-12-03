@@ -61,6 +61,17 @@
 和 Kinect 的三维骨架不是一回事，这个边界在 `capture_core.py` 的 `DISCLAIMER` 里写死了，
 提示词和技能里也各写了一遍。
 
+自己拍素材怎么造成功/失败用例、拍完怎么打分、阈值改了怎么确认没改坏，
+见 [`docs/CAPTURE_TEST_GUIDE.md`](docs/CAPTURE_TEST_GUIDE.md)；配套两条命令：
+
+```bash
+# 给一批照片/视频打分，并打印每条该怎么重拍
+.venv/Scripts/python.exe tools/score_media.py media_share/
+
+# 黄金回归集：12 条素材，--record 重录并打印「改了阈值，哪些结论变了」
+.venv/Scripts/python.exe tools/capture_regression.py
+```
+
 ### 双份报告：一次输入，两个读者
 
 `dual_report` 是采集质检的第三个工具。用户给素材（视频/照片，路径或网址）加一句自述，
