@@ -65,12 +65,10 @@
 | 机位 | 手机竖屏，固定，镜头与胸口同高，正前方 2.5–3 米 |
 | 文件 | `.mp4`，直接拷进 `media_share/` |
 
-拍完跑一次打分，确认 7 项全 pass：
+拍完跑一次打分，确认 7 项全 pass（命令在仓库根目录下执行）：
 
 ```powershell
-E:\study\3u\ICT\test\My-Huawei-ICT\capture_mcp\.venv\Scripts\python.exe `
-  F:\deepseek-harness\华为ICT\tools\score_media.py `
-  E:\study\3u\ICT\test\My-Huawei-ICT\media_share\我的视频.mp4
+capture_mcp\.venv\Scripts\python.exe tools\score_media.py media_share\我的视频.mp4
 ```
 
 合格的样子（参考 `pose_good.mp4`）：`pass`，brightness 170.51 / sharpness 38.0 /
@@ -122,9 +120,7 @@ resolution 900（短边），并且会额外给出二维体态读数（肩线倾
 
 ```powershell
 # 一次性给整个目录打分，并打印每条该怎么改
-E:\study\3u\ICT\test\My-Huawei-ICT\capture_mcp\.venv\Scripts\python.exe `
-  F:\deepseek-harness\华为ICT\tools\score_media.py `
-  "E:\study\3u\ICT\test\My-Huawei-ICT\media_share" --json F:\temp\scores.json
+capture_mcp\.venv\Scripts\python.exe tools\score_media.py media_share --json scores.json
 ```
 
 输出形如：
@@ -155,14 +151,14 @@ selfie_back_test.jpg       warn       94.94    22.0       -      -      -      -
 3. 重录黄金值：
 
    ```powershell
-   ...\.venv\Scripts\python.exe F:\deepseek-harness\华为ICT\tools\capture_regression.py --record
+   capture_mcp\.venv\Scripts\python.exe tools\capture_regression.py --record
    ```
 
    它会打印**与旧 golden 的差异**，只把变了的 case 标出来。
 4. 校验：
 
    ```powershell
-   ...\.venv\Scripts\python.exe F:\deepseek-harness\华为ICT\tools\capture_regression.py
+   capture_mcp\.venv\Scripts\python.exe tools\capture_regression.py
    ```
 
    期望 `通过 N / 不符 0`。当前 12 条全过。
@@ -253,26 +249,31 @@ S5 产出候选条目 → 人工审 → 改 skills/*/SKILL.md 或 agent/system-p
 
 ## 5. 一页速查
 
+在仓库根目录下执行（`capture_mcp\.venv` 里才有 cv2 / mediapipe）：
+
 ```powershell
-$R = "E:\study\3u\ICT\test\My-Huawei-ICT"
-$PY = "$R\capture_mcp\.venv\Scripts\python.exe"
 $env:GLOG_minloglevel = "3"          # 压掉 mediapipe 的 INFO 噪音
+$PY = "capture_mcp\.venv\Scripts\python.exe"
 
 # 1) 给素材打分（照片/视频都吃，也吃 http 直链）
-& $PY F:\deepseek-harness\华为ICT\tools\score_media.py "$R\media_share"
+& $PY tools\score_media.py media_share
 
 # 2) 采集质检自检（56 条断言）
-& $PY "$R\capture_mcp\selfcheck.py" --port 9712
+& $PY capture_mcp\selfcheck.py --port 9712
 
 # 3) 黄金回归集（12 条素材）
-& $PY F:\deepseek-harness\华为ICT\tools\capture_regression.py
+& $PY tools\capture_regression.py
 
 # 4) 阈值改动的影响面（重录 golden 并打印差异）
-& $PY F:\deepseek-harness\华为ICT\tools\capture_regression.py --record
+& $PY tools\capture_regression.py --record
 
 # 5) 本体进化（生成 v2 并校验）
-& $PY F:\deepseek-harness\华为ICT\tools\evolve_ontology.py
-& $PY F:\deepseek-harness\华为ICT\tools\evolve_ontology.py --check
+& $PY tools\evolve_ontology.py
+& $PY tools\evolve_ontology.py --check
 ```
+
+> 第 5 步的 `evolve_ontology.py` 需要 rdflib + pyshacl，`capture_mcp\.venv` 里没有；
+> 用 `mcp_server\.venv\Scripts\python.exe` 跑（`mcp_server\requirements.txt` 里没有
+> 这两个包，需 `pip install rdflib pyshacl`，CI 的 ontology job 也是这么装的）。
 
 **拍摄口诀**：手机固定、光在正面、全身入镜、衣服贴身、720p 以上、10–20 秒、别截图别转发。
