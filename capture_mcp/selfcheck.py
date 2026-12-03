@@ -35,11 +35,13 @@ def check(name: str, cond: bool, detail: str = "", fail_only: bool = False) -> N
     print(f"{'PASS' if cond else 'FAIL'}  {name}{('  ' + detail) if show else ''}")
 
 
-async def run_tools(port: int, media_base: str) -> dict:
+async def run_tools(port: int, media_base: str, late_entry: Path | None = None) -> dict:
     from mcp import ClientSession
     from mcp.client.sse import sse_client
 
     out: dict[str, object] = {"_media_base": media_base}
+    if late_entry is not None:
+        out["_late_entry"] = late_entry
     url = f"http://127.0.0.1:{port}/sse"
     async with sse_client(url) as (read, write):
         async with ClientSession(read, write) as session:
@@ -60,6 +62,9 @@ async def run_tools(port: int, media_base: str) -> dict:
             out["dark"] = await call("check_video_capture", {"path_or_url": str(SAMPLES / "synth_dark.mp4")})
             out["blur"] = await call("check_video_capture", {"path_or_url": str(SAMPLES / "synth_blur.mp4")})
             out["tiny"] = await call("check_video_capture", {"path_or_url": str(SAMPLES / "synth_tiny.mp4")})
+            if out.get("_late_entry"):
+                out["late_entry"] = await call("check_video_capture",
+                                               {"path_or_url": str(out["_late_entry"])})
             out["missing"] = await call("check_video_capture", {"path_or_url": r"C:\definitely\not\here.mp4"})
             out["relative"] = await call("check_video_capture", {"path_or_url": "demo.mp4"})
             out["traversal"] = await call("check_video_capture", {"path_or_url": r"C:\a\..\b\c.mp4"})
@@ -125,6 +130,48 @@ def ensure_samples() -> None:
         raise SystemExit(f"合成后仍缺：{', '.join(still)}")
 
 
+def ensure_late_entry() -> Path | None:
+    """构造「受试者中途才走进画面」的素材，专门压 det[0] is None 这条崩溃路径。
+
+    为什么必须专测：assess_video 早期用 det[0].keys() 取关节名，若第 1 个采样帧
+    没检测到人（镜头先对着空墙、人再入镜，实拍里非常常见），det[0] 是 None，
+    整段素材会抛 AttributeError，被 server 包装成 DECODE_FAILED 报「解码失败」，
+    用户会以为文件坏了。合成素材（synth_*）全程无人，测不到这条路径。
+    """
+    src = HERE.parent / "media_share" / "pose_good.mp4"
+    dst = SAMPLES / "late_entry.mp4"
+    if dst.exists():
+        return dst
+    if not src.exists():
+        return None
+    import cv2
+    import numpy as np
+
+    cap = cv2.VideoCapture(str(src))
+    if not cap.isOpened():
+        return None
+    w = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
+    h = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
+    fps = cap.get(cv2.CAP_PROP_FPS) or 25.0
+    frames = []
+    while True:
+        ok, f = cap.read()
+        if not ok:
+            break
+        frames.append(f)
+    cap.release()
+    if not frames:
+        return None
+
+    blank = np.full((h, w, 3), 150, dtype=np.uint8)
+    n_blank = int(len(frames) * 0.55)
+    vw = cv2.VideoWriter(str(dst), cv2.VideoWriter_fourcc(*"mp4v"), fps, (w, h))
+    for f in [blank.copy() for _ in range(n_blank)] + frames:
+        vw.write(f)
+    vw.release()
+    return dst if dst.exists() else None
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--port", type=int, default=9702)
@@ -132,6 +179,7 @@ def main() -> int:
     args = ap.parse_args()
 
     ensure_samples()
+    late_entry = ensure_late_entry()
 
     py = sys.executable
 
@@ -168,7 +216,7 @@ def main() -> int:
             return 2
         time.sleep(1.0)
 
-        res = asyncio.run(run_tools(args.port, media_base))
+        res = asyncio.run(run_tools(args.port, media_base, late_entry))
         print("工具：" + ", ".join(res["tools"]))
         check("工具清单 = 三个",
               res["tools"] == ["check_image_posture", "check_video_capture", "dual_report"],
@@ -199,6 +247,23 @@ def main() -> int:
 
         tiny = res["tiny"]
         check("低分辨率素材：分辨率 reject", level_of(tiny, "resolution") == "reject")
+
+        # 回归：第 1 个采样帧没检测到人（受试者中途入镜）不该整段崩成 DECODE_FAILED。
+        # 旧代码在 assess_video 里用 det[0].keys()，det[0] 为 None 时抛 AttributeError，
+        # 被 server 包成 DECODE_FAILED「视频解码失败」，用户会以为文件坏了。
+        late = res.get("late_entry")
+        if late is None:
+            check("中途入镜：素材可构造", False, "media_share/pose_good.mp4 缺失，跳过")
+        else:
+            check("中途入镜：不报解码失败",
+                  late.get("status") in ("ok", "partial", "rejected")
+                  and not (late.get("error") or {}).get("code"),
+                  f"status={late.get('status')} error={(late.get('error') or {}).get('code')}",
+                  fail_only=True)
+            check("中途入镜：姿态覆盖按实际可见比例算，不是 0 或 1",
+                  0.0 < float((late.get("data") or {}).get("metrics", {})
+                              .get("pose_coverage") or 0.0) < 1.0,
+                  str((late.get("data") or {}).get("metrics", {}).get("pose_coverage")))
 
         check("文件不存在 → FILE_NOT_FOUND",
               res["missing"]["error"]["code"] == "FILE_NOT_FOUND")

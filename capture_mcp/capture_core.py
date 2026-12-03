@@ -190,7 +190,10 @@ def assess_video(path: str | os.PathLike, sample_n: int = 12) -> dict[str, Any]:
     if hit:
         ratios = []
         for d in hit:
-            ys = [d[k][1] for k in det[0].keys() if d[k][2] >= 0.5]
+            # 用 d 自己的键，不能用 det[0]：受试者中途才走进画面时，
+            # 第 1 个采样帧可能没检测到人（det[0] 为 None），
+            # 旧写法在这里抛 AttributeError，整段素材直接报解码失败。
+            ys = [d[k][1] for k in d.keys() if d[k][2] >= 0.5]
             if ys:
                 ratios.append((max(ys) - min(ys)) / info["height"])
         ratio = round(float(np.median(ratios)), 3) if ratios else None

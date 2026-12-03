@@ -1,0 +1,265 @@
+{
+  "version": "1.0",
+  "captured_at": "2026-12-03",
+  "note": "expect 只断言 verdict 与失败项；observed_metrics 仅供参考，不参与断言。",
+  "cases": [
+    {
+      "id": "img_pass_stand",
+      "kind": "image",
+      "path": "media_share/pose_stand.jpg",
+      "tier": "local",
+      "why": "标准站姿照：四项全过，且给出二维体态读数",
+      "expect": {
+        "verdict": "pass",
+        "failed": []
+      },
+      "observed_metrics": {
+        "brightness": 177.41,
+        "contrast": 57.64,
+        "sharpness": 47.0,
+        "sharpness_var": 55.01
+      }
+    },
+    {
+      "id": "img_warn_person",
+      "kind": "image",
+      "path": "media_share/selfie_test.jpg",
+      "tier": "local",
+      "why": "自拍：肩髋关键点不够清晰 → person 降级为 warn",
+      "expect": {
+        "verdict": "warn",
+        "failed": [
+          "person"
+        ]
+      },
+      "observed_metrics": {
+        "brightness": 127.59,
+        "contrast": 54.76,
+        "sharpness": 90.0,
+        "sharpness_var": 164.5
+      }
+    },
+    {
+      "id": "img_warn_sharp",
+      "kind": "image",
+      "path": "media_share/selfie_back_test.jpg",
+      "tier": "local",
+      "why": "自拍：清晰度 22 落在 8–25 → sharpness warn",
+      "expect": {
+        "verdict": "warn",
+        "failed": [
+          "sharpness"
+        ]
+      },
+      "observed_metrics": {
+        "brightness": 94.94,
+        "contrast": 76.35,
+        "sharpness": 22.0,
+        "sharpness_var": 23.0
+      }
+    },
+    {
+      "id": "img_reject_frame0",
+      "kind": "image",
+      "path": "capture_mcp/samples/frame0.png",
+      "tier": "tracked",
+      "why": "截图压缩：亮度/清晰度/分辨率/人体 四项全 reject",
+      "expect": {
+        "verdict": "reject",
+        "failed": [
+          "brightness",
+          "person",
+          "resolution",
+          "sharpness"
+        ]
+      },
+      "observed_metrics": {
+        "brightness": 33.95,
+        "contrast": 27.66,
+        "sharpness": 56.0,
+        "sharpness_var": 67.02
+      }
+    },
+    {
+      "id": "vid_pass_pose",
+      "kind": "video",
+      "path": "media_share/pose_good.mp4",
+      "tier": "local",
+      "why": "标准全身视频：七项全过（coverage 1.0 / ratio 0.573）",
+      "expect": {
+        "verdict": "pass",
+        "failed": []
+      },
+      "observed_metrics": {
+        "brightness": 170.51,
+        "sharpness": 38.0,
+        "stability": 0.0005,
+        "pose_coverage": 1.0,
+        "frame_height_ratio": 0.573,
+        "frames_sampled": 12
+      }
+    },
+    {
+      "id": "vid_reject_uu",
+      "kind": "video",
+      "path": "capture_mcp/samples/uu.mp4",
+      "tier": "local",
+      "why": "真实坏素材：过暗 + 抖动 + 人只出现 1/3 + 分辨率低 + 太短",
+      "expect": {
+        "verdict": "reject",
+        "failed": [
+          "brightness",
+          "duration",
+          "framing",
+          "pose_coverage",
+          "resolution",
+          "stability"
+        ]
+      },
+      "observed_metrics": {
+        "brightness": 47.77,
+        "sharpness": 92.0,
+        "stability": 0.1618,
+        "pose_coverage": 0.333,
+        "frame_height_ratio": 0.496,
+        "frames_sampled": 12
+      }
+    },
+    {
+      "id": "vid_reject_dark",
+      "kind": "video",
+      "path": "capture_mcp/samples/synth_dark.mp4",
+      "tier": "regenerable",
+      "why": "过暗（亮度 26.61 < 40）",
+      "expect": {
+        "verdict": "reject",
+        "failed": [
+          "brightness",
+          "framing",
+          "pose_coverage",
+          "sharpness"
+        ]
+      },
+      "observed_metrics": {
+        "brightness": 26.61,
+        "sharpness": 6.0,
+        "stability": 0.0,
+        "pose_coverage": 0.0,
+        "frame_height_ratio": null,
+        "frames_sampled": 12
+      }
+    },
+    {
+      "id": "vid_reject_blur",
+      "kind": "video",
+      "path": "capture_mcp/samples/synth_blur.mp4",
+      "tier": "regenerable",
+      "why": "模糊（清晰度 4.0 < 8）",
+      "expect": {
+        "verdict": "reject",
+        "failed": [
+          "framing",
+          "pose_coverage",
+          "sharpness"
+        ]
+      },
+      "observed_metrics": {
+        "brightness": 158.77,
+        "sharpness": 4.0,
+        "stability": 0.0,
+        "pose_coverage": 0.0,
+        "frame_height_ratio": null,
+        "frames_sampled": 12
+      }
+    },
+    {
+      "id": "vid_reject_tiny",
+      "kind": "video",
+      "path": "capture_mcp/samples/synth_tiny.mp4",
+      "tier": "regenerable",
+      "why": "低分辨率（短边 320 < 360）",
+      "expect": {
+        "verdict": "reject",
+        "failed": [
+          "framing",
+          "pose_coverage",
+          "resolution",
+          "sharpness"
+        ]
+      },
+      "observed_metrics": {
+        "brightness": 158.73,
+        "sharpness": 19.0,
+        "stability": 0.0,
+        "pose_coverage": 0.0,
+        "frame_height_ratio": null,
+        "frames_sampled": 12
+      }
+    },
+    {
+      "id": "vid_reject_noperson",
+      "kind": "video",
+      "path": "capture_mcp/samples/synth_good.mp4",
+      "tier": "regenerable",
+      "why": "画面里没有真人（coverage 0.0）",
+      "expect": {
+        "verdict": "reject",
+        "failed": [
+          "framing",
+          "pose_coverage"
+        ]
+      },
+      "observed_metrics": {
+        "brightness": 158.72,
+        "sharpness": 34.0,
+        "stability": 0.0,
+        "pose_coverage": 0.0,
+        "frame_height_ratio": null,
+        "frames_sampled": 12
+      }
+    },
+    {
+      "id": "vid_reject_shaky",
+      "kind": "video",
+      "path": "capture_mcp/samples/synth_shaky.mp4",
+      "tier": "regenerable",
+      "why": "合成抖动幅度不够（stability 0.0268 仍 pass），只靠无人体 reject —— 说明合成素材测不出稳定性",
+      "expect": {
+        "verdict": "reject",
+        "failed": [
+          "framing",
+          "pose_coverage"
+        ]
+      },
+      "observed_metrics": {
+        "brightness": 155.03,
+        "sharpness": 84.5,
+        "stability": 0.0268,
+        "pose_coverage": 0.0,
+        "frame_height_ratio": null,
+        "frames_sampled": 12
+      }
+    },
+    {
+      "id": "vid_late_entry",
+      "kind": "video",
+      "path": "capture_mcp/regression/_derived/vid_late_entry.mp4",
+      "tier": "derived",
+      "why": "前 55% 空墙、后人入镜：第 1 个采样帧 det[0] 为 None，旧代码在这里 AttributeError 崩溃，修复后应给出 warn",
+      "expect": {
+        "verdict": "warn",
+        "failed": [
+          "pose_coverage"
+        ]
+      },
+      "observed_metrics": {
+        "brightness": 168.63,
+        "sharpness": 37.0,
+        "stability": 0.0183,
+        "pose_coverage": 0.667,
+        "frame_height_ratio": 0.599,
+        "frames_sampled": 12
+      }
+    }
+  ]
+}

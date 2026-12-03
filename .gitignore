@@ -59,6 +59,8 @@ capture_mcp/samples/*.avi
 capture_mcp/selftest_out/
 capture_mcp/*.log
 capture_mcp/_probe_sharpness.py
+# 回归集：golden.json 要进仓库（它是断言本身），派生的对比视频不进
+capture_mcp/regression/_derived/
 
 # 媒体共享目录：给多模态工具（analyze_image/analyze_video）按 URL 取素材用，
 # 放的是用户自己的照片和视频，属于本地数据，不进仓库。
