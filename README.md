@@ -45,6 +45,7 @@
 | [`ontology/`](ontology/) | 本体 `ontology.ttl` + 特征实例 + SHACL 约束，管「不许说什么」 | 关心可解释性与合规的人 |
 | [`skills/`](skills/) | 6 个 Nexent 技能（S1–S6），管「应该怎么说」 | 用 Nexent 搭智能体的人 |
 | [`docs/`](docs/) | 溯源表、数据说明、评测报告、三分钟讲稿、排障 | 想核对数字或自己跑一遍的人 |
+| [`docs/figures/`](docs/figures/) | 21 张成品配图（架构、本体、进化影响面、平台截图），配 [`docs/A_配图清单与文档大纲.md`](docs/A_配图清单与文档大纲.md) 逐图说明用在哪 | 写文档、做答辩 PPT 的人 |
 
 ### 采集质检是干什么的
 

@@ -1,0 +1,647 @@
+{
+  "zip": "E:\\study\\3u\\ICT\\reference\\archive.zip",
+  "files": 1983,
+  "subjects": 78,
+  "groups": {
+    "Expert": 17,
+    "NotExpert": 27,
+    "BackPain": 8,
+    "Parkinson": 16,
+    "Stroke": 10
+  },
+  "label_subjects": 78,
+  "supp_subjects": 78,
+  "segments": 398,
+  "missing_exercise_scores": 7,
+  "frames": {
+    "min": 7,
+    "median": 681,
+    "max": 2487,
+    "lt100": 2
+  },
+  "overall": {
+    "TS": {
+      "n": 383,
+      "min": 10,
+      "max": 50,
+      "mean": 37.46,
+      "median": 40
+    },
+    "PO": {
+      "n": 383,
+      "min": 0.01,
+      "max": 15,
+      "mean": 11.04,
+      "median": 12
+    },
+    "CF": {
+      "n": 383,
+      "min": 7,
+      "max": 35,
+      "mean": 26.41,
+      "median": 27.36
+    }
+  },
+  "by_group": {
+    "Expert": {
+      "subjects": 17,
+      "exercises": {
+        "Ex1": {
+          "TS": {
+            "n": 16,
+            "min": 42.67,
+            "max": 50,
+            "mean": 47.62,
+            "median": 48.33
+          },
+          "PO": {
+            "n": 16,
+            "min": 13.33,
+            "max": 15,
+            "mean": 14.71,
+            "median": 15.0
+          },
+          "CF": {
+            "n": 16,
+            "min": 29,
+            "max": 35,
+            "mean": 32.92,
+            "median": 33.5
+          }
+        },
+        "Ex2": {
+          "TS": {
+            "n": 15,
+            "min": 35,
+            "max": 49.67,
+            "mean": 43.22,
+            "median": 44
+          },
+          "PO": {
+            "n": 15,
+            "min": 8,
+            "max": 14.67,
+            "mean": 12.64,
+            "median": 13.67
+          },
+          "CF": {
+            "n": 15,
+            "min": 23.33,
+            "max": 35,
+            "mean": 30.58,
+            "median": 30.67
+          }
+        },
+        "Ex3": {
+          "TS": {
+            "n": 16,
+            "min": 38.67,
+            "max": 50,
+            "mean": 46.52,
+            "median": 47.17
+          },
+          "PO": {
+            "n": 16,
+            "min": 12,
+            "max": 15,
+            "mean": 14.19,
+            "median": 14.33
+          },
+          "CF": {
+            "n": 16,
+            "min": 26.33,
+            "max": 35,
+            "mean": 32.33,
+            "median": 33.0
+          }
+        },
+        "Ex4": {
+          "TS": {
+            "n": 16,
+            "min": 32.33,
+            "max": 50,
+            "mean": 42.31,
+            "median": 42.67
+          },
+          "PO": {
+            "n": 16,
+            "min": 8.33,
+            "max": 15,
+            "mean": 11.6,
+            "median": 11.5
+          },
+          "CF": {
+            "n": 16,
+            "min": 23.67,
+            "max": 35,
+            "mean": 30.71,
+            "median": 31.5
+          }
+        },
+        "Ex5": {
+          "TS": {
+            "n": 16,
+            "min": 25,
+            "max": 48.33,
+            "mean": 41.04,
+            "median": 42.83
+          },
+          "PO": {
+            "n": 16,
+            "min": 10,
+            "max": 15,
+            "mean": 13.1,
+            "median": 12.83
+          },
+          "CF": {
+            "n": 16,
+            "min": 15,
+            "max": 33.33,
+            "mean": 27.85,
+            "median": 29.0
+          }
+        }
+      }
+    },
+    "NotExpert": {
+      "subjects": 27,
+      "exercises": {
+        "Ex1": {
+          "TS": {
+            "n": 27,
+            "min": 34,
+            "max": 50,
+            "mean": 44.36,
+            "median": 45
+          },
+          "PO": {
+            "n": 27,
+            "min": 7,
+            "max": 15,
+            "mean": 13.79,
+            "median": 14.33
+          },
+          "CF": {
+            "n": 27,
+            "min": 25,
+            "max": 35,
+            "mean": 30.57,
+            "median": 31
+          }
+        },
+        "Ex2": {
+          "TS": {
+            "n": 27,
+            "min": 23,
+            "max": 50,
+            "mean": 41.48,
+            "median": 43
+          },
+          "PO": {
+            "n": 27,
+            "min": 3,
+            "max": 15,
+            "mean": 12.3,
+            "median": 14
+          },
+          "CF": {
+            "n": 27,
+            "min": 19.67,
+            "max": 35,
+            "mean": 29.19,
+            "median": 31
+          }
+        },
+        "Ex3": {
+          "TS": {
+            "n": 27,
+            "min": 30,
+            "max": 50,
+            "mean": 43.57,
+            "median": 45
+          },
+          "PO": {
+            "n": 27,
+            "min": 9.67,
+            "max": 15,
+            "mean": 13.86,
+            "median": 14.33
+          },
+          "CF": {
+            "n": 27,
+            "min": 19,
+            "max": 35,
+            "mean": 29.7,
+            "median": 31
+          }
+        },
+        "Ex4": {
+          "TS": {
+            "n": 27,
+            "min": 26,
+            "max": 50,
+            "mean": 38.83,
+            "median": 39
+          },
+          "PO": {
+            "n": 27,
+            "min": 3,
+            "max": 15,
+            "mean": 10.3,
+            "median": 12
+          },
+          "CF": {
+            "n": 27,
+            "min": 22.33,
+            "max": 35,
+            "mean": 28.53,
+            "median": 29
+          }
+        },
+        "Ex5": {
+          "TS": {
+            "n": 27,
+            "min": 19.67,
+            "max": 50,
+            "mean": 41.93,
+            "median": 45
+          },
+          "PO": {
+            "n": 27,
+            "min": 9,
+            "max": 15,
+            "mean": 13.51,
+            "median": 14
+          },
+          "CF": {
+            "n": 27,
+            "min": 10.67,
+            "max": 35,
+            "mean": 28.42,
+            "median": 31
+          }
+        }
+      }
+    },
+    "BackPain": {
+      "subjects": 8,
+      "exercises": {
+        "Ex1": {
+          "TS": {
+            "n": 8,
+            "min": 28.21,
+            "max": 45.33,
+            "mean": 39.36,
+            "median": 40.67
+          },
+          "PO": {
+            "n": 8,
+            "min": 7.78,
+            "max": 15,
+            "mean": 11.81,
+            "median": 12.5
+          },
+          "CF": {
+            "n": 8,
+            "min": 18.82,
+            "max": 32.33,
+            "mean": 27.55,
+            "median": 28.0
+          }
+        },
+        "Ex2": {
+          "TS": {
+            "n": 8,
+            "min": 16,
+            "max": 50,
+            "mean": 37.86,
+            "median": 40.0
+          },
+          "PO": {
+            "n": 8,
+            "min": 5,
+            "max": 15,
+            "mean": 11.81,
+            "median": 12.21
+          },
+          "CF": {
+            "n": 8,
+            "min": 11,
+            "max": 35,
+            "mean": 26.05,
+            "median": 27.17
+          }
+        },
+        "Ex3": {
+          "TS": {
+            "n": 8,
+            "min": 25.18,
+            "max": 45.67,
+            "mean": 35.98,
+            "median": 36.67
+          },
+          "PO": {
+            "n": 8,
+            "min": 0.43,
+            "max": 15,
+            "mean": 9.64,
+            "median": 10.33
+          },
+          "CF": {
+            "n": 8,
+            "min": 17,
+            "max": 32.67,
+            "mean": 26.35,
+            "median": 27.0
+          }
+        },
+        "Ex4": {
+          "TS": {
+            "n": 7,
+            "min": 23,
+            "max": 42.33,
+            "mean": 33.77,
+            "median": 36.26
+          },
+          "PO": {
+            "n": 7,
+            "min": 3,
+            "max": 12,
+            "mean": 8.84,
+            "median": 10.33
+          },
+          "CF": {
+            "n": 7,
+            "min": 19,
+            "max": 30.33,
+            "mean": 24.93,
+            "median": 24.26
+          }
+        },
+        "Ex5": {
+          "TS": {
+            "n": 8,
+            "min": 16.25,
+            "max": 43.33,
+            "mean": 32.09,
+            "median": 34.06
+          },
+          "PO": {
+            "n": 8,
+            "min": 0.01,
+            "max": 13,
+            "mean": 7.61,
+            "median": 8.83
+          },
+          "CF": {
+            "n": 8,
+            "min": 16.24,
+            "max": 31,
+            "mean": 24.47,
+            "median": 24.67
+          }
+        }
+      }
+    },
+    "Stroke": {
+      "subjects": 10,
+      "exercises": {
+        "Ex1": {
+          "TS": {
+            "n": 10,
+            "min": 26,
+            "max": 44,
+            "mean": 32.5,
+            "median": 33.28
+          },
+          "PO": {
+            "n": 10,
+            "min": 3,
+            "max": 15,
+            "mean": 8.47,
+            "median": 8.0
+          },
+          "CF": {
+            "n": 10,
+            "min": 20,
+            "max": 30.0,
+            "mean": 24.03,
+            "median": 23.83
+          }
+        },
+        "Ex2": {
+          "TS": {
+            "n": 10,
+            "min": 17.67,
+            "max": 40.27,
+            "mean": 24.3,
+            "median": 23.67
+          },
+          "PO": {
+            "n": 10,
+            "min": 3,
+            "max": 14.3,
+            "mean": 6.86,
+            "median": 6.63
+          },
+          "CF": {
+            "n": 10,
+            "min": 13.33,
+            "max": 25.97,
+            "mean": 17.45,
+            "median": 17.0
+          }
+        },
+        "Ex3": {
+          "TS": {
+            "n": 10,
+            "min": 26,
+            "max": 42,
+            "mean": 33.82,
+            "median": 34.07
+          },
+          "PO": {
+            "n": 10,
+            "min": 6,
+            "max": 15,
+            "mean": 10.32,
+            "median": 10.5
+          },
+          "CF": {
+            "n": 10,
+            "min": 20,
+            "max": 31,
+            "mean": 23.5,
+            "median": 21.74
+          }
+        },
+        "Ex4": {
+          "TS": {
+            "n": 10,
+            "min": 17.33,
+            "max": 39.86,
+            "mean": 27.18,
+            "median": 25.67
+          },
+          "PO": {
+            "n": 10,
+            "min": 3,
+            "max": 11.23,
+            "mean": 7.07,
+            "median": 7.67
+          },
+          "CF": {
+            "n": 10,
+            "min": 14.33,
+            "max": 29.7,
+            "mean": 20.1,
+            "median": 19.5
+          }
+        },
+        "Ex5": {
+          "TS": {
+            "n": 10,
+            "min": 19.67,
+            "max": 35.78,
+            "mean": 28.87,
+            "median": 29.14
+          },
+          "PO": {
+            "n": 10,
+            "min": 2.61,
+            "max": 12,
+            "mean": 8.09,
+            "median": 7.83
+          },
+          "CF": {
+            "n": 10,
+            "min": 11,
+            "max": 30.87,
+            "mean": 20.79,
+            "median": 21.17
+          }
+        }
+      }
+    },
+    "Parkinson": {
+      "subjects": 16,
+      "exercises": {
+        "Ex1": {
+          "TS": {
+            "n": 16,
+            "min": 14,
+            "max": 50,
+            "mean": 33.62,
+            "median": 34.99
+          },
+          "PO": {
+            "n": 16,
+            "min": 5.67,
+            "max": 15,
+            "mean": 10.89,
+            "median": 11.0
+          },
+          "CF": {
+            "n": 16,
+            "min": 7,
+            "max": 35,
+            "mean": 22.74,
+            "median": 23.17
+          }
+        },
+        "Ex2": {
+          "TS": {
+            "n": 16,
+            "min": 10,
+            "max": 48,
+            "mean": 25.07,
+            "median": 18.67
+          },
+          "PO": {
+            "n": 16,
+            "min": 3,
+            "max": 13,
+            "mean": 6.76,
+            "median": 5.5
+          },
+          "CF": {
+            "n": 16,
+            "min": 7,
+            "max": 35,
+            "mean": 18.31,
+            "median": 15.0
+          }
+        },
+        "Ex3": {
+          "TS": {
+            "n": 16,
+            "min": 10,
+            "max": 48,
+            "mean": 30.38,
+            "median": 33.5
+          },
+          "PO": {
+            "n": 16,
+            "min": 3,
+            "max": 15,
+            "mean": 9.43,
+            "median": 9.83
+          },
+          "CF": {
+            "n": 16,
+            "min": 7,
+            "max": 34,
+            "mean": 20.94,
+            "median": 21.33
+          }
+        },
+        "Ex4": {
+          "TS": {
+            "n": 16,
+            "min": 14,
+            "max": 41,
+            "mean": 25.82,
+            "median": 26.0
+          },
+          "PO": {
+            "n": 16,
+            "min": 3,
+            "max": 10,
+            "mean": 5.32,
+            "median": 5.0
+          },
+          "CF": {
+            "n": 16,
+            "min": 11,
+            "max": 31,
+            "mean": 20.5,
+            "median": 21.0
+          }
+        },
+        "Ex5": {
+          "TS": {
+            "n": 16,
+            "min": 12.67,
+            "max": 50,
+            "mean": 29.99,
+            "median": 31.77
+          },
+          "PO": {
+            "n": 16,
+            "min": 3,
+            "max": 15,
+            "mean": 9.03,
+            "median": 8.67
+          },
+          "CF": {
+            "n": 16,
+            "min": 8.33,
+            "max": 35,
+            "mean": 20.96,
+            "median": 24.0
+          }
+        }
+      }
+    }
+  }
+}
