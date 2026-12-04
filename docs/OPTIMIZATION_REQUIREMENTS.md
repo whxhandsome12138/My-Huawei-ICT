@@ -339,7 +339,10 @@ reportable(f) = |diff_f| >= MRD_abs[unit(f)]  AND  |diff_f| >= k * IQR_f
 产出物（B 交这两样，C 在 Nexent 建智能体并挂关系）：
 
 - `agent/subagents/capture_agent.md`、`agent/subagents/planner_agent.md`：各自 system prompt 全文（可直接粘贴）
-- 「哪个工具归谁」的映射表（即上表，含每个 Skill 的 `skill_id`）
+- 「哪个工具归谁」的映射表（即上表）。Skill 只需写**目录名**（`S1_intake` … `S6_capture_check`），
+  `skill_id` 由 C 在 Nexent 侧按目录名反查后填 —— 平台上的 id 是建实例时分配的，
+  写进文档反而会过期（v45 的 6 个实例 `skill_instance_id` 是 12/15/22/23/24/25，
+  其中 22 与 23 的 `skill_id` 是交叉的，按 id 硬编码容易挂错）。
 
 验收：三个智能体在同一租户内可见；`GET /api/agent/call_relationship/3` 的 `sub_agents` 非空；
 5 轮多轮脚本平均轮次 ≤ 1.2；`assess_exercise` 仍由主智能体直接产生（trace 里 tool 调用层级不跨 handoff）。
