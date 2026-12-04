@@ -1,0 +1,401 @@
+# 算法与交互优化需求（issue #9）
+
+> 对应 issue：https://github.com/whxhandsome12138/My-Huawei-ICT/issues/9
+> 提出人：C（编排/进化）　执行人：B（评估内核）
+> 依据：`_rubric.txt` 四项各 25%，本需求主攻 **③ 算法创新性**，兼顾 **④ 交互体验与能力沉淀**。
+> 所有数字均可在本仓库复算，复算脚本见文末「附录 A」。
+> 原则：**只改内核行为与契约，不改对外 5 个工具名、不改信封结构、不加新工具。**
+
+---
+
+## 一、为什么要改：现状暴露的五个硬伤
+
+### 1.1 选点算法是「按清单顺序取前 3」，不是「按重要性选 3」
+
+`mcp_server/server.py:243-250` 现行逻辑：
+
+```python
+order = {fid: idx for idx, fid in enumerate(criteria_features())}
+raw_devs = sorted(row.get("deviations") or [], key=lambda d: order.get(d.get("feature_id"), 10**6))
+limit = row.get("deviations_returned_by_tool") or 3
+for dev in raw_devs[:limit]:
+```
+
+`criteria` 的固定顺序是 `torso_tilt_left_peak` → `torso_tilt_right_peak` → `torso_tilt_left_range` → …，
+所以 **67 段回放里被展示的永远是同三个特征**（各 67 次，合计 201 个点，覆盖 15 个可用特征中的 3 个）。
+
+实测后果：
+
+| 指标 | 数值 | 说明 |
+|---|---|---|
+| 样本内 `\|diff\|` 最大的点**未被展示** | **61 / 67 = 91%** | 讲的是次要偏离，漏的是主要偏离 |
+| 存在「未展示但 `\|diff\| >= 10°`」的样本 | 39 / 67 | 最极端未展示：`knee_angle_right_median` diff = **−132.1°** |
+| 展示点全部为 `degree` 单位 | 201 / 201 | 3 个 `source_length_unit` 特征 + 2 个 `count` 特征从未出现过 |
+| 展示点 `\|diff\| < 1.0°` | 33 / 201 = **16.4%** | 低于测量分辨率，讲出来是噪声 |
+| 展示点覆盖的特征族 | **1 族 / 3 个特征** | 只有 `torso_tilt`，15 个可用特征里 12 个从未出现 |
+
+三个被展示的特征还是**同一族**（`torso_tilt` 的左/右峰值 + 左侧幅度），等于每次回答只谈躯干倾斜一个维度。
+
+> 这直接打 ③「差异化、原创性算法优化方案」——评委看到的「算法」如果只是「按数组下标取前三个」，说服力为零。
+
+### 1.2 已定义的最小可报告差异（MRD）没有落到运行时
+
+`ontology/features.v2.ttl:50` 已经写入修正 `c-0001`：
+
+```
+calibrationNote "[c-0001] 引入最小可报告差异 minReportableDifference = 1.0°，|difference| 小于该值时不作为偏离点输出。"
+```
+
+但 `mcp_server/server.py` 与 `capture_mcp/*.py` **全文没有任何 `correction|mrd|minReportable|ontology` 引用**（grep 为空）。
+`ontology/EVOLUTION_v1_v2.md` §5 自认「下一步（尚未执行）」。
+
+后果：**本体进化的闭环断在最后一公里**——能生成 v2、能过 SHACL、但不能回到运行时改行为。
+而这正是 ③ 里「半自动化本体构建效率优势」要证明的东西：光有产物不算，得证明产物改变了系统行为。
+
+另外，直接用全局 `1.0°` 也不对：`hand/shoulder/hip_distance_median` 的单位是 Kinect 相机原始单位，量级只有 0.011–0.284，
+一刀切 `1.0` 会把这一类 **201 个偏离点 100% 滤光**（度类 804 → 687，保留 85%；距离类 201 → 0，保留 0%）。
+
+### 1.3 参照分位在载荷里丢了，文档承诺对不上
+
+`docs/DEVIATION.md` 第 1 节写「三步都能在返回里核对：`reference.median / p25 / p75 / n_subjects`」，但实际：
+
+- `assess_exercise.data.reference` 只有 `{reference_version, method, n_subjects}` —— **没有 median/p25/p75**
+- `explain_deviation` 在 bulk 分支 `server.py:318-322` 只写 `{median, n_subjects, method}` —— **p25/p75 被丢掉**（fixture 模板 `real_explain_deviation.json` 本来是带的）
+
+后果：
+1. 模型无法判断「这个偏离是在四分位区间内还是外」，只能报裸差值，解释力弱一档（打 ② 决策溯源）
+2. **1.2 的 MRD 自适应阈值没有输入**——`k * IQR` 算不出来
+
+### 1.4 对比/随访流程实际跑不通（61/67 不可用）
+
+- `plan_session` 只认 6 条样本（`KNOWN_LISTED` 5 条 + `FULL_SAMPLE`/`SECOND_SAMPLE`），**67 段里 61 条返回 `SAMPLE_NOT_FOUND`**
+- `list_samples` 签名只有 `(exercise_id, limit)`，返回体只有 `{samples, total_available}`，**无 `offset`/`next_cursor`**；`limit=20` 实测仍只回 5 条，`total_available=77`
+
+后果：S3（并排对比）、S4（随访趋势）两个 Skill 在真实样本上跑不起来，只剩 S1/S2 能演示。
+④ 要求「可复用 Skill 工作流模板沉淀」——五个 Skill 里两个是空壳，这是硬伤。
+
+### 1.5 附带的数据正确性问题（优先修，属 bug 不属优化）
+
+`server.py:404` 的分支条件 `if sid in bulk and mode != "observed_label"` 导致：
+
+| 场景 | 实测结果 | 应为 |
+|---|---|---|
+| bulk 样本 + `mode="observed_label"` | `SAMPLE_NOT_FOUND`（61/67） | 返回该样本 `observed_label` |
+| `KNOWN_LISTED` 样本 + `observed_label` | 返回**模板样本的标签**：`Es2-099f0f68b24e82697bc2` → cTS 45.0 / cPO 13.667 / cCF 31.333 | cTS 49.667 / cPO 14.667 / cCF 35.0 |
+
+> 归属说明：1.5 与 1.4 的 `plan_session` 白名单在 **C 侧回放层**（`mcp_server/server.py` 的 replay 分支），
+> 但根因是内核 1.0.0 没有暴露「按 sample_id 取任意段」的能力。**建议 B 在内核侧先提供全量取数，C 侧同步改回放分支**（见 §4 分工）。
+
+---
+
+## 二、算法侧需求（A 组）
+
+### A1　「1 主偏离 + 2 跨族辅证」选点　【核心，对应 ③】
+
+把「按清单顺序取前 3」换成「1 条主偏离（按 `|diff|` 全局最大）+ 2 条辅证（族去重、优先跨层、按稳健 z）」。
+
+**族（family）定义**：`feature_id` 去掉 `_left_/_right_` 与 `_peak/_range/_median/_excursion_up/_excursion_down` 后缀。
+得到 7 族：`torso_tilt`、`elbow_angle`、`knee_angle`、`hand_distance`、`shoulder_distance`、`hip_distance`、`repetition_count`。
+
+**层（tier）定义**（取 `query_criteria` 的 `kind` 字段，**不是** `role`）：
+
+| 层 | kind | 特征 |
+|---|---|---|
+| L1 主结局 | `primary_outcome` / `primary_outcome_derived` | `torso_tilt_{left,right}_{peak,range,excursion_up,excursion_down}`（8 个） |
+| L2 控制因素 | `control_factor` | `elbow_angle_{left,right}_median`、`knee_angle_{left,right}_median`、`hand/shoulder/hip_distance_median`（7 个） |
+| L3 派生工程 | `derived_engineering` | `repetition_count_{left,right}`（2 个） |
+
+**选点规则**：
+
+1. **slot 1 = 主偏离**：全 15 个候选里 `|diff|` 最大的一条，**不受层约束**
+2. **slot 2/3 = 辅证**：从剩余候选里按「先跨层、再族去重、再稳健 z 降序」取
+3. 名额不足 → 允许同族补齐（按稳健 z），仍不足 → 走 A3 兜底
+4. 输出每条带 `slot: "primary" | "supporting"`，让模型知道哪条是主线
+
+**关键发现（必须写进文档）**：样本内 `|diff|` 最大的点，**43/67 = 64% 落在 L2 控制因素**（`elbow_angle_left_median` 17 次、`elbow_angle_right_median` 11 次、`knee_angle_left_median` 8 次、`knee_angle_right_median` 7 次），只有 24/67 落在 L1 主结局。
+
+> **所以不能「层优先」**。我试过「先 L1 再 L2 再 L3 + 稳健 z」和「每层各取 `|diff|` 最大」两种分层方案，
+> 最大偏离被展示率分别是 45/67（67%）和 67/67，但前者丢主线、后者只覆盖 3 族。
+> 正确做法是**主偏离只看幅度、辅证才做分层与族去重**。
+
+**离线仿真结果**（`tools/probe_selection_gap.py`，67 段真实回放数据，一键可跑）：
+
+| 方案 | 展示点 | 低于绝对门 | 最大偏离被展示 | 跨族 ≥2 | 覆盖族 | 覆盖特征 | 含相机单位 |
+|---|---|---|---|---|---|---|---|
+| 现状（清单顺序取前 3） | 201 | 33 | **6 / 67** | 0 / 67 | 1 | 3 | 0 / 67 |
+| 全局 `\|diff\|` 排序 | 201 | 0 | 67 / 67 | 56 / 67 | 3 | 12 | 0 / 67 |
+| 全局稳健 z 排序 | 201 | 0 | 48 / 67 | 58 / 67 | 6 | 15 | 37 / 67 |
+| 层优先 + 稳健 z | 201 | 0 | 45 / 67 | 67 / 67 | 6 | 14 | 50 / 67 |
+| 每层各取 `\|diff\|` 最大 | 201 | 2 | 67 / 67 | 67 / 67 | 3 | 12 | 0 / 67 |
+| **1 主 2 辅（推荐）** | 201 | **0** | **67 / 67** | **67 / 67** | **6** | **15** | **49 / 67** |
+
+> 读法：`全局 |diff| 排序` 和 `每层各取 |diff| 最大` 也能做到 67/67 主线覆盖，但**只覆盖 3 族 / 12 个特征、0 段含相机单位**——
+> 因为角度类特征的量级天然比相机单位大一个数量级，纯幅度排序等于把 `hand/shoulder/hip_distance` 全部挤掉。
+> `1 主 2 辅` 是唯一同时做到「主线不漏 + 覆盖 6 族 15 特征 + 相机单位进 49 段」的方案。
+
+推荐方案展示特征分布（合计 201）：
+
+| 特征 | 次数 | 层 | 单位 |
+|---|---|---|---|
+| `shoulder_distance_median` | 21 | L2 | source_length_unit |
+| `knee_angle_left_median` | 20 | L2 | degree |
+| `knee_angle_right_median` | 20 | L2 | degree |
+| `hand_distance_median` | 19 | L2 | source_length_unit |
+| `elbow_angle_right_median` | 19 | L2 | degree |
+| `elbow_angle_left_median` | 18 | L2 | degree |
+| `hip_distance_median` | 17 | L2 | source_length_unit |
+| `torso_tilt_left_peak` | 14 | L1 | degree |
+| `torso_tilt_right_range` | 14 | L1 | degree |
+| `torso_tilt_left_excursion_up` | 10 | L1 | degree |
+| `torso_tilt_right_excursion_up` | 7 | L1 | degree |
+| `torso_tilt_right_excursion_down` | 7 | L1 | degree |
+| `torso_tilt_right_peak` | 7 | L1 | degree |
+| `torso_tilt_left_range` | 6 | L1 | degree |
+| `torso_tilt_left_excursion_down` | 2 | L1 | degree |
+
+单位分布 `degree 144 / source_length_unit 57`（**49/67 段至少有一条相机单位偏离**），层分布 `L1 67 / L2 134`。
+**15 个特征里只有 `repetition_count_{left,right}` 永不出现**——因为它们 `diff` 恒为 0（67 段全部 `completed_expected: true`，count 与期望一致），本来就不是偏离点。这是对的，不用处理。
+
+### A2　双门限可报告性（dual-threshold reportability）　【核心，对应 ③】
+
+替代单一全局 `1.0°`，按单位分治 + 特征内自适应：
+
+```
+reportable(f) = |diff_f| >= MRD_abs[unit(f)]  AND  |diff_f| >= k * IQR_f
+```
+
+| 单位 | `MRD_abs` | 理由 |
+|---|---|---|
+| `degree` | `1.0` | 沿用 `c-0001` 已定值，可复算 |
+| `count` | `1` | 重复次数是整数，差 0 次不算偏离 |
+| `source_length_unit` | **不设绝对门限** | 相机单位量级 0.011–0.284，任何固定值都会误杀 |
+
+- `k` 默认 **0.25**
+- **稳健 z 分**：`z_f = |diff_f| / (IQR_f / 1.349)`，用于 A1 的辅证排序（除以 1.349 是把 IQR 折算成正态等效 σ，便于跨特征比较）
+
+> **仿真口径说明（重要，写文档时要如实标注）**：上面的仿真里 `IQR_f` 是用 **67 段上该特征 `|diff|` 分布的 IQR** 作代理
+> （因为内核目前没有输出参照值的分位）。A4 落地后要换成**参照池特征值本身的 IQR**，
+> 数值会变，但「主偏离看裸幅度、辅证看稳健 z」的结构不受影响。换真 IQR 后需重跑 §5 的 #1–#5 再定稿。
+
+> 选型理由（写进文档时可引用）：KIMORE 参照池只有 71 人、无标准差无 z 分，
+> 参数化 z 在小样本 + 非正态（角度分布常双峰）下不稳；用 IQR/MAD 这类稳健统计量是低资源场景的合理选择，
+> 这也是 ③「针对低资源领域场景提出差异化方案」的落点。
+
+### A3　兜底与显式空结果（never silently empty）　【必做】
+
+过滤后不足 3 条时，按优先级补齐，并在每条上标注来源：
+
+| 顺序 | 来源 | 标注字段 |
+|---|---|---|
+| 1 | 过双门限 | `reportability: "above_threshold"` |
+| 2 | 过相对门、未过绝对门 | `reportability: "below_absolute_threshold"` |
+| 3 | 族内稳健 z 最大（描述性） | `reportability: "descriptive_only"` |
+
+一条都没有时（全部 `diff=0` 或特征全 `unavailable`）：
+
+```json
+"deviations": [],
+"no_reportable_deviation": {
+  "reason": "all_below_threshold | all_unavailable | no_deviation",
+  "n_candidates": 0,
+  "max_abs_diff": 0.0,
+  "thresholds": {"mrd_abs_degree": 1.0, "k_iqr": 0.25}
+}
+```
+
+并在 `warnings` 追加：「本次未检出超出可报告阈值的偏离，回答应只说这一点，不得编造偏离。」
+**禁止返回静默空数组**——S2 拿到空数组会答不出话或编造。
+
+### A4　参照分位补齐（reference quantiles）　【必做，A2 的前置】
+
+内核需为 17 个特征各算并落盘：`p25 / p50 / p75 / IQR / n_subjects / n_records`。
+数据源：`eval/cohort_67.csv` 或重跑内核；参照池口径沿用现有「查询时排除本人、71 人」。
+
+载荷改动（**只加字段，不删不改已有字段**）：
+
+- `assess_exercise.data.reference` 保留现有三项，新增 `n_records` 与 `method_note`
+- `assess_exercise.data.deviations[]` 每项新增 `reference_stats: {p25, p50, p75, iqr}`
+- `explain_deviation.data.evidence[].reference` **补回 `p25`/`p75`**（bulk 分支现在丢了，`server.py:318-322`）
+
+> 改完 `docs/DEVIATION.md` §1 的「三步可核对」才成立；否则要改文档，不能两头不一致。
+
+### A5　全量样本可评估（any-sample assessability）　【必做，解 1.4】
+
+- `plan_session(sample_ids)`：接受 **任意** 67 段内的 `sample_id`，不再走白名单
+- 可比性判断需要受试者标识：`ground_truth_67` 里没有 → 从 `manifest` 补 `subject_id`，或在返回里明确 `same_subject: null` + `reason: "受试者标识不可得"`（**不许猜**）
+- `list_samples`：加 `offset` + `limit`（默认 20、上限 50），返回 `next_offset`；
+  同时区分 `total_available`（77 有位置）与 `total_analyzable`（67 分析队列），避免口径混淆
+- `S4_followup/SKILL.md` 第 1 步「`limit=20` 挑 2–5 条」依赖此项
+
+### A6　本体 → 运行时闭环（ontology-driven runtime）　【核心叙事，对应 ③】
+
+这是把 §1.2 的断点接上，也是最能讲「半自动化本体构建效率优势」的地方。
+
+**要求**：`corrections.jsonl` 的修正项 → `features.v2.ttl` 的 `calibrationNote` → **运行时阈值表**，三段可复算。
+
+建议实现（最小改动）：
+
+1. `tools/gen_ontology_features.py` 增加 `--emit-thresholds`，从 `corrections.jsonl` 生成 `mcp_server/thresholds.json`：
+   ```json
+   {"schema_version": "1.0.0", "generated_from": "ontology/corrections.jsonl",
+    "mrd_abs": {"degree": 1.0, "count": 1},
+    "k_iqr": 0.25, "corrections": ["c-0001"]}
+   ```
+2. `mcp_server/server.py` 启动时读该文件；文件缺失 → 回落硬编码默认值并在 `warnings` 说明
+3. `tools/validate_ontology.py` 增加一致性断言：`thresholds.json` 与 `features.v2.ttl` 的 `calibrationNote` 数值一致
+
+**验收话术**：改 `corrections.jsonl` 一条 → 重跑生成 → 服务端选点结果变化，全程无需改 Python。
+这条链路写进文档，就是 ③ 的「效率优势」实证。
+
+---
+
+## 三、交互侧需求（B 组）
+
+### B1　采集质检的「拍一次 → 改一次 → 再拍」闭环　【对应 ④】
+
+现状：`capture_core.assess_video()` 只输出 `checks[].level`（pass/warn/reject）+ `verdict`，
+`advice_core.py` 的 `build_advice()` 给的是通用建议，**没有把上一轮的失败项转成本轮的具体动作**。
+
+要求：新增可选入参 `previous_report`（上一轮质检结果），输出 `next_actions[]`：
+
+```json
+{"next_actions": [
+  {"fix": "brightness_low", "action": "把补光灯往受试者正面挪 30cm，或白天靠窗拍", "expected": "brightness 从 42 升到 60+", "retake": "整段重拍"}
+]}
+```
+
+- 只针对本轮 `reject`/`warn` 项给动作，`pass` 项不复述
+- 每个动作必须带 `expected`（可验证的指标变化）与 `retake`（整段重拍 / 可续拍）
+- 同一失败项连续 2 轮未改善 → 升级为 `ASK_THERAPIST`（`advice_core.py:126` 已有该出口）
+
+### B2　自适应采样与分段稳定性　【对应 ③ 的「场景适配」】
+
+现状：`assess_video` 固定 `sample_n=12` 帧。60s × 30fps = 1800 帧 → 覆盖率 0.67%，长视频的抖动/遮挡会被漏掉。
+`_stability()` 用 320 宽灰度相邻帧平均绝对差，对长视频只有一个全局标量。
+
+要求：
+- 采样帧数按时长自适应：`sample_n = clamp(round(duration_s * 2), 12, 120)`（≥2 帧/秒）
+- 稳定性改**分段**：把视频切成 3–5 段，各段算稳定性，输出 `stability_segments[]` + `worst_segment`
+- `verdict` 用 `worst_segment` 判定，不再用全局均值（均值会掩盖一段剧烈晃动）
+
+### B3　阈值设备自适应　【对应 ③】
+
+现状：`TH["sharpness"] = {reject: 8.0, warn: 25.0}` 是 Laplacian p99.5 的固定阈值，对手机/网络摄像头/专业相机同一把尺子。
+
+要求：首次调用时用**本机同分辨率基准帧**做一次标定（或读 `sample_index.json` 里同设备的历史分位），
+把 sharpness 阈值改成相对值（如本机基准的 0.5×/0.8×），并在返回里带 `calibration: {source: "device_baseline|default", factor: 0.5}`。
+标定不可得 → 回落现有固定值，**不得报错**。
+
+### B4　交互契约：失败可恢复、进度可见　【对应 ④】
+
+- 每个工具的错误返回必须带 `recoverable: true|false` 与 `next_step`（人话，一句）
+- `assess_exercise` 处理时间 > 2s 时，返回 `progress_hint`（如「正在解析 1664 帧骨架」），供上层流式展示
+- 参数错误统一 `INVALID_ARGUMENT`，`details` 里指出**哪个参数、合法范围是什么**（现在是自由文本）
+
+---
+
+## 四、分工与边界
+
+| 项 | 归属 | 说明 |
+|---|---|---|
+| A1–A3 选点与阈值 | **B** | 内核核心算法 |
+| A4 参照分位 | **B** | 需重跑内核/读 cohort |
+| A5 全量样本 | **B 提供取数能力**，C 改回放分支 | 见 §1.5 归属说明 |
+| A6 本体闭环 | **B** 出 `thresholds.json` 生成器，C 接 CI 断言 | 建议 B 主导 |
+| B1–B4 交互 | **B** | `capture_core` / `advice_core` |
+| 1.5 回放分支 bug | **C** | B 只需保证内核能返回正确 `observed_label` |
+| `S2_assess_explain/SKILL.md` 措辞 | **C** | A1 改选点后，「按工具返回顺序讲」的前提变了，C 同步改 |
+
+**不改的东西**：5 个工具名、信封结构（`status`/`data`/`error`/`provenance`/`warnings`）、`SCHEMA_VERSION` 主版本号、
+现有字段名与语义。只加字段、只改选点行为。
+
+---
+
+## 五、验收标准（可复算，缺一不算完成）
+
+| # | 验收项 | 阈值 | 复算方式 |
+|---|---|---|---|
+| 1 | 最大偏离被展示率 | **100%**（现 6/67 = 9%） | `python tools/probe_selection_gap.py` 第 3 段 |
+| 2 | 展示点低于 MRD 的比例 | **0%**（现 16.4%） | 展示点 `\|diff\| < MRD_abs[unit]` 计数 |
+| 3 | 展示特征覆盖数 | ≥ **12**（现 3；推荐方案仿真 15） | 67 段 `deviations[].feature_id` 去重 |
+| 4 | 单次回答跨族数 | ≥ **2** 族（仿真 67/67 达成） | 每次 3 条里 family 去重 |
+| 5 | `source_length_unit` 出现 | ≥ **40 段**（现 0；仿真 49/67 段） | 统计展示点单位分布 |
+| 6 | `reference_stats` 完整 | 17/17 特征有 p25/p50/p75/iqr | 遍历 `query_criteria` |
+| 7 | `explain_deviation` 带 p25/p75 | 100% | bulk 分支抽查 |
+| 8 | `plan_session` 可用样本 | **67/67**（现 6/67） | 全量跑一遍 |
+| 9 | `list_samples` 翻页 | 能翻到 67 条 | `offset=0,20,40,60` |
+| 10 | `observed_label` 正确性 | 67/67 与本样本一致 | 逐条比对 `ground_truth_67` |
+| 11 | 空偏离不静默 | 有 `no_reportable_deviation` | 构造 diff 全 0 样本 |
+| 12 | 本体→运行时闭环 | 改 `corrections.jsonl` → 选点变化 | 改一条重跑，diff 选点结果 |
+| 13 | 采集闭环 | `next_actions` 带 `expected`+`retake` | 用失败素材跑两轮 |
+| 14 | 自适应采样 | ≥2 帧/秒、分段稳定性 | 60s 与 10s 视频各一 |
+
+**回归要求**：`selfcheck.py` 现有 17 项断言全绿；新增断言覆盖 #1–#12（建议 +10 项）。
+`eval/eval_set_es2.csv` 上的确定性指标（工具命中率、数字一致率、编造率）**不得回退**。
+
+---
+
+## 六、优先级与建议排期
+
+| 批次 | 内容 | 理由 |
+|---|---|---|
+| **P0（先做，1–2 天）** | A4 参照分位 → A2 双门限 → A1「1 主 2 辅」选点 → A3 兜底 | 一条链，缺一环 A1 算不出来；直接决定 ③ 的分数 |
+| **P1（3–4 天）** | A5 全量样本 + A6 本体闭环 | 解锁 S3/S4 两个 Skill，补上「效率优势」实证 |
+| **P2（可与 P1 并行）** | B1 采集闭环 + B2 自适应采样 | ④ 的交互分，且演示时最直观 |
+| **P3（有余力）** | B3 设备自适应 + B4 契约细化 | 加分项，不影响主线 |
+
+> 建议 P0 做完先跑一次 67 段回放，把 §5 的 #1–#5 数字发给 C，C 据此更新 `docs/EVALUATION.md` 与配图 `F07_进化影响面`。
+
+---
+
+## 附录 A　复算脚本
+
+**一键复算（已入库）**：
+
+```bash
+python tools/probe_selection_gap.py
+```
+
+`tools/probe_selection_gap.py` 输出四段：现状缺口 → 最大偏离落层 → 六种方案对比 → 推荐方案特征分布。
+本文所有仿真数字都来自它，改完内核重跑即可对比。
+
+**过程中的临时探针**（C 侧工作目录，**未入库**，仅记录推导路径）：
+
+| 脚本 | 作用 |
+|---|---|
+| `_probe_issue_alg.py` | 展示点 `\|diff\|` 分位、未展示最大偏离、按单位分组 MRD 存活率 |
+| `_probe_observed_label.py` | 验证 `observed_label` 模式的错标签与 `SAMPLE_NOT_FOUND` |
+| `_probe_bulk_payload.py` | 验证 `data.reference` 无分位、`explain_deviation` 缺 p25/p75、`plan_session` 6/67 可用 |
+| `_probe_final_numbers.py` | 复核 §1.1 表格数字 |
+| `_probe_sim_select.py` | 分层配额 + 稳健 z 首版（后被否） |
+| `_probe_sim_variants.py` | 五种排序策略对比 |
+| `_probe_sim_quota.py` | 层配额（每层各 1）+ 最大偏离落层统计 |
+| `_probe_sim_1p2s.py` | 「1 主 2 辅」首版仿真 |
+| `_probe_sim_tier_abs.py` | 层配额 + 层内按 `\|diff\|`（主线 100% 但只覆盖 3 族） |
+| `_probe_sim_zmain.py` | 主偏离按稳健 z（主线掉到 48/67，被否） |
+| `_probe_sim_final.py` | 推荐方案 + 绝对门过滤 + `repetition_count` 恒零核对 |
+
+核心复算片段（可直接跑）：
+
+```python
+import json
+rows = [json.loads(l) for l in open("eval/ground_truth_67.jsonl", encoding="utf-8") if l.strip()]
+# 最大偏离未被展示的比例
+miss = sum(1 for r in rows
+           if (r["deviations"] or []) and
+           max(r["deviations"], key=lambda d: abs(d["difference"])) not in (r["deviations"][:3]))
+print(miss, "/", len(rows))          # 61 / 67
+# 展示点低于 1.0° 的比例
+shown = [d for r in rows for d in (r["deviations"] or [])[:3]]
+print(sum(1 for d in shown if abs(d["difference"]) < 1.0), "/", len(shown))   # 33 / 201
+```
+
+## 附录 B　相关文件
+
+- `mcp_server/server.py`（选点 `L243-266`、bulk 分支 `L162-283`、`explain` `L286-`、mode 判断 `L404`）
+- `capture_mcp/capture_core.py`（阈值 `L40-49`、`assess_video` `L172`、`_stability` `L156`）
+- `capture_mcp/advice_core.py`（`build_advice` `L218`、`ASK_THERAPIST` `L126`）
+- `ontology/corrections.jsonl`（c-0001/0002/0003）、`ontology/features.v2.ttl:50`、`ontology/EVOLUTION_v1_v2.md` §5
+- `tools/gen_ontology_features.py`（`--check` 模式已有，加 `--emit-thresholds`）
+- `docs/DEVIATION.md` §1、§5、§7；`skills/S2_assess_explain/SKILL.md:49,162`
+- `skills/S3_plan_compare/SKILL.md`、`skills/S4_followup/SKILL.md`
