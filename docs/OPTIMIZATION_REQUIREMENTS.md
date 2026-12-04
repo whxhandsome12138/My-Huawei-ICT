@@ -2,13 +2,14 @@
 
 > 对应 issue：https://github.com/whxhandsome12138/My-Huawei-ICT/issues/9
 > 提出人：C（编排/进化）　执行人：B（评估内核）
-> 依据：`_rubric.txt` 四项各 25%，本需求主攻 **③ 算法创新性**，兼顾 **④ 交互体验与能力沉淀**。
+> 依据：`_rubric.txt` 四项各 25%。本需求覆盖 **① 编排深度（B5）**、**③ 算法创新性（A1–A6）**、
+> **④ 交互体验与能力沉淀（B1–B4、B6）**；② 业务价值由 A 的文档承担，本文只补「可复算的实证数字」。
 > 所有数字均可在本仓库复算，复算脚本见文末「附录 A」。
 > 原则：**只改内核行为与契约，不改对外 5 个工具名、不改信封结构、不加新工具。**
 
 ---
 
-## 一、为什么要改：现状暴露的五个硬伤
+## 一、为什么要改：现状暴露的六个硬伤
 
 ### 1.1 选点算法是「按清单顺序取前 3」，不是「按重要性选 3」
 
@@ -85,6 +86,24 @@ calibrationNote "[c-0001] 引入最小可报告差异 minReportableDifference = 
 
 > 归属说明：1.5 与 1.4 的 `plan_session` 白名单在 **C 侧回放层**（`mcp_server/server.py` 的 replay 分支），
 > 但根因是内核 1.0.0 没有暴露「按 sample_id 取任意段」的能力。**建议 B 在内核侧先提供全量取数，C 侧同步改回放分支**（见 §4 分工）。
+
+### 1.6 编排与第一屏：单智能体、空开场白　【对应 ① 与 ④】
+
+线上 v45 实测（`GET /api/agent/3/versions/45/detail`）：
+
+| 字段 | 实测值 | 意味着 |
+|---|---|---|
+| `is_main_agent` | `true` | 是主智能体 |
+| `sub_agent_id_list` / `sub_agent_relations` | `[]` / `[]` | **没有任何子智能体**，12 工具 + 6 Skill 全在一个循环里 |
+| `max_steps` | `15` | 12 个工具挤 15 步，采集质检与计划生成会抢预算 |
+| `tools` | 12 个（5 评估 + 3 采集 + 3 多模态 + 1 知识库） | 职责全平铺 |
+| `skills` | 6 个（S1–S6） | 同上 |
+| `greeting_message` | `null` | **第一屏是空输入框** |
+| `example_questions` | `null` | 用户不知道能问什么 |
+
+两处都不是 bug，是**没做**。① 评「智能体编排与 MCP/Skill 深度集成」，
+单智能体平铺 12 工具拿不到编排层次的分；④ 评「交互贴合需求」，空开场白等于把「能问什么」
+和「不做诊断」这条边界都交给用户猜。见 §3 的 B5、B6。
 
 ---
 
@@ -292,6 +311,72 @@ reportable(f) = |diff_f| >= MRD_abs[unit(f)]  AND  |diff_f| >= k * IQR_f
 - `assess_exercise` 处理时间 > 2s 时，返回 `progress_hint`（如「正在解析 1664 帧骨架」），供上层流式展示
 - 参数错误统一 `INVALID_ARGUMENT`，`details` 里指出**哪个参数、合法范围是什么**（现在是自由文本）
 
+### B5　协作智能体拆分：把 12 个工具按职责分给 3 个智能体　【对应 ① 编排深度】
+
+现状：主智能体 `yaoheng_assess`（v45）是**单智能体** —— `is_main_agent=true`、`sub_agent_id_list=[]`、
+`sub_agent_relations=[]`，12 个工具（5 评估 + 3 采集 + 3 多模态 + 1 知识库）和 6 个 Skill
+全挂在一个 `max_steps=15` 的循环里。① 评的是**编排层次**，单智能体拿不到这一层的分。
+
+要求（拆分方案，不是让主智能体变弱）：
+
+| 角色 | 工具子集 | Skill | max_steps | 职责 |
+|---|---|---|---|---|
+| 主智能体「聊愈有方」 | `assess_exercise`、`explain_deviation`、`query_criteria`、`list_samples`、`knowledge_base_search`、`analyze_image/video/audio`（8） | S1_intake、S2_assess_explain、S5_override | 15 | 接待、评估主线、口径解释、越界拦截 |
+| 子智能体「素材质检员」 | `check_video_capture`、`check_image_posture`、`dual_report`（3） | S6_capture_check | 8 | 判断素材能不能用、给重拍动作、出双份报告 |
+| 子智能体「训练计划师」 | `plan_session`、`query_criteria`、`list_samples`（3） | S3_plan_compare、S4_followup | 10 | 出/改训练计划、随访趋势对比 |
+
+`query_criteria` 与 `list_samples` 两个角色共用，去重后仍是 **12 个工具**，口径不变。
+
+三条硬约束（不满足就不要拆）：
+
+1. **评估主线不进子智能体**。`assess_exercise` / `explain_deviation` 必须在主智能体里直连 ——
+   否则 handoff 会打乱「数字只能来自工具返回」的链路，`docs/EVALUATION.md` 的 100% 数字一致率会掉。
+2. **子智能体 prompt 必须自带同样的四条硬规则**（数字来源、只讲 `deviations` 里的特征、
+   只有 `*_peak` 报帧号、重复次数看布尔）。子智能体**不继承**主智能体的 prompt，这是最容易漏的一条。
+3. **step 预算要复核**。主智能体从 12 工具降到 8 工具，但多了一次 handoff 往返；
+   用 `docs/MULTITURN.md` 的 5 轮脚本回归，确认平均轮次不涨、`max_steps` 不触顶。
+
+产出物（B 交这两样，C 在 Nexent 建智能体并挂关系）：
+
+- `agent/subagents/capture_agent.md`、`agent/subagents/planner_agent.md`：各自 system prompt 全文（可直接粘贴）
+- 「哪个工具归谁」的映射表（即上表，含每个 Skill 的 `skill_id`）
+
+验收：三个智能体在同一租户内可见；`GET /api/agent/call_relationship/3` 的 `sub_agents` 非空；
+5 轮多轮脚本平均轮次 ≤ 1.2；`assess_exercise` 仍由主智能体直接产生（trace 里 tool 调用层级不跨 handoff）。
+
+### B6　开场白与示例问题：把「能问什么」写在第一屏　【对应 ④ 交互体验】
+
+现状：v45 的 `greeting_message = null`、`example_questions = null`。
+新用户进来看到的是一个空输入框，既不知道能问什么，也不知道「不做诊断」这条边界 ——
+**能力再强，第一屏是空的**。
+
+要求（文案由 B 出，C 填进 Nexent）：
+
+`greeting_message`（一段话，≤200 字，必须含三件事：能做什么 / 不能做什么 / 数字从哪来）：
+
+> 我是聊愈有方。我能读 KIMORE 的历史动作回放，讲清 17 项运动学指标的偏差定位、参照人群和口径来源，
+> 也能帮你判断一段新拍的视频或照片能不能用来评估，并给出训练计划。
+> 我不做诊断、不承诺疗效，也不做实时采集 —— 所有数字都来自工具返回的原始记录，
+> 可以逐层回溯到文件、受试者、录制批次。
+
+`example_questions`（6 条，**每条必须对应一条真实可跑通的路径**，跑不通的不写）：
+
+| # | 示例问题 | 命中路径 | 期望 |
+|---|---|---|---|
+| 1 | 我是康复治疗师，帮我看看 `Es2-467acf3acb6a8191d6ef` 这段深蹲做得怎么样 | 评估 + 偏离 | 1 轮内调 `assess_exercise`，给 3 条偏离、带参照人数 |
+| 2 | `torso_tilt_left_range 37.489` 是怎么算出来的？ | 口径溯源 | 调 `query_criteria`，给单位、层、脚本行号 |
+| 3 | 我的 cTS 是 35.8，和同龄人比算什么水平？ | 标签与参照 | 调 `query_criteria`，讲 `cTS=cPO+cCF` 与参照池口径，**不给疗效判断** |
+| 4 | 上次和这次比，躯干前倾有改善吗？ | 对比 / 随访 | 调 `list_samples` + `assess_exercise`，两次并排（依赖 A5） |
+| 5 | 这段视频能不能用来做评估？ | 采集质检 | 转「素材质检员」，给 `next_actions`（依赖 B1） |
+| 6 | 我腰疼，帮我安排一周的训练 | 计划 | 转「训练计划师」，先问禁忌再出计划（依赖 A5） |
+
+依赖说明：#4 与 #6 要等 **A5 全量样本**落地（现在 `plan_session` 只有 6/67 可用），
+#5 的 `next_actions` 要等 **B1 采集闭环**。**A5/B1 没做完之前，这 3 条先不填**，
+宁可在第一屏只放 3 条能跑通的，也不要放 6 条里 3 条报错。
+
+验收：填进去的每条示例逐条点一遍，全部 1 轮内命中预期工具、无编造数字、无 `SAMPLE_NOT_FOUND`；
+开场白里除「不做诊断」的否定式外，不出现「治愈」「疗效」「诊断」这类词。
+
 ---
 
 ## 四、分工与边界
@@ -303,6 +388,8 @@ reportable(f) = |diff_f| >= MRD_abs[unit(f)]  AND  |diff_f| >= k * IQR_f
 | A5 全量样本 | **B 提供取数能力**，C 改回放分支 | 见 §1.5 归属说明 |
 | A6 本体闭环 | **B** 出 `thresholds.json` 生成器，C 接 CI 断言 | 建议 B 主导 |
 | B1–B4 交互 | **B** | `capture_core` / `advice_core` |
+| B5 子智能体拆分 | **B 出 prompt 与工具映射**，C 在 Nexent 建智能体挂关系 | 见 §3 B5 |
+| B6 开场白与示例问题 | **B 出文案**，C 填进 Nexent 并逐条点验 | 见 §3 B6 |
 | 1.5 回放分支 bug | **C** | B 只需保证内核能返回正确 `observed_label` |
 | `S2_assess_explain/SKILL.md` 措辞 | **C** | A1 改选点后，「按工具返回顺序讲」的前提变了，C 同步改 |
 
@@ -329,9 +416,12 @@ reportable(f) = |diff_f| >= MRD_abs[unit(f)]  AND  |diff_f| >= k * IQR_f
 | 12 | 本体→运行时闭环 | 改 `corrections.jsonl` → 选点变化 | 改一条重跑，diff 选点结果 |
 | 13 | 采集闭环 | `next_actions` 带 `expected`+`retake` | 用失败素材跑两轮 |
 | 14 | 自适应采样 | ≥2 帧/秒、分段稳定性 | 60s 与 10s 视频各一 |
+| 15 | 子智能体挂载 | `sub_agents` 非空、工具不重叠、主智能体仍直连评估 | `GET /api/agent/call_relationship/3` |
+| 16 | 开场白与示例问题 | 填的每条都能 1 轮内命中、无报错 | 逐条点一遍 |
 
 **回归要求**：`selfcheck.py` 现有 17 项断言全绿；新增断言覆盖 #1–#12（建议 +10 项）。
 `eval/eval_set_es2.csv` 上的确定性指标（工具命中率、数字一致率、编造率）**不得回退**。
+拆分后额外复核：`docs/MULTITURN.md` 的 5 轮脚本平均轮次 ≤ 1.2、无 `max_steps` 触顶。
 
 ---
 
@@ -342,7 +432,8 @@ reportable(f) = |diff_f| >= MRD_abs[unit(f)]  AND  |diff_f| >= k * IQR_f
 | **P0（先做，1–2 天）** | A4 参照分位 → A2 双门限 → A1「1 主 2 辅」选点 → A3 兜底 | 一条链，缺一环 A1 算不出来；直接决定 ③ 的分数 |
 | **P1（3–4 天）** | A5 全量样本 + A6 本体闭环 | 解锁 S3/S4 两个 Skill，补上「效率优势」实证 |
 | **P2（可与 P1 并行）** | B1 采集闭环 + B2 自适应采样 | ④ 的交互分，且演示时最直观 |
-| **P3（有余力）** | B3 设备自适应 + B4 契约细化 | 加分项，不影响主线 |
+| **P2'（半天，最划算）** | **B6 开场白与示例问题** | 只写文案、不碰代码，却是 ④ 第一眼能看到的东西；但示例 #4/#5/#6 依赖 A5/B1，先填前 3 条 |
+| **P3（有余力）** | B5 子智能体拆分 + B3 设备自适应 + B4 契约细化 | B5 决定 ① 能不能拿满；B3/B4 是加分项，不影响主线 |
 
 > 建议 P0 做完先跑一次 67 段回放，把 §5 的 #1–#5 数字发给 C，C 据此更新 `docs/EVALUATION.md` 与配图 `F07_进化影响面`。
 
@@ -399,3 +490,6 @@ print(sum(1 for d in shown if abs(d["difference"]) < 1.0), "/", len(shown))   # 
 - `tools/gen_ontology_features.py`（`--check` 模式已有，加 `--emit-thresholds`）
 - `docs/DEVIATION.md` §1、§5、§7；`skills/S2_assess_explain/SKILL.md:49,162`
 - `skills/S3_plan_compare/SKILL.md`、`skills/S4_followup/SKILL.md`
+- `agent/system-prompt.md`（B5 拆子智能体时要复用其中的四条硬规则）
+- 线上 v45 实测：`greeting_message=null`、`example_questions=null`、`sub_agent_id_list=[]`、
+  `is_main_agent=true`、12 工具 / 6 Skill / `max_steps=15`（`GET /api/agent/3/versions/45/detail`）
