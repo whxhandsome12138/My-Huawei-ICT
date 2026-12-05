@@ -13,7 +13,7 @@ Release [`data-v1.0`](https://github.com/whxhandsome12138/My-Huawei-ICT/releases
 | `GPP-20261123T070200Z-1-001.zip` | 1,748,561,304 | `46b934cb1bfe` | 是 | 同上 |
 | `archive.zip` | 186,678,342 | `ea1569e9bf34` | 是 | **本地副本实测哈希 = 清单 = GitHub digest，三方一致** |
 | `draftKIMORE.pdf` | 1,980,143 | `18db6903e3ff` | 是 | 与清单一致；本地另有一份论文 PDF 哈希为 `b900182a6d8b`（2,220,996 字节），**不是同一份**，引用时以清单为准 |
-| `liaoyuyoufang-agent-config-1.0.0.zip` | 16,271 | `c621f6987b95` | **否** | 它是代码产物（智能体配置包），不是数据 |
+| `liaoyuyoufang-agent-config-1.0.0.zip` | 38,063 | `03d3b08dac4c` | **否** | 它是代码产物（智能体配置包），不是数据；2026-12-05 重建为含 `references/` 的 19 条目版本，哈希随之更新 |
 | `SHA256SUMS.txt` | 1,036 | `e2f7e2a7adc0` | — | 清单自身没有自校验行；GitHub digest 可作外部锚点 |
 
 复验命令（任何人可跑）：
