@@ -43,8 +43,11 @@ kimore:feature_torso_tilt_left_peak a owl:NamedIndividual, kimore:Feature ;
     kimore:usesJoint "ShoulderLeft" , "HipLeft" ;
     kimore:verticalReferenceIndependent false ;
     kimore:hasSignConvention kimore:sign_left_positive ;
+    kimore:minReportableDifference 1.0 ;
+    kimore:thresholdStatus "defined" ;
+    kimore:thresholdBasis "c-0001 治疗师修正：+0.027° 不应作为偏离点；角度单位族统一取 1.0°" ;
     kimore:version "1.0" ;
-    rdfs:comment "作者第 26 行对左侧取负、第 27 行对右侧不取负；因此两侧统一为『正值 = 向该侧偏离』，左峰正值表示向受试者左侧。"@zh .
+    rdfs:comment "作者第 26 行对左侧取负，右侧（第 27 行）不取负，本项目统一为左负右正。"@zh .
 kimore:feature_torso_tilt_right_peak a owl:NamedIndividual, kimore:Feature ;
     rdfs:label "右侧躯干额状面峰值倾角"@zh ;
     kimore:featureId "torso_tilt_right_peak" ;
@@ -56,8 +59,11 @@ kimore:feature_torso_tilt_right_peak a owl:NamedIndividual, kimore:Feature ;
     kimore:usesJoint "ShoulderRight" , "HipRight" ;
     kimore:verticalReferenceIndependent false ;
     kimore:hasSignConvention kimore:sign_right_positive ;
+    kimore:minReportableDifference 1.0 ;
+    kimore:thresholdStatus "defined" ;
+    kimore:thresholdBasis "c-0001 角度单位族统一取 1.0°（修正针对左侧峰值，同一测量口径沿用到右侧）" ;
     kimore:version "1.0" ;
-    rdfs:comment "作者第 27 行对右侧不取负；正值为向受试者右侧偏离，与左峰同一规则。"@zh .
+    rdfs:comment "与左侧反号是作者原始实现的一部分，不是笔误。"@zh .
 kimore:feature_torso_tilt_left_range a owl:NamedIndividual, kimore:Feature ;
     rdfs:label "左侧躯干倾角活动范围"@zh ;
     kimore:featureId "torso_tilt_left_range" ;
@@ -67,9 +73,13 @@ kimore:feature_torso_tilt_left_range a owl:NamedIndividual, kimore:Feature ;
     kimore:hasSourceLine "feat_extract_Ex2.m:29,30,60,61,62" ;
     kimore:aggregation "max-minus-min" ;
     kimore:usesJoint "ShoulderLeft" , "HipLeft" ;
-    kimore:verticalReferenceIndependent true ;
+    kimore:verticalReferenceIndependent false ;
+    kimore:hasSignConvention kimore:sign_left_positive ;
+    kimore:minReportableDifference 1.0 ;
+    kimore:thresholdStatus "defined" ;
+    kimore:thresholdBasis "c-0001 角度单位族统一取 1.0°" ;
     kimore:version "1.0" ;
-    rdfs:comment "左侧信号丢前 29 帧后再取极差；整段平移不改变极差，故与竖直轴偏置无关，也不带符号约定。"@zh .
+    rdfs:comment "左侧信号丢前 30 帧后再取极差。"@zh .
 kimore:feature_torso_tilt_right_range a owl:NamedIndividual, kimore:Feature ;
     rdfs:label "右侧躯干倾角活动范围"@zh ;
     kimore:featureId "torso_tilt_right_range" ;
@@ -79,9 +89,13 @@ kimore:feature_torso_tilt_right_range a owl:NamedIndividual, kimore:Feature ;
     kimore:hasSourceLine "feat_extract_Ex2.m:41,42,43" ;
     kimore:aggregation "max-minus-min" ;
     kimore:usesJoint "ShoulderRight" , "HipRight" ;
-    kimore:verticalReferenceIndependent true ;
+    kimore:verticalReferenceIndependent false ;
+    kimore:hasSignConvention kimore:sign_right_positive ;
+    kimore:minReportableDifference 1.0 ;
+    kimore:thresholdStatus "defined" ;
+    kimore:thresholdBasis "c-0001 角度单位族统一取 1.0°" ;
     kimore:version "1.0" ;
-    rdfs:comment "右侧信号同样丢前 29 帧（作者第 29-30 行对两侧都截断）；整段平移不改变极差，故与竖直轴偏置无关，也不带符号约定。"@zh .
+    rdfs:comment "右侧信号不丢前 30 帧，与左侧不对称。"@zh .
 kimore:feature_elbow_angle_left_median a owl:NamedIndividual, kimore:Feature ;
     rdfs:label "左肘关节角度中位数"@zh ;
     kimore:featureId "elbow_angle_left_median" ;
@@ -92,6 +106,9 @@ kimore:feature_elbow_angle_left_median a owl:NamedIndividual, kimore:Feature ;
     kimore:aggregation "median" ;
     kimore:usesJoint "ShoulderLeft" , "ElbowLeft" , "WristLeft" ;
     kimore:verticalReferenceIndependent true ;
+    kimore:minReportableDifference 1.0 ;
+    kimore:thresholdStatus "defined" ;
+    kimore:thresholdBasis "c-0001 角度单位族统一取 1.0°" ;
     kimore:version "1.0" ;
     rdfs:comment "余弦定理三点角，与相机朝向无关。"@zh .
 kimore:feature_elbow_angle_right_median a owl:NamedIndividual, kimore:Feature ;
@@ -104,6 +121,9 @@ kimore:feature_elbow_angle_right_median a owl:NamedIndividual, kimore:Feature ;
     kimore:aggregation "median" ;
     kimore:usesJoint "ShoulderRight" , "ElbowRight" , "WristRight" ;
     kimore:verticalReferenceIndependent true ;
+    kimore:minReportableDifference 1.0 ;
+    kimore:thresholdStatus "defined" ;
+    kimore:thresholdBasis "c-0001 角度单位族统一取 1.0°" ;
     kimore:version "1.0" ;
     rdfs:comment "同上，右侧。"@zh .
 kimore:feature_knee_angle_left_median a owl:NamedIndividual, kimore:Feature ;
@@ -116,6 +136,9 @@ kimore:feature_knee_angle_left_median a owl:NamedIndividual, kimore:Feature ;
     kimore:aggregation "median" ;
     kimore:usesJoint "HipLeft" , "KneeLeft" , "AnkleLeft" ;
     kimore:verticalReferenceIndependent true ;
+    kimore:minReportableDifference 1.0 ;
+    kimore:thresholdStatus "defined" ;
+    kimore:thresholdBasis "c-0001 角度单位族统一取 1.0°" ;
     kimore:version "1.0" ;
     rdfs:comment "余弦定理三点角。"@zh .
 kimore:feature_knee_angle_right_median a owl:NamedIndividual, kimore:Feature ;
@@ -128,6 +151,9 @@ kimore:feature_knee_angle_right_median a owl:NamedIndividual, kimore:Feature ;
     kimore:aggregation "median" ;
     kimore:usesJoint "HipRight" , "KneeRight" , "AnkleRight" ;
     kimore:verticalReferenceIndependent true ;
+    kimore:minReportableDifference 1.0 ;
+    kimore:thresholdStatus "defined" ;
+    kimore:thresholdBasis "c-0001 角度单位族统一取 1.0°" ;
     kimore:version "1.0" ;
     rdfs:comment "同上，右侧。"@zh .
 kimore:feature_hand_distance_median a owl:NamedIndividual, kimore:Feature ;
@@ -140,6 +166,8 @@ kimore:feature_hand_distance_median a owl:NamedIndividual, kimore:Feature ;
     kimore:aggregation "median" ;
     kimore:usesJoint "WristLeft" , "WristRight" ;
     kimore:verticalReferenceIndependent true ;
+    kimore:thresholdStatus "undefined_pending_review" ;
+    kimore:thresholdBasis "单位是相机原始单位，无法换算成物理长度，暂不设阈值" ;
     kimore:version "1.0" ;
     rdfs:comment "link_hand，欧氏距离；单位是 Kinect 相机原始单位，不是米。"@zh .
 kimore:feature_shoulder_distance_median a owl:NamedIndividual, kimore:Feature ;
@@ -152,6 +180,8 @@ kimore:feature_shoulder_distance_median a owl:NamedIndividual, kimore:Feature ;
     kimore:aggregation "median" ;
     kimore:usesJoint "ShoulderLeft" , "ShoulderRight" ;
     kimore:verticalReferenceIndependent true ;
+    kimore:thresholdStatus "undefined_pending_review" ;
+    kimore:thresholdBasis "单位是相机原始单位，暂不设阈值" ;
     kimore:version "1.0" ;
     rdfs:comment "link_shoulder，欧氏距离。"@zh .
 kimore:feature_hip_distance_median a owl:NamedIndividual, kimore:Feature ;
@@ -164,6 +194,8 @@ kimore:feature_hip_distance_median a owl:NamedIndividual, kimore:Feature ;
     kimore:aggregation "median" ;
     kimore:usesJoint "HipLeft" , "HipRight" ;
     kimore:verticalReferenceIndependent true ;
+    kimore:thresholdStatus "undefined_pending_review" ;
+    kimore:thresholdBasis "单位是相机原始单位，暂不设阈值" ;
     kimore:version "1.0" ;
     rdfs:comment "link_hip，欧氏距离。"@zh .
 kimore:feature_repetition_count_left a owl:NamedIndividual, kimore:Feature ;
@@ -176,8 +208,11 @@ kimore:feature_repetition_count_left a owl:NamedIndividual, kimore:Feature ;
     kimore:aggregation "count" ;
     kimore:usesJoint "ShoulderLeft" , "HipLeft" ;
     kimore:verticalReferenceIndependent true ;
+    kimore:hasSignConvention kimore:sign_left_positive ;
+    kimore:thresholdStatus "undefined_pending_review" ;
+    kimore:thresholdBasis "由 repetition_completed_expected 布尔标记判定，不用差值阈值" ;
     kimore:version "1.0" ;
-    rdfs:comment "峰计数按作者参数（height=mean、distance=⌊n/10⌋）；原先 6 对 5 的差异经复核源于右侧多取一次负号，与平台段处理无关。计数是非负量，不带符号约定。"@zh .
+    rdfs:comment "MATLAB findpeaks 与 scipy find_peaks 在平台段不等价，v1 只用于『是否完成 5 次』二值判断。"@zh .
 kimore:feature_repetition_count_right a owl:NamedIndividual, kimore:Feature ;
     rdfs:label "右侧动作重复次数"@zh ;
     kimore:featureId "repetition_count_right" ;
@@ -188,8 +223,11 @@ kimore:feature_repetition_count_right a owl:NamedIndividual, kimore:Feature ;
     kimore:aggregation "count" ;
     kimore:usesJoint "ShoulderRight" , "HipRight" ;
     kimore:verticalReferenceIndependent true ;
+    kimore:hasSignConvention kimore:sign_right_positive ;
+    kimore:thresholdStatus "undefined_pending_review" ;
+    kimore:thresholdBasis "由 repetition_completed_expected 布尔标记判定，不用差值阈值" ;
     kimore:version "1.0" ;
-    rdfs:comment "同上，右侧；计数是非负量，不带符号约定。"@zh .
+    rdfs:comment "同上，右侧。"@zh .
 kimore:feature_torso_tilt_left_excursion_up a owl:NamedIndividual, kimore:Feature ;
     rdfs:label "左侧躯干上向偏移"@zh ;
     kimore:featureId "torso_tilt_left_excursion_up" ;
@@ -199,9 +237,13 @@ kimore:feature_torso_tilt_left_excursion_up a owl:NamedIndividual, kimore:Featur
     kimore:hasSourceLine "feat_extract_Ex2.m:60,61,62" ;
     kimore:aggregation "max-of-diff" ;
     kimore:usesJoint "ShoulderLeft" , "HipLeft" ;
-    kimore:verticalReferenceIndependent true ;
+    kimore:verticalReferenceIndependent false ;
+    kimore:hasSignConvention kimore:sign_left_positive ;
+    kimore:minReportableDifference 1.0 ;
+    kimore:thresholdStatus "defined" ;
+    kimore:thresholdBasis "c-0001 角度单位族统一取 1.0°" ;
     kimore:version "1.0" ;
-    rdfs:comment "max − median（相对自身中位）：整段平移同时抬高 max 与 median，差值不变，故与竖直轴偏置无关，非负量不带符号约定。"@zh .
+    rdfs:comment "相对首个极值的上向偏移，依赖未标定的相机竖直轴。"@zh .
 kimore:feature_torso_tilt_left_excursion_down a owl:NamedIndividual, kimore:Feature ;
     rdfs:label "左侧躯干下向偏移"@zh ;
     kimore:featureId "torso_tilt_left_excursion_down" ;
@@ -211,9 +253,13 @@ kimore:feature_torso_tilt_left_excursion_down a owl:NamedIndividual, kimore:Feat
     kimore:hasSourceLine "feat_extract_Ex2.m:60,61,62" ;
     kimore:aggregation "max-of-diff" ;
     kimore:usesJoint "ShoulderLeft" , "HipLeft" ;
-    kimore:verticalReferenceIndependent true ;
+    kimore:verticalReferenceIndependent false ;
+    kimore:hasSignConvention kimore:sign_left_positive ;
+    kimore:minReportableDifference 1.0 ;
+    kimore:thresholdStatus "defined" ;
+    kimore:thresholdBasis "c-0001 角度单位族统一取 1.0°" ;
     kimore:version "1.0" ;
-    rdfs:comment "median − min：整段平移同时抬高 median 与 min，差值不变，故与竖直轴偏置无关，非负量不带符号约定。"@zh .
+    rdfs:comment "相对首个极值的下向偏移。"@zh .
 kimore:feature_torso_tilt_right_excursion_up a owl:NamedIndividual, kimore:Feature ;
     rdfs:label "右侧躯干上向偏移"@zh ;
     kimore:featureId "torso_tilt_right_excursion_up" ;
@@ -223,9 +269,13 @@ kimore:feature_torso_tilt_right_excursion_up a owl:NamedIndividual, kimore:Featu
     kimore:hasSourceLine "feat_extract_Ex2.m:41,42,43" ;
     kimore:aggregation "max-of-diff" ;
     kimore:usesJoint "ShoulderRight" , "HipRight" ;
-    kimore:verticalReferenceIndependent true ;
+    kimore:verticalReferenceIndependent false ;
+    kimore:hasSignConvention kimore:sign_right_positive ;
+    kimore:minReportableDifference 1.0 ;
+    kimore:thresholdStatus "defined" ;
+    kimore:thresholdBasis "c-0001 角度单位族统一取 1.0°" ;
     kimore:version "1.0" ;
-    rdfs:comment "同上，右侧；整段平移不改变该差值。"@zh .
+    rdfs:comment "同上，右侧。"@zh .
 kimore:feature_torso_tilt_right_excursion_down a owl:NamedIndividual, kimore:Feature ;
     rdfs:label "右侧躯干下向偏移"@zh ;
     kimore:featureId "torso_tilt_right_excursion_down" ;
@@ -235,6 +285,12 @@ kimore:feature_torso_tilt_right_excursion_down a owl:NamedIndividual, kimore:Fea
     kimore:hasSourceLine "feat_extract_Ex2.m:41,42,43" ;
     kimore:aggregation "max-of-diff" ;
     kimore:usesJoint "ShoulderRight" , "HipRight" ;
-    kimore:verticalReferenceIndependent true ;
+    kimore:verticalReferenceIndependent false ;
+    kimore:hasSignConvention kimore:sign_right_positive ;
+    kimore:minReportableDifference 1.0 ;
+    kimore:thresholdStatus "defined" ;
+    kimore:thresholdBasis "c-0001 角度单位族统一取 1.0°" ;
     kimore:version "1.0" ;
-    rdfs:comment "同上，右侧；整段平移不改变该差值。"@zh .
+    rdfs:comment "同上，右侧。"@zh .
+
+kimore:exercise_Es2 kimore:criteriaVersion "1.1" .

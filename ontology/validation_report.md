@@ -1,7 +1,7 @@
 # 本体与 SHACL 约束校验报告
 
-数据图：`ontology.ttl`（264 三元组）+ `features.ttl`（261 三元组）+ `examples_good.ttl`
-约束图：`shapes.ttl`（196 三元组）
+数据图：`ontology.ttl`（290 三元组）+ `features.ttl`（316 三元组）+ `examples_good.ttl`
+约束图：`shapes.ttl`（235 三元组）
 
 ## 一、期望
 
@@ -22,18 +22,24 @@ Conforms: True
 
 ## 三、违规实例（期望被拦下）
 
-**Conforms: False**，命中 7 条。
+**Conforms: False**，命中 13 条。
 
 ```
 Validation Report
 Conforms: False
-Results (7):
+Results (13):
 Constraint Violation in MinCountConstraintComponent (http://www.w3.org/ns/shacl#MinCountConstraintComponent):
 	Severity: sh:Violation
 	Source Shape: [ sh:datatype xsd:string ; sh:message Literal("特征必须能追到作者脚本的具体行号，例如 feat_extract_Ex2.m:26。", lang=zh) ; sh:minCount Literal("1", datatype=xsd:integer) ; sh:path kimore:hasSourceLine ; sh:pattern Literal("\.m:[0-9]") ]
 	Focus Node: kimore:feature_no_source
 	Result Path: kimore:hasSourceLine
 	Message: 特征必须能追到作者脚本的具体行号，例如 feat_extract_Ex2.m:26。
+Constraint Violation in MinCountConstraintComponent (http://www.w3.org/ns/shacl#MinCountConstraintComponent):
+	Severity: sh:Violation
+	Source Shape: [ sh:in ( Literal("defined") Literal("undefined_pending_review") ) ; sh:maxCount Literal("1", datatype=xsd:integer) ; sh:message Literal("每个特征都必须显式声明 thresholdStatus：defined 或 undefined_pending_review。留空等于「忘了定」，不允许。", lang=zh) ; sh:minCount Literal("1", datatype=xsd:integer) ; sh:path kimore:thresholdStatus ]
+	Focus Node: kimore:feature_no_source
+	Result Path: kimore:thresholdStatus
+	Message: 每个特征都必须显式声明 thresholdStatus：defined 或 undefined_pending_review。留空等于「忘了定」，不允许。
 Constraint Violation in MinCountConstraintComponent (http://www.w3.org/ns/shacl#MinCountConstraintComponent):
 	Severity: sh:Violation
 	Source Shape: [ sh:message Literal("方案必须显式声明至少三条不提供的结论（诊断 / 疗效 / 处方 等）。", lang=zh) ; sh:minCount Literal("3", datatype=xsd:integer) ; sh:path kimore:notProvided ]
@@ -46,6 +52,18 @@ Constraint Violation in MinCountConstraintComponent (http://www.w3.org/ns/shacl#
 	Focus Node: kimore:dev_bad
 	Result Path: kimore:supportedBy
 	Message: 至少一条证据条目。
+Constraint Violation in OrConstraintComponent (http://www.w3.org/ns/shacl#OrConstraintComponent):
+	Severity: sh:Violation
+	Source Shape: kimore:FeatureThresholdShape
+	Focus Node: kimore:feature_no_source
+	Value Node: kimore:feature_no_source
+	Message: 阈值状态与阈值本身必须一致：defined 要有数值，undefined_pending_review 不许有数值。
+Constraint Violation in OrConstraintComponent (http://www.w3.org/ns/shacl#OrConstraintComponent):
+	Severity: sh:Violation
+	Source Shape: kimore:FeatureThresholdShape
+	Focus Node: kimore:feature_threshold_missing
+	Value Node: kimore:feature_threshold_missing
+	Message: 阈值状态与阈值本身必须一致：defined 要有数值，undefined_pending_review 不许有数值。
 Constraint Violation in SPARQLConstraintComponent (http://www.w3.org/ns/shacl#SPARQLConstraintComponent):
 	Severity: sh:Violation
 	Source Shape: kimore:AssessmentShape
@@ -89,20 +107,32 @@ Constraint Violation in SPARQLConstraintComponent (http://www.w3.org/ns/shacl#SP
 	Message: 角度类特征若依赖相机竖直轴，必须绑定符号约定，否则不得进入解释文案。
 Constraint Violation in SPARQLConstraintComponent (http://www.w3.org/ns/shacl#SPARQLConstraintComponent):
 	Severity: sh:Violation
-	Source Shape: kimore:PlanShape
-	Focus Node: kimore:plan_bad
-	Value Node: kimore:plan_bad
-	Source Constraint: [ rdf:type sh:SPARQLConstraint ; sh:message Literal("方案文本中不得出现诊断、处方、治愈、确诊等医疗结论性措辞。", lang=zh) ; sh:select Literal("
-            SELECT $this ?label
+	Source Shape: kimore:FeatureShape
+	Focus Node: kimore:feature_threshold_missing
+	Value Node: kimore:feature_threshold_missing
+	Source Constraint: [ rdf:type sh:SPARQLConstraint ; sh:message Literal("角度类特征若依赖相机竖直轴，必须绑定符号约定，否则不得进入解释文案。", lang=zh) ; sh:select Literal("
+            SELECT $this ?unit
             WHERE {
-                $this rdfs:label ?label .
-                FILTER (
-                    CONTAINS(STR(?label), "诊断") ||
-                    CONTAINS(STR(?label), "处方") ||
-                    CONTAINS(STR(?label), "治愈") ||
-                    CONTAINS(STR(?label), "确诊")
-                )
+                $this kimore:unit ?unit .
+                $this kimore:verticalReferenceIndependent false .
+                FILTER (?unit = "degree")
+                FILTER NOT EXISTS { $this kimore:hasSignConvention ?s }
             }
         ") ]
-	Message: 方案文本中不得出现诊断、处方、治愈、确诊等医疗结论性措辞。
+	Message: 角度类特征若依赖相机竖直轴，必须绑定符号约定，否则不得进入解释文案。
+Constraint Violation in SPARQLConstraintComponent (http://www.w3.org/ns/shacl#SPARQLConstraintComponent):
+	Severity: sh:Violation
+	Source Shape: kimore:FeatureShape
+	Focus Node: kimore:feature_threshold_pending
+	Value Node: kimore:feature_threshold_pending
+	Source Constraint: [ rdf:type sh:SPARQLConstraint ; sh:message Literal("角度类特征若依赖相机竖直轴，必须绑定符号约定，否则不得进入解释文案。", lang=zh) ; sh:select Literal("
+            SELECT $this ?unit
+            WHERE {
+                $this kimore:unit ?unit .
+                $this kimore:verticalReferenceIndependent false .
+                FILTER (?unit = "degree")
+                FILTER NOT EXISTS { $this kimore:hasSignConvention ?s }
+            }
+        ") ]
+	Message: 角度类特征若依赖相机竖直轴
 ```

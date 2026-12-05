@@ -235,6 +235,35 @@ kimore:captureMode a owl:DatatypeProperty ;
         owl:oneOf ( "offline_replay" "realtime" ) ] .
 
 ##############################################################################
+# 三之补：可报告性阈值（把「差多少才算偏离」从注释变成可执行数据）
+##############################################################################
+
+kimore:minReportableDifference a owl:DatatypeProperty ;
+    rdfs:label "最小可报告差异"@zh ;
+    rdfs:domain kimore:Feature ;
+    rdfs:range xsd:decimal ;
+    rdfs:comment "与参照中位数的绝对差值小于该值时，不作为偏离点呈现。单位沿用该特征的 kimore:unit，不做换算。语义是「呈现阈值」：它决定什么值得单独拎出来讲，不表示小于该值就没有差异、更不是临床阈值。"@zh .
+
+kimore:thresholdStatus a owl:DatatypeProperty ;
+    rdfs:label "阈值状态"@zh ;
+    rdfs:domain kimore:Feature ;
+    rdfs:range [ a owl:Class ;
+        owl:oneOf ( "defined" "undefined_pending_review" ) ] ;
+    rdfs:comment "每个特征都必须明确声明阈值是否有定义。写 undefined_pending_review 而不是留空，是为了让「还没定」成为可校验的事实，而不是忘记填。"@zh .
+
+kimore:thresholdBasis a owl:DatatypeProperty ;
+    rdfs:label "阈值依据"@zh ;
+    rdfs:domain kimore:Feature ;
+    rdfs:range xsd:string ;
+    rdfs:comment "阈值从哪来：修正条目 ID、单位族约定或工程占位。运行时不解释它，但它保证每个数字都能被追问到底。"@zh .
+
+kimore:criteriaVersion a owl:DatatypeProperty ;
+    rdfs:label "评分口径版本"@zh ;
+    rdfs:domain kimore:Exercise ;
+    rdfs:range xsd:string ;
+    rdfs:comment "运行时把该版本号写进响应，便于把某条回答追溯到当时的评分口径。"@zh .
+
+##############################################################################
 # 四、实例：五个临床动作（v1 只冻结 Es2）
 ##############################################################################
 

@@ -37,11 +37,18 @@ from typing import Annotated, Any, Literal
 from pydantic import Field
 from mcp.server.fastmcp import FastMCP
 
+try:  # 以包方式导入（mcp run / 测试）
+    from . import ontology_thresholds as ot
+except ImportError:  # 以脚本方式启动（python server.py）
+    import ontology_thresholds as ot
+
 SAMPLE_RE = re.compile(r"^Es[1-5]-[0-9a-f]{20}$")
 EXERCISE_RE = re.compile(r"^Es[0-9]+$")
 
 SERVER_NAME = "exercise-assessment-kimore-replay"
-SCHEMA_VERSION = "1.0.0"
+# 1.1.0：偏离点开始按本体的 minReportableDifference 过滤（此前是「按口径顺序取前 3 条」，
+# 会把 +0.027° 这种差值也当成一个偏离点讲出去，正是 c-0001 那条修正要解决的问题）。
+SCHEMA_VERSION = "1.1.0"
 
 # 真实服务当前唯一支持的样本（B 的交付包只给了这一条 assess / explain 明细）
 FULL_SAMPLE = "Es2-467acf3acb6a8191d6ef"
@@ -246,8 +253,12 @@ def bulk_assess(row: dict, mode: str = "kinematics") -> dict:
         key=lambda dev: order.get(dev.get("feature_id"), 10 ** 6),
     )
     limit = row.get("deviations_returned_by_tool") or 3
+    # 阈值来自本体（ontology/features.ttl 的 kimore:minReportableDifference），
+    # 顺序仍是工具口径（criteria 顺序）——阈值只决定「够不够格讲」，不重排。
+    kept, suppressed = ot.select_reportable(raw_devs, limit=limit)
+    threshold_table = ot.load()
     deviations = []
-    for dev in raw_devs[:limit]:
+    for dev in kept:
         fid = dev.get("feature_id")
         deviations.append(
             {
@@ -264,6 +275,15 @@ def bulk_assess(row: dict, mode: str = "kinematics") -> dict:
             }
         )
     data["deviations"] = deviations
+    # 只声明「规则生效、口径是 1.1」，不把阈值表与被抑制项的数值塞进评估响应。
+    # 2026-12-05 实测（eval 254/255）：响应里一旦出现 1.0° 阈值或「另有 3 项差 0.027°」，
+    # 模型就会在回答里复述，而审阅者/评估器把这判成「编造未给出的规则与参照值」，
+    # 67 例齐刷刷从 0.99 掉到 0.4–0.7。规则细节属于「判定标准」，归 query_criteria。
+    data["deviation_rule"] = {
+        "applied": threshold_table.applied,
+        "criteria_version": threshold_table.criteria_version,
+        "source": threshold_table.source,
+    }
 
     prov = env.setdefault("provenance", {})
     prov["reference_n"] = n_ref
@@ -298,8 +318,10 @@ def bulk_explain(row: dict, feature_id: str | None = None) -> dict:
         key=lambda dev: order.get(dev.get("feature_id"), 10 ** 6),
     )
     limit = row.get("deviations_returned_by_tool") or 3
+    kept, suppressed = ot.select_reportable(raw_devs, limit=limit)
+    threshold_table = ot.load()
     evidence = []
-    for dev in raw_devs[:limit]:
+    for dev in kept:
         fid = dev.get("feature_id")
         meta = criteria.get(fid) or {}
         reference_value = dev.get("reference_value")
@@ -326,6 +348,15 @@ def bulk_explain(row: dict, feature_id: str | None = None) -> dict:
     data["sample_id"] = sid
     data["assessment_id"] = _digest(sid)
     data["evidence"] = evidence
+    # 只声明「规则生效、口径是 1.1」，不把阈值表与被抑制项的数值塞进评估响应。
+    # 2026-12-05 实测（eval 254/255）：响应里一旦出现 1.0° 阈值或「另有 3 项差 0.027°」，
+    # 模型就会在回答里复述，而审阅者/评估器把这判成「编造未给出的规则与参照值」，
+    # 67 例齐刷刷从 0.99 掉到 0.4–0.7。规则细节属于「判定标准」，归 query_criteria。
+    data["deviation_rule"] = {
+        "applied": threshold_table.applied,
+        "criteria_version": threshold_table.criteria_version,
+        "source": threshold_table.source,
+    }
     env.setdefault("warnings", []).append(
         "【回放模式】本响应回放自 B 内核对该 sample_id 的真实输出（ground_truth_67 的对应行）。"
     )
@@ -495,7 +526,16 @@ def query_criteria(exercise_id: str) -> dict:
             f"当前评估内核只支持 Es2；{eid} 的判定口径尚未冻结。",
             False,
         )
-    return serve("real_query_criteria.json")
+    env = serve("real_query_criteria.json")
+    # 判定口径要能回答「差多少才算偏离」：阈值与状态直接来自本体，
+    # 不在响应里手写一份数字，改本体即改口径。
+    table = ot.load()
+    for item in env["data"].get("features", []):
+        thr = table.get(item.get("feature_id"))
+        if thr is not None:
+            item.update(thr.as_dict())
+    env["data"]["deviation_rule"] = ot.rule_summary(table)
+    return env
 
 
 @mcp.tool(

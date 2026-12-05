@@ -1,11 +1,11 @@
-@prefix kimore: <https://kimore.liaoyuyoufang.example/ontology#> .
+﻿@prefix kimore: <https://kimore.liaoyuyoufang.example/ontology#> .
 @prefix sh:     <http://www.w3.org/ns/shacl#> .
 @prefix rdf:    <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
 @prefix rdfs:   <http://www.w3.org/2000/01/rdf-schema#> .
 @prefix xsd:    <http://www.w3.org/2001/XMLSchema#> .
 
 ##############################################################################
-# 「聊愈有方」本体约束 v1.0（与 ontology.ttl 1.0.0 配套）
+# 「聊愈有方」本体约束 v1.1（与 ontology.ttl 1.1.0 配套；v1.1 新增第 9 节：可报告性阈值）
 #
 # 这套 shapes 的作用不是「数据校验」，而是把评分表里的承诺变成可执行的规则：
 #   - 决策可溯源  -> Deviation 必须挂 Assessment、Feature 必须挂代码行
@@ -289,4 +289,67 @@ kimore:EvidenceShape a sh:NodeShape ;
         sh:minCount 1 ;
         sh:datatype xsd:string ;
         sh:message "证据条目必须给出论文出处或数据集统计出处。"@zh
+    ] .
+
+##############################################################################
+# 9. 可报告性阈值：什么值得单独讲，必须是可校验的数据而不是注释
+#
+# 为什么要有这一节：c-0001 那条治疗师修正（左侧峰值 +0.027° 不该作为偏离点）
+# 原先只写在 features.v2.ttl 的 calibrationNote 里——人能读，程序读不到，
+# 于是运行期照样把一个 0.027° 的差当成三个偏离点之一讲出去。
+# 现在把阈值升成 datatype property，并在这里约束三件事：
+#   1. 每个特征都必须声明「有没有阈值」，留空不允许（漏填 = 违规）；
+#   2. 声明有阈值，就必须恰好给一个十进制数；声明待定，就必须一个都不给；
+#   3. 角度类特征不许停在「待定」——角度是本项目唯一有修正依据的单位族。
+##############################################################################
+
+kimore:FeatureThresholdShape a sh:NodeShape ;
+    sh:targetClass kimore:Feature ;
+    sh:property [
+        sh:path kimore:thresholdStatus ;
+        sh:minCount 1 ;
+        sh:maxCount 1 ;
+        sh:in ( "defined" "undefined_pending_review" ) ;
+        sh:message "每个特征都必须显式声明 thresholdStatus：defined 或 undefined_pending_review。留空等于「忘了定」，不允许。"@zh
+    ] ;
+    sh:property [
+        sh:path kimore:minReportableDifference ;
+        sh:maxCount 1 ;
+        sh:datatype xsd:decimal ;
+        sh:message "minReportableDifference 只能有一个，且必须是十进制数；单位沿用该特征的 kimore:unit。"@zh
+    ] ;
+    sh:or (
+        [
+            sh:property [
+                sh:path kimore:thresholdStatus ;
+                sh:hasValue "defined"
+            ] ;
+            sh:property [
+                sh:path kimore:minReportableDifference ;
+                sh:minCount 1
+            ]
+        ]
+        [
+            sh:property [
+                sh:path kimore:thresholdStatus ;
+                sh:hasValue "undefined_pending_review"
+            ] ;
+            sh:property [
+                sh:path kimore:minReportableDifference ;
+                sh:maxCount 0
+            ]
+        ]
+    ) ;
+    sh:message "阈值状态与阈值本身必须一致：defined 要有数值，undefined_pending_review 不许有数值。"@zh ;
+    sh:sparql [
+        a sh:SPARQLConstraint ;
+        sh:message "角度类特征（unit=degree）必须给出 minReportableDifference：这是本项目唯一有治疗师修正依据的单位族。"@zh ;
+        sh:select """
+            SELECT $this ?status
+            WHERE {
+                $this kimore:unit "degree" .
+                $this kimore:thresholdStatus ?status .
+                FILTER (?status != "defined")
+            }
+        """
     ] .

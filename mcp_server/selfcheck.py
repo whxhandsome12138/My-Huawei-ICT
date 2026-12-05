@@ -203,6 +203,44 @@ async def run(port: int, out_dir: str, host: str = "127.0.0.1") -> int:
 
             await ck.check("B 工具", "plan_session 两条记录可比", t_plan)
 
+            async def t_threshold_rule() -> tuple[bool, str]:
+                # 规则细节只在 query_criteria（判定标准）里，评估响应只声明「生效」。
+                env = await call("query_criteria", {"exercise_id": "Es2"})
+                rule = env["data"].get("deviation_rule") or {}
+                thr = rule.get("thresholds") or {}
+                ok = (
+                    rule.get("applied") is True
+                    and str(rule.get("source", "")).endswith("ontology/features.ttl")
+                    and rule.get("criteria_version") == "1.1"
+                    and len(thr) == 12
+                    and all(abs(float(v) - 1.0) < 1e-9 for v in thr.values())
+                    and len(rule.get("undefined_features") or []) == 5
+                )
+                return ok, (
+                    f"applied={rule.get('applied')} ver={rule.get('criteria_version')} "
+                    f"thr={len(thr)} pending={len(rule.get('undefined_features') or [])}"
+                )
+
+            await ck.check("B 工具", "阈值来自本体 features.ttl（12 定 / 5 待定）", t_threshold_rule)
+
+            async def t_threshold_filtering() -> tuple[bool, str]:
+                # c-0001 的原始场景：左侧峰值 +0.027°、左侧活动范围 +0.239° 差值太小，
+                # 1.0° 阈值下不该再出现在 deviations 里；同时评估响应不吐被抑制项明细。
+                env = await call("assess_exercise", {"sample_id": FULL})
+                d = env["data"]
+                fids = [x["feature_id"] for x in (d.get("deviations") or [])]
+                rule = d.get("deviation_rule") or {}
+                ok = (
+                    "torso_tilt_left_peak" not in fids
+                    and "torso_tilt_left_range" not in fids
+                    and set(rule) == {"applied", "criteria_version", "source"}
+                    and "suppressed_below_threshold" not in d
+                    and len(fids) == 3
+                )
+                return ok, f"dev={fids} rule_keys={sorted(rule)}"
+
+            await ck.check("B 工具", "0.027° 不再当偏离点 / 规则只声明不展开", t_threshold_filtering)
+
             # ---------------- C 五类失败路径 ----------------
             async def t_not_found() -> tuple[bool, str]:
                 env = await call("assess_exercise", {"sample_id": "Es2-ffffffffffffffffffff"})

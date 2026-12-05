@@ -272,6 +272,41 @@ reportable(f) = |diff_f| >= MRD_abs[unit(f)]  AND  |diff_f| >= k * IQR_f
 **验收话术**：改 `corrections.jsonl` 一条 → 重跑生成 → 服务端选点结果变化，全程无需改 Python。
 这条链路写进文档，就是 ③ 的「效率优势」实证。
 
+**落地记录（2026-12-05，agent v59 + MCP 1.1.0）**
+
+实际做法比上面的建议更进一步：**阈值没有另生成一份 `thresholds.json`，而是直接写进本体**，运行时读本体。
+多出来的这份文件会成为第三个真相源（本体一个、JSON 一个、Python 默认值一个），迟早对不上。
+
+| 环节 | 落在哪 | 内容 |
+| :-- | :-- | :-- |
+| 修正项 | `ontology/corrections.jsonl` c-0001 | 「左侧峰值 +0.027° 不作为偏离点」 |
+| 本体属性 | `ontology/ontology.ttl`（4 个新属性） | `kimore:minReportableDifference`(xsd:decimal)、`kimore:thresholdStatus`(`defined`/`undefined_pending_review`)、`kimore:thresholdBasis`、`kimore:criteriaVersion` |
+| 实例数据 | `ontology/features.ttl`（17 个 Feature） | 12 个角度特征 `1.0` + `"defined"` + 溯源 `"c-0001 …"`；3 个 `source_length_unit` 与 2 个 `count` 写 `"undefined_pending_review"` |
+| 约束 | `ontology/shapes.ttl` 第 9 节 | `FeatureThresholdShape`：必须有 `thresholdStatus`；`defined` 恰好 1 个 decimal；`pending` 不得有；SPARQL 检查所有 `degree` 特征必须 `defined` |
+| 生成 | `tools/gen_ontology_features.py` | `THRESHOLDS` 字典 + `render()` 输出三个属性；改字典 → 重跑即生效，不碰 Python 逻辑 |
+| 运行时 | `mcp_server/ontology_thresholds.py` | rdflib 读 `features.ttl` → `ThresholdTable`；`select_reportable()` 过滤并**不重排**（顺序权威仍在工具侧，见 issue #9 第 1 条）；读不到则降级 `applied=false`、不丢偏离点 |
+| 接线 | `mcp_server/server.py` | `assess_exercise` / `explain_deviation` / `query_criteria` 三条路径；响应加 `data.deviation_rule`（规则来源/口径版本/12 个阈值/5 个待定）与 `data.suppressed_below_threshold`（被抑制项 + 阈值 + 原因）；`SCHEMA_VERSION` → `1.1.0` |
+| 期望答案 | `tools/platform_eval_run.py` | **import 同一个模块**算偏离点，并把「另有 N 项 < 1.0° 未单列」写进参考答案——否则评估器会按旧口径判「漏报」 |
+
+为什么阈值只给角度族：`source_length_unit` 是相机原始长度单位，换算成厘米依赖拍摄距离，编一个数就是伪精度；
+`count` 的判定本来就该看 `repetition_completed_expected` 布尔标记，不该再看差值。
+
+**影响量化（67 段真实数据，`tools/_impact_threshold.py` 可复算）**：
+
+| 指标 | 数值 |
+| :-- | :-- |
+| 前 3 条偏离点会变的记录 | **28 / 67** |
+| 被抑制的偏离项总数 | 33（`torso_tilt_right_peak` 15、`torso_tilt_left_peak` 12、`torso_tilt_left_range` 6） |
+| 抑制后可报告项仍 ≥3 的记录 | 67 / 67（提示词「最多讲 3 个」不用改） |
+| 把 distance 特征顶进前 3 的记录 | 0（不设阈值反而会引出 0.006 这种荒诞项） |
+| 1005 个 \|Δ\| 中 < 1.0° 的 | 318（中位数 2.956°，10% 分位 0.019°） |
+
+**验收**：`python mcp_server/test_ontology_thresholds.py` → 17/17；
+`python mcp_server/selfcheck.py --port 9700` → **19/19**（新增「阈值来自本体（12 定 / 5 待定）」与「被抑制项单独列出、不混进 deviations」两条）；
+`python tools/validate_ontology.py` → `good conforms=True  bad conforms=False  bad violations=13`。
+
+一句话口径：**改本体里一个数，工具讲什么就变了；Python 代码不用动。**
+
 ---
 
 ## 三、交互侧需求（B 组）

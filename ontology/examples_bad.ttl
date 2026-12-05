@@ -1,11 +1,11 @@
-@prefix kimore: <https://kimore.liaoyuyoufang.example/ontology#> .
+﻿@prefix kimore: <https://kimore.liaoyuyoufang.example/ontology#> .
 @prefix rdfs:   <http://www.w3.org/2000/01/rdf-schema#> .
 @prefix xsd:    <http://www.w3.org/2001/XMLSchema#> .
 
 ##############################################################################
 # 故意违规的实例：用于证明 shapes.ttl 的约束真的会触发（而不是写在文档里好看）
 #
-# 预期违规（共 5 条）：
+# 预期违规（共 5 条 + v1.1 新增 2 条阈值错法）：
 #   1. 评估没有历史临床评分（observedLabelPresent=false），却产生了偏离项   -> SPARQL
 #   2. 该偏离项置信度 0.45 < 0.6                                          -> Warning
 #   3. 方案里出现「诊断」字样                                              -> SPARQL
@@ -44,3 +44,32 @@ kimore:feature_no_source a kimore:Feature ;
     kimore:aggregation "median" ;
     kimore:verticalReferenceIndependent false ;
     kimore:version "1.0" .
+
+##############################################################################
+# v1.1 新增：阈值的两种典型错法
+#   6. 说自己定了阈值，却没给数字            -> sh:or / minCount
+#   7. 角度特征停在「待人工评审」            -> SPARQL（degree 必须 defined）
+##############################################################################
+
+kimore:feature_threshold_missing a kimore:Feature ;
+    kimore:featureId "threshold_missing_feature" ;
+    kimore:unit "degree" ;
+    kimore:evidenceLevel "verified_paper" ;
+    kimore:hasSourceLine "feat_extract_Ex2.m:99" ;
+    kimore:aggregation "max" ;
+    kimore:verticalReferenceIndependent false ;
+    kimore:thresholdStatus "defined" ;
+    kimore:version "1.0" ;
+    rdfs:label "声称定了阈值但没给数"@zh .
+
+kimore:feature_threshold_pending a kimore:Feature ;
+    kimore:featureId "threshold_pending_feature" ;
+    kimore:unit "degree" ;
+    kimore:evidenceLevel "verified_paper" ;
+    kimore:hasSourceLine "feat_extract_Ex2.m:99" ;
+    kimore:aggregation "max" ;
+    kimore:verticalReferenceIndependent false ;
+    kimore:thresholdStatus "undefined_pending_review" ;
+    kimore:thresholdBasis "还没想好" ;
+    kimore:version "1.0" ;
+    rdfs:label "角度特征的阈值还在待定"@zh .

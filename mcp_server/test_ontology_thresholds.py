@@ -1,0 +1,117 @@
+"""ontology_thresholds 的单元测试。
+
+用法：
+    python mcp_server/test_ontology_thresholds.py      # 仓库根下
+    cd mcp_server && python test_ontology_thresholds.py
+
+为什么要有这份测试：阈值一旦写错，错的不是代码而是**临床表述**——
+0.027° 的差被当成偏离点讲出去，是 c-0001 那条治疗师修正要拦的事。
+所以这里钉住四类行为：解析、过滤、降级、与本体的一致性。
+"""
+from __future__ import annotations
+
+import io
+import os
+import sys
+from pathlib import Path
+
+sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", errors="replace")
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+
+import ontology_thresholds as ot  # noqa: E402
+
+PASS = 0
+FAIL = 0
+
+
+def check(name: str, ok: bool, detail: str = "") -> None:
+    global PASS, FAIL
+    if ok:
+        PASS += 1
+        print(f"[PASS] {name}")
+    else:
+        FAIL += 1
+        print(f"[FAIL] {name}  {detail}")
+
+
+def dev(fid: str, delta: float) -> dict:
+    return {"feature_id": fid, "observed": 0.0, "reference_value": 0.0, "difference": delta}
+
+
+def main() -> int:
+    ot.reset_cache()
+    table = ot.load(reload=True)
+
+    # 1. 解析：17 个特征全部读进来，角度族有阈值、其余显式待定
+    check("读到 17 个特征", len(table.features) == 17, f"got={len(table.features)}")
+    check("applied=True（默认开启）", table.applied is True, f"error={table.error}")
+    check("口径版本 1.1", table.criteria_version == "1.1", f"got={table.criteria_version}")
+    degree = [f for f in table.features.values() if f.unit == "degree"]
+    check("角度族 12 个全部定阈值", len(degree) == 12 and all(f.min_delta == 1.0 for f in degree),
+          f"degree={len(degree)} values={sorted({f.min_delta for f in degree})}")
+    pending = [f for f in table.features.values() if f.min_delta is None]
+    check("其余 5 个显式待定（不是漏填）", len(pending) == 5 and all(f.status == ot.PENDING for f in pending),
+          f"pending={[f.feature_id for f in pending]}")
+
+    # 2. 过滤：0.027° 必须被挡下（c-0001 的原始场景）
+    kept, suppressed = ot.select_reportable(
+        [dev("torso_tilt_left_peak", 0.027), dev("torso_tilt_right_peak", -4.066),
+         dev("torso_tilt_left_range", 0.239), dev("elbow_angle_left_median", 6.388)],
+        limit=3,
+    )
+    check("+0.027° 与 +0.239° 都不算偏离点",
+          [d["feature_id"] for d in suppressed] == ["torso_tilt_left_peak", "torso_tilt_left_range"],
+          f"suppressed={[d['feature_id'] for d in suppressed]}")
+    check("过滤后取前 3 条且保持原顺序",
+          [d["feature_id"] for d in kept] == ["torso_tilt_right_peak", "elbow_angle_left_median"],
+          f"kept={[d['feature_id'] for d in kept]}")
+    check("抑制项带阈值以便回答里说明", suppressed[0]["threshold"] == 1.0, f"{suppressed[0]}")
+
+    # 3. 边界：正好等于阈值算可报告；无阈值的特征永远可报告
+    kept2, sup2 = ot.select_reportable([dev("torso_tilt_left_peak", -1.0)], limit=3)
+    check("|Δ| 正好等于阈值算可报告", len(kept2) == 1 and not sup2)
+    kept3, sup3 = ot.select_reportable([dev("hand_distance_median", 0.001)], limit=3)
+    check("无阈值特征不被过滤", len(kept3) == 1 and not sup3)
+
+    # 4. 数量上限：limit 生效，超出的不进 selected、也不算 suppressed
+    kept4, sup4 = ot.select_reportable(
+        [dev("torso_tilt_left_peak", 5.0), dev("torso_tilt_right_peak", 4.0),
+         dev("torso_tilt_left_range", 3.0), dev("torso_tilt_right_range", 2.0)],
+        limit=3,
+    )
+    check("limit=3 只返回 3 条", len(kept4) == 3 and not sup4, f"kept={len(kept4)} sup={len(sup4)}")
+
+    # 5. 降级：本体读不到时退回「全部可报告」，并标 applied=False
+    ot.reset_cache()
+    broken = ot.load("no_such_file.ttl", reload=True)
+    check("本体缺失时降级 applied=False", broken.applied is False and broken.error, f"{broken.error}")
+    kept5, sup5 = ot.select_reportable([dev("torso_tilt_left_peak", 0.027)], limit=3, table=broken)
+    check("降级时不丢偏离点", len(kept5) == 1 and not sup5)
+
+    # 6. 开关：LYF_THRESHOLDS=off 等价于接入前的行为
+    os.environ["LYF_THRESHOLDS"] = "off"
+    try:
+        off = ot.load(reload=True)
+        check("LYF_THRESHOLDS=off 时 applied=False", off.applied is False, f"{off.error}")
+        kept6, sup6 = ot.select_reportable([dev("torso_tilt_left_peak", 0.027)], limit=3, table=off)
+        check("关闭后不再过滤", len(kept6) == 1 and not sup6)
+    finally:
+        os.environ.pop("LYF_THRESHOLDS", None)
+
+    # 7. 响应里的规则声明可以自证来源
+    ot.reset_cache()
+    summary = ot.rule_summary(ot.load(reload=True))
+    check("规则声明含来源与口径版本",
+          summary["source"] == "ontology/features.ttl" and summary["criteria_version"] == "1.1",
+          f"{summary['source']} {summary['criteria_version']}")
+    check("规则声明列出 12 个阈值", len(summary["thresholds"]) == 12, f"{len(summary['thresholds'])}")
+
+    print()
+    print(f"通过 {PASS} 项，失败 {FAIL} 项")
+    return 0 if FAIL == 0 else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

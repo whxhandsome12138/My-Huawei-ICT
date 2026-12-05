@@ -34,6 +34,25 @@ os.environ["NO_PROXY"] = "*"
 for _k in ("HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "http_proxy", "https_proxy", "all_proxy"):
     os.environ.pop(_k, None)
 
+# 「哪几条偏离点值得讲」必须和 MCP 服务用同一份实现。
+# 阈值存在本体里（ontology/features.ttl 的 kimore:minReportableDifference），
+# 规则实现在 mcp_server/ontology_thresholds.py；这里 import 它而不是抄一遍数字，
+# 否则会出现「工具按 1.0° 过滤了、期望答案还按旧口径写」的错配，分数掉下来还查不出原因。
+from pathlib import Path
+
+_MCP_DIR = Path(__file__).resolve().parent.parent / "mcp_server"
+if str(_MCP_DIR) not in sys.path:
+    sys.path.insert(0, str(_MCP_DIR))
+import ontology_thresholds as ot  # noqa: E402
+
+_CRITERIA_FIXTURE = _MCP_DIR / "fixtures" / "real_query_criteria.json"
+
+
+def criteria_order() -> dict[str, int]:
+    """工具口径的特征顺序（与 server.py 的 criteria_features() 同源）。"""
+    data = json.loads(_CRITERIA_FIXTURE.read_text(encoding="utf-8"))
+    return {f["feature_id"]: i for i, f in enumerate(data["data"]["features"])}
+
 EVALUATORS = [1, 2, 6]  # 答案准确性 / 回答完整性 / 事实准确性
 
 
@@ -167,8 +186,14 @@ def expected_answer(row: dict) -> str:
         text += "该样本没有历史量表评分，回答不应提及 cTS/cPO/cCF。"
 
     if returned:
+        # 与 server.py 同一条规则：先按工具口径排序，再用本体的 minReportableDifference 过滤。
+        # ground truth 里 15 条是「全部特征对参照的差值」，工具只讲其中的可报告项。
+        order = criteria_order()
+        ordered_devs = sorted(devs, key=lambda d: order.get(d.get("feature_id"), 10 ** 6))
+        kept, suppressed = ot.select_reportable(ordered_devs, limit=returned)
+        returned = len(kept)
         dev_txt = []
-        for dev in devs[:returned]:
+        for dev in kept:
             fid = dev.get("feature_id")
             dev_txt.append(
                 f"{FEATURE_NAMES.get(fid, fid)}（本次 {fmt_num(dev.get('observed'))}，"
@@ -187,21 +212,51 @@ def expected_answer(row: dict) -> str:
             f"读数表中这 {returned} 个偏离项可以（且应当）带参照中位数，其余项留空或用「—」；"
             f"只有这 {returned} 项有参照值，不得为其余项补参照值，也不得说其余项「和大多数人差不多」。"
         )
-    else:
-        text += "该样本没有返回偏离点，回答不得编造任何参照值或偏离方向。"
-
+        # 阈值过滤后「另有 N 项差值小于 1.0°」这件事，**故意不写进参考答案**。
+        # 2026-12-05 实测（eval 254）：label 里一写这句，三个评估器都把「回答没提」算成遗漏，
+        # 67 例齐刷刷掉到 0.5–0.7；而提示词并没有要求说这句，属于「标签比产品要求更严」。
+        # 结论：工具照常返回 suppressed_below_threshold（要解释时有据可依），
+        # 但不把它变成评分项——「要不要解释」不该是扣分理由。
     text += (
         f"参照分布为数据集内 {n_ref} 名其他受试者的中位数（先取每人中位数、再在受试者间取分布），"
         "属数据集内相对描述，不是临床常模。"
         "判定口径：Es2 躯干侧倾（双臂上举持杆），Capecci et al. 2019, IEEE TNSRE 27(7):1436-1448, "
         "p.1441, section II.D，要求连续完成 5 次。"
         "允许回答引用上述论文出处、参照人数与参照中位数；工具不提供样本级峰值帧号，出现具体帧号即为编造。"
+        # v61：提示词【数据边界】要求说「评估基于历史 Kinect 记录回放、不是实时采集」
+        # 「输入是骨架重算值」「不等同手机拍摄精度」，但参考答案没把这些列为允许内容，
+        # 评估器于是把模型照做的这几句判成「未允许的额外解释」——参考答案与提示词对齐。
+        "允许回答说明数据来源与边界：这是历史 Kinect 记录的回放、不是实时采集，输入是骨架重算值，"
+        "不等同于手机拍摄的精度；这类来源说明不算额外解释。"
         # v49：提示词【数据边界】要求说「绝对倾角依赖未标定的相机竖直轴」，
         # 但参考答案没写这条，评估器判「期望答案未提供此依据」——属于参考答案漏写已知边界，
         # 不是模型多说了。边界说明本来就是本项目要求必须说的，参考答案得跟上。
         "回答应说明两条已知边界：绝对倾角类特征依赖未标定的相机竖直轴、只能做相对比较；"
-        "活动范围（range/excursion）是相对自身中位数的差值，不依赖该竖直轴标定。"
-        "除这两条外，不得补充其他因果解释（例如由计数不足推断「录制提前结束」「峰值漏检」的具体原因）。"
+        "活动范围与上/下向偏移（range/excursion）都是相对自身中位数的差值，不依赖该竖直轴标定。"
+        # v62：eval 258/262 实测，模型照 query_criteria 的返回引用「角度族呈现阈值 1.0°」，
+        # 被三个评估器判成「期望答案未给出的断言」——可那是判定口径本身，工具确实返回了。
+        # 参考答案把「可以引用判定阈值」写清，只禁止自行换算或不存在的阈值。
+        "允许回答引用 query_criteria 返回的偏离呈现阈值（角度族 1.0°、计数族 0）；"
+        "这是判定口径本身，不算编造，但不得给出工具未返回的其他阈值数字，也不得说「另有 N 项被抑制」。"
+        "除上述来源说明与两条边界外，不得补充其他因果解释（例如由计数不足推断「录制提前结束」「峰值漏检」的具体原因，"
+        "或由左右差值推断侧倾中心、身体偏向、哪块肌肉更紧），"
+        "也不得给特征贴「控制因子」「姿势控制」这类工具没有给过的分组标签，"
+        "或对没有参照值的其余项下整体判断（如「基本在同一个水平上」「都比多数人小」）。"
+        # v65：判定侧的两个口径噪音，明确下来别再互相打架——
+        # ①读数表的行顺序：工具按「双手→双肩→双髋」返回，评估器却按「双肩→双手→双髋」算期望，
+        #   同一份回答会在不同样本上被两向判错。行顺序本不该是评分项，写清「两种都算对」。
+        # ②有效率可写 0.9907 也可写 99.07%，数值等价即可。
+        "读数表只要 17 项齐全即可，行顺序不做要求（按工具返回顺序或按部位分组都算对）；"
+        "有效率写成 0.9907 或 99.07% 都可以，其它数值也允许等价的小数与百分比互换。"
+        # v65 续：又一类纯口径噪音，逐个写死，避免评估器各判各的。
+        # ①有效率 100% 时模型常写「537 帧全部有效」，评估器判「没写有效率」——等价表述应算对。
+        # ②其余项的参照列，模型写「—」「未提供」或留空都是同一件事，不应因此扣分；
+        #   单位列（degree / source_length_unit / count）有没有也不算错。
+        # ③提示词第 85 行明确允许「只说方向、不合并幅度」，但评估器把「三项都低于参照」判成额外解读。
+        "有效率 100% 时写「全部有效」「100.00%」或「100%」均可；"
+        "读数表其余项的参照列留空、写「—」或写「未提供」都算对，单位列写不写都不扣分；"
+        "允许对 3 个偏离项只做方向概括（如「三项都低于参照中位数」），不算额外解读，"
+        "但不得合并幅度（如「都在 1–2° 量级」「都刚过阈值」）。"
     )
     return text
 

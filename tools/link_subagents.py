@@ -1,4 +1,4 @@
-﻿# -*- coding: utf-8 -*-
+# -*- coding: utf-8 -*-
 """B5 落地第二步：把两个子智能体挂到主智能体 3，发布 v55。
 
 用法（ADMIN）：
@@ -19,11 +19,14 @@ REPO = Path(r"F:\deepseek-harness\华为ICT\repo")
 AGENT_ID = 3
 BASE_VERSION = 54
 CAPTURE_ID, PLANNER_ID = 6, 7
-VERSION_NAME = "v57 转交说明 + 截断重取"
+CAPTURE_VERSION, PLANNER_VERSION = 3, 3
+VERSION_NAME = "v59 可报告阈值接入（工具侧按本体阈值过滤）"
 RELEASE_NOTE = (
-    "主提示词删掉已下放的 check_* / dual_report / plan_session 调用细节，改写成「交给素材质检员」"
-    "的转交说明；补「转交要及时」「同一工具同一参数一轮只调一次」「不许拿工具返回被截断当理由」；"
-    "工作流程与对治疗师两节的 plan_session 改为转交「对比与随访」；把「一轮只调一次」改成「不全就重取」，修掉 v56 因禁止重取导致的缺项与参照值错配"
+    "工具侧接本体阈值：assess_exercise / explain_deviation / query_criteria 现在从 ontology/features.ttl "
+    "读 kimore:minReportableDifference（12 个角度特征 1.0°，其余显式待定），|Δ|<1.0° 的不再作为偏离点，"
+    "并在 data.deviation_rule 与 data.suppressed_below_threshold 里自证规则来源。"
+    "提示词未改（沿用 v57），故本条版本只是把配置从 v58 的错误重建里拉回来："
+    "主智能体 8 工具 / 3 Skill / 两个协作智能体（素材质检员 v3、对比与随访 v3）。"
 )
 
 
@@ -49,15 +52,21 @@ def prompt_body() -> str:
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--apply", action="store_true")
+    ap.add_argument("--base-version", type=int, default=BASE_VERSION, help="取哪个已发布版本作为字段基线")
+    ap.add_argument("--capture-version", type=int, default=CAPTURE_VERSION)
+    ap.add_argument("--planner-version", type=int, default=PLANNER_VERSION)
     args = ap.parse_args()
 
-    full = api(f"/agent/{AGENT_ID}/versions/{BASE_VERSION}/detail")
+    full = api(f"/agent/{AGENT_ID}/versions/{args.base_version}/detail")
     if "_http_error" in full:
         print("取基线版本失败:", full)
         return 1
 
     new_prompt = prompt_body()
-    related = [{"agent_id": CAPTURE_ID, "version_no": 1}, {"agent_id": PLANNER_ID, "version_no": 1}]
+    related = [
+        {"agent_id": CAPTURE_ID, "version_no": args.capture_version},
+        {"agent_id": PLANNER_ID, "version_no": args.planner_version},
+    ]
 
     print("=== 变更预览 ===")
     print(f"提示词: {len(full.get('prompt') or '')} -> {len(new_prompt)} 字符"

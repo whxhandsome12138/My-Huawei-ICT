@@ -1,4 +1,4 @@
-# 「聊愈有方」评估标准本体 v1.0
+# 「聊愈有方」评估标准本体 v1.1
 
 ## 文件清单
 
@@ -6,7 +6,7 @@
 | :-- | :-- | :-- |
 | `ontology.ttl` | 类、属性、动作与数据集实例 | 人工 |
 | `features.ttl` | Es2 的 17 个特征个体 | **脚本生成，勿手改** |
-| `shapes.ttl` | SHACL 约束（把评分表的承诺变成可执行规则） | 人工 |
+| `shapes.ttl` | SHACL 约束（把评分表的承诺变成可执行规则；第 9 节管可报告阈值） | 人工 |
 | `examples_good.ttl` | 一条完整合规链路（评估→证据→偏离→方案→技能） | 人工 |
 | `examples_bad.ttl` | 故意违规的对照，用来证明约束真的会拦 | 人工 |
 | `validation_report.md` | 校验输出，可直接截图进答辩 PPT | 脚本生成 |
@@ -20,7 +20,7 @@
 - 方案文本里出现「诊断 / 处方 / 治愈 / 确诊」直接判违规；
 - 每个特征必须带 `hasSourceLine`，否则不可进入解释。
 
-`examples_bad.ttl` 就是证据：同一套 shapes，合规实例通过、违规实例被拦下 7 条。
+`examples_bad.ttl` 就是证据：同一套 shapes，合规实例通过、违规实例被拦下 13 条（v1.1 的阈值约束又加了 2 条坏例）。
 
 ## 校验
 
@@ -35,7 +35,7 @@ python tools\validate_ontology.py
 [PASS] 合规实例通过约束
 [PASS] 违规实例被拦下
 [PASS] 违规原因不少于 4 条
-good conforms=True  bad conforms=False  bad violations=7
+good conforms=True  bad conforms=False  bad violations=13
 ```
 
 ## 17 个特征是怎么来的（半自动）
@@ -59,6 +59,31 @@ python tools\gen_ontology_features.py --check  # 只检查是否与契约同步
 3. **重复次数不建模成精确值**。MATLAB `findpeaks` 与 scipy `find_peaks` 在平台段不等价（同一段 6 vs 5），v1 只用于「是否完成 5 次」的二值判断。
 4. **数据集必须声明 `captureMode`**。回放就是回放，`offline_replay` 与 `realtime` 分开，杜绝「暗示实时」。
 
+## 阈值：本体怎么管「够不够格讲」
+
+v1.1 之前，「+0.027° 不该当作偏离点」这条治疗师修正只写在注释里，工具照旧把它排进前 3 条——本体是文档，不是运行时。
+
+现在它是属性：
+
+```turtle
+kimore:feature_torso_tilt_left_peak
+    a kimore:Feature ;
+    kimore:minReportableDifference 1.0 ;
+    kimore:thresholdStatus "defined" ;
+    kimore:thresholdBasis "c-0001：治疗师修正…" .
+```
+
+三个约定：
+
+1. **只给角度族定阈值**（12 个 `degree` 特征）。`source_length_unit` 是相机原始单位，换算成厘米依赖拍摄距离，编一个数就是伪精度；`count` 的判定该看 `repetition_completed_expected`，不该看差值。
+2. **没定就显式写 `undefined_pending_review`**，把「还没定」变成可校验的事实。`shapes.ttl` 第 9 节强制 `degree` 特征必须 `defined`，所以漏填会被校验拦下。
+3. **语义写清楚：这是呈现阈值，不是临床阈值**。小于 1.0° 不等于没有差异，只表示这个数据集的分辨率不足以支撑把它当偏离点讲。
+
+运行时读它：`mcp_server/ontology_thresholds.py` 用 rdflib 加载 `features.ttl`，`select_reportable()` 过滤但不重排（顺序权威仍在工具侧）。读不到就降级为「全部可报告」并标 `applied=false`，不会整体不可用。
+
+**验证**：`python mcp_server/test_ontology_thresholds.py`（17 条断言）；
+`python mcp_server/selfcheck.py --port 9700`（19 条，含阈值两条）。
+
 ## 扩展到 Es3–Es5 的三步
 
 1. 找到对应 `feat_extract_Ex3/4/5.m`，按同样方式定位行号；
@@ -73,6 +98,7 @@ python tools\gen_ontology_features.py --check  # 只检查是否与契约同步
 
 - `query_criteria(exercise_id)` 返回判定标准时，带上 `has_source_line`（对应 `kimore:hasSourceLine`）；
 - `explain_deviation` 返回的 `data.evidence[].reference` 对应 `kimore:ReferenceDistribution` 的分位；
-- 治疗师修正落库时，先过一遍 shapes，不合规的修正不进入回归队列。
+- 治疗师修正落库时，先过一遍 shapes，不合规的修正不进入回归队列；
+- `assess_exercise` 返回的 `data.deviation_rule` 就是本体阈值的自证：规则来源、口径版本、12 个阈值、5 个待定项；`data.suppressed_below_threshold` 说明「哪几项因为差值太小没单列」。
 
 这样「本体」不是文档里的图，而是**卡在每一步前面的检查**。

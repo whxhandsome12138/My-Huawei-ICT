@@ -96,8 +96,40 @@ TEMPLATE = '''kimore:feature_{fid} a owl:NamedIndividual, kimore:Feature ;
     kimore:aggregation "{agg}" ;
     kimore:usesJoint {joints} ;
     kimore:verticalReferenceIndependent {vri} ;
-{sign}    kimore:version "1.0"{comment} .
+{sign}{threshold}    kimore:version "1.0"{comment} .
 '''
+
+# 可报告性阈值：运行期真的会读它（mcp_server/ontology_thresholds.py）。
+#
+# 只给「角度」定绝对阈值，因为 c-0001 那条治疗师修正正是针对角度：
+# 左侧峰值 26.497° vs 参照 26.470°，差 +0.027° 不该作为一个偏离点讲。
+# 剩下两个单位族不编数字：
+#   - source_length_unit 是 Kinect 相机原始单位，换算成米都做不到，谈「差多少算差」没有依据；
+#   - count 类由 repetition_completed_expected 这个布尔标记判定，不需要差值阈值。
+# 留空但要显式写成 undefined_pending_review，让「还没定」可被 SHACL 校验。
+THRESHOLDS = {
+    "torso_tilt_left_peak": (1.0, "defined", "c-0001 治疗师修正：+0.027° 不应作为偏离点；角度单位族统一取 1.0°"),
+    "torso_tilt_right_peak": (1.0, "defined", "c-0001 角度单位族统一取 1.0°（修正针对左侧峰值，同一测量口径沿用到右侧）"),
+    "torso_tilt_left_range": (1.0, "defined", "c-0001 角度单位族统一取 1.0°"),
+    "torso_tilt_right_range": (1.0, "defined", "c-0001 角度单位族统一取 1.0°"),
+    "elbow_angle_left_median": (1.0, "defined", "c-0001 角度单位族统一取 1.0°"),
+    "elbow_angle_right_median": (1.0, "defined", "c-0001 角度单位族统一取 1.0°"),
+    "knee_angle_left_median": (1.0, "defined", "c-0001 角度单位族统一取 1.0°"),
+    "knee_angle_right_median": (1.0, "defined", "c-0001 角度单位族统一取 1.0°"),
+    "torso_tilt_left_excursion_up": (1.0, "defined", "c-0001 角度单位族统一取 1.0°"),
+    "torso_tilt_left_excursion_down": (1.0, "defined", "c-0001 角度单位族统一取 1.0°"),
+    "torso_tilt_right_excursion_up": (1.0, "defined", "c-0001 角度单位族统一取 1.0°"),
+    "torso_tilt_right_excursion_down": (1.0, "defined", "c-0001 角度单位族统一取 1.0°"),
+    "hand_distance_median": (None, "undefined_pending_review", "单位是相机原始单位，无法换算成物理长度，暂不设阈值"),
+    "shoulder_distance_median": (None, "undefined_pending_review", "单位是相机原始单位，暂不设阈值"),
+    "hip_distance_median": (None, "undefined_pending_review", "单位是相机原始单位，暂不设阈值"),
+    "repetition_count_left": (None, "undefined_pending_review", "由 repetition_completed_expected 布尔标记判定，不用差值阈值"),
+    "repetition_count_right": (None, "undefined_pending_review", "由 repetition_completed_expected 布尔标记判定，不用差值阈值"),
+}
+
+# 评分口径版本：口径一改（比如阈值从「无」变成 1.0°）就要升版本，运行时会把它写进响应。
+CRITERIA_VERSION = "1.1"
+
 
 HEADER = '''@prefix kimore: <https://kimore.liaoyuyoufang.example/ontology#> .
 @prefix owl:    <http://www.w3.org/2002/07/owl#> .
@@ -161,6 +193,12 @@ def render() -> str:
         level, lines, agg, joints, sign, vri, note = METADATA[fid]
         sign_line = f"    kimore:hasSignConvention kimore:{sign} ;\n" if sign else ""
         comment = f' ;\n    rdfs:comment "{note}"@zh' if note else ""
+        value, status, basis = THRESHOLDS[fid]
+        threshold_line = (
+            f"    kimore:minReportableDifference {value} ;\n" if value is not None else ""
+        )
+        threshold_line += f'    kimore:thresholdStatus "{status}" ;\n'
+        threshold_line += f'    kimore:thresholdBasis "{basis}" ;\n'
         parts.append(
             TEMPLATE.format(
                 fid=fid,
@@ -174,9 +212,11 @@ def render() -> str:
                 joints=" , ".join(f'"{j}"' for j in joints),
                 vri="true" if vri else "false",
                 sign=sign_line,
+                threshold=threshold_line,
                 comment=comment,
             )
         )
+    parts.append(f'\nkimore:exercise_Es2 kimore:criteriaVersion "{CRITERIA_VERSION}" .\n')
     return "".join(parts)
 
 
