@@ -1,4 +1,4 @@
-# 数据交付合规核验单（B5）
+﻿# 数据交付合规核验单（B5）
 
 > 边界：B 只出「授权 + 校验」两件事的核验结论，上传与发布由 C 执行（C5）。
 > **结论：授权已取得、清单已发布、四件数据的哈希与 GitHub 上的 digest 一致。** 还有四处需要收口，见第 5 节。
@@ -13,7 +13,7 @@ Release [`data-v1.0`](https://github.com/whxhandsome12138/My-Huawei-ICT/releases
 | `GPP-20261123T070200Z-1-001.zip` | 1,748,561,304 | `46b934cb1bfe` | 是 | 同上 |
 | `archive.zip` | 186,678,342 | `ea1569e9bf34` | 是 | **本地副本实测哈希 = 清单 = GitHub digest，三方一致** |
 | `draftKIMORE.pdf` | 1,980,143 | `18db6903e3ff` | 是 | 与清单一致；本地另有一份论文 PDF 哈希为 `b900182a6d8b`（2,220,996 字节），**不是同一份**，引用时以清单为准 |
-| `liaoyuyoufang-agent-config-1.0.0.zip` | 38,248 | `a945899bf589` | **否** | 它是代码产物（智能体配置包），不是数据。2026-12-05 两次重建：先拆出 `references/`（19 条目），再随提示词 v54 重打（`agent.json.prompt.role` 7951 字符），哈希与体积随之更新 |
+| `liaoyuyoufang-agent-config-1.0.0.zip` | 48,208 | `571dce7c00d5` | **否** | 它是代码产物（智能体配置包），不是数据。2026-12-05 两次重建：先拆出 `references/`（19 条目），再随提示词 v54 重打（`agent.json.prompt.role` 7951 字符），哈希与体积随之更新 |
 | `SHA256SUMS.txt` | 1,036 | `e2f7e2a7adc0` | — | 清单自身没有自校验行；GitHub digest 可作外部锚点 |
 
 复验命令（任何人可跑）：
