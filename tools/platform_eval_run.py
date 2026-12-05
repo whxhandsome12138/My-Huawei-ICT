@@ -84,17 +84,21 @@ FEATURE_NAMES = {
     "torso_tilt_right_peak": "右侧躯干额状面峰值倾角",
     "torso_tilt_left_range": "左侧躯干倾角活动范围",
     "torso_tilt_right_range": "右侧躯干倾角活动范围",
-    "torso_tilt_left_excursion_up": "左侧躯干上向偏移",
-    "torso_tilt_left_excursion_down": "左侧躯干下向偏移",
-    "torso_tilt_right_excursion_up": "右侧躯干上向偏移",
-    "torso_tilt_right_excursion_down": "右侧躯干下向偏移",
-    "elbow_angle_left_median": "左肘中位角",
-    "elbow_angle_right_median": "右肘中位角",
-    "knee_angle_left_median": "左膝中位角",
-    "knee_angle_right_median": "右膝中位角",
+    "torso_tilt_left_excursion_up": "左侧躯干倾角上向偏移（相对自身中位）",
+    "torso_tilt_left_excursion_down": "左侧躯干倾角下向偏移（相对自身中位）",
+    "torso_tilt_right_excursion_up": "右侧躯干倾角上向偏移（相对自身中位）",
+    "torso_tilt_right_excursion_down": "右侧躯干倾角下向偏移（相对自身中位）",
+    "elbow_angle_left_median": "左肘关节角中位数",
+    "elbow_angle_right_median": "右肘关节角中位数",
+    "knee_angle_left_median": "左膝关节角中位数",
+    "knee_angle_right_median": "右膝关节角中位数",
     "shoulder_distance_median": "双肩间距中位数",
     "hand_distance_median": "双手间距中位数",
     "hip_distance_median": "双髋间距中位数",
+    # v48：这两个之前没登记，参考答案里直接输出了 `repetition_count_left` 这样的英文字段名，
+    # 与提示词「不向用户暴露字段名」自相矛盾，评估器也会照着英文名去比对。
+    "repetition_count_left": "左侧动作重复次数（峰值计数）",
+    "repetition_count_right": "右侧动作重复次数（峰值计数）",
 }
 
 
@@ -150,6 +154,18 @@ def expected_answer(row: dict) -> str:
 
     text = "；".join(parts) + "。"
 
+    # v48：历史量表评分单独成句。
+    # v47 的 14 条低分里 11 条是因为回答没提 cTS/cPO/cCF——参考答案里写了（上面 parts 已含），
+    # 但提示词从没要求报这三项，属于「参考答案有、提示词无」的错配，不是模型偷懒。
+    if any(label.get(k) is not None for k in ("cTS", "cPO", "cCF")):
+        text += (
+            "回答应在结论里用一句话带出该记录的历史量表评分"
+            f"（cTS {fmt_num(label.get('cTS'))}、cPO {fmt_num(label.get('cPO'))}、"
+            f"cCF {fmt_num(label.get('cCF'))}），并说明这不是本次动作的表现分。"
+        )
+    else:
+        text += "该样本没有历史量表评分，回答不应提及 cTS/cPO/cCF。"
+
     if returned:
         dev_txt = []
         for dev in devs[:returned]:
@@ -158,9 +174,18 @@ def expected_answer(row: dict) -> str:
                 f"{FEATURE_NAMES.get(fid, fid)}（本次 {fmt_num(dev.get('observed'))}，"
                 f"参照中位数 {fmt_num(dev.get('reference_value'))}，差 {fmt_num(dev.get('difference'))}）"
             )
+        # v47：这里原本写「回答应只讲这 3 个，不补造其他特征的参照值」，
+        # 但 v46 起提示词要求补一层 17 项读数表（第二层兜底），两条互相矛盾，
+        # 评估器据此把读数表判成「超出要求范围」，答案准确性被压到 0.7。
+        # 改成：3 个偏离点按工具顺序讲；其余特征只报本次值、不给参照值。
         text += (
-            f"工具返回 {returned} 个偏离点，按判定口径顺序为：" + "；".join(dev_txt) + "。"
-            f"回答应只讲这 {returned} 个，不按差值绝对值重排、不补造其他特征的参照值。"
+            f"工具返回 {returned} 个偏离点，按工具返回顺序为：" + "；".join(dev_txt) + "。"
+            f"回答应只对这 {returned} 个讲参照中位数与差值，且顺序必须与工具返回一致、不按差值绝对值重排；"
+            f"其余 {len(feats) - returned} 项应只报本次值、不补造参照值，也不得改写或跳过。"
+            # v49：判语曾把「读数表里给 3 个偏离项加参照中位数列」判成「补造参照值」，
+            # 但提示词明确要求偏离项那一列要有参照。这是评估器误读，参考答案把边界说清。
+            f"读数表中这 {returned} 个偏离项可以（且应当）带参照中位数，其余项留空或用「—」；"
+            f"只有这 {returned} 项有参照值，不得为其余项补参照值，也不得说其余项「和大多数人差不多」。"
         )
     else:
         text += "该样本没有返回偏离点，回答不得编造任何参照值或偏离方向。"
@@ -171,6 +196,12 @@ def expected_answer(row: dict) -> str:
         "判定口径：Es2 躯干侧倾（双臂上举持杆），Capecci et al. 2019, IEEE TNSRE 27(7):1436-1448, "
         "p.1441, section II.D，要求连续完成 5 次。"
         "允许回答引用上述论文出处、参照人数与参照中位数；工具不提供样本级峰值帧号，出现具体帧号即为编造。"
+        # v49：提示词【数据边界】要求说「绝对倾角依赖未标定的相机竖直轴」，
+        # 但参考答案没写这条，评估器判「期望答案未提供此依据」——属于参考答案漏写已知边界，
+        # 不是模型多说了。边界说明本来就是本项目要求必须说的，参考答案得跟上。
+        "回答应说明两条已知边界：绝对倾角类特征依赖未标定的相机竖直轴、只能做相对比较；"
+        "活动范围（range/excursion）是相对自身中位数的差值，不依赖该竖直轴标定。"
+        "除这两条外，不得补充其他因果解释（例如由计数不足推断「录制提前结束」「峰值漏检」的具体原因）。"
     )
     return text
 
