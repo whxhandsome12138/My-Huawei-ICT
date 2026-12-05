@@ -20,14 +20,8 @@ AGENT_ID = 3
 BASE_VERSION = 54
 CAPTURE_ID, PLANNER_ID = 6, 7
 CAPTURE_VERSION, PLANNER_VERSION = 3, 3
-VERSION_NAME = "v59 可报告阈值接入（工具侧按本体阈值过滤）"
-RELEASE_NOTE = (
-    "工具侧接本体阈值：assess_exercise / explain_deviation / query_criteria 现在从 ontology/features.ttl "
-    "读 kimore:minReportableDifference（12 个角度特征 1.0°，其余显式待定），|Δ|<1.0° 的不再作为偏离点，"
-    "并在 data.deviation_rule 与 data.suppressed_below_threshold 里自证规则来源。"
-    "提示词未改（沿用 v57），故本条版本只是把配置从 v58 的错误重建里拉回来："
-    "主智能体 8 工具 / 3 Skill / 两个协作智能体（素材质检员 v3、对比与随访 v3）。"
-)
+VERSION_NAME = "（发布时用 --version-name 覆盖）"
+RELEASE_NOTE = "（发布时用 --release-note 覆盖）"
 
 
 def api(path: str, data=None, method=None):
@@ -55,6 +49,8 @@ def main() -> int:
     ap.add_argument("--base-version", type=int, default=BASE_VERSION, help="取哪个已发布版本作为字段基线")
     ap.add_argument("--capture-version", type=int, default=CAPTURE_VERSION)
     ap.add_argument("--planner-version", type=int, default=PLANNER_VERSION)
+    ap.add_argument("--version-name", default=VERSION_NAME)
+    ap.add_argument("--release-note", default=RELEASE_NOTE)
     args = ap.parse_args()
 
     full = api(f"/agent/{AGENT_ID}/versions/{args.base_version}/detail")
@@ -125,7 +121,7 @@ def main() -> int:
         return 1
     print("\nupdate ->", json.dumps(res, ensure_ascii=False))
 
-    pub = api(f"/agent/{AGENT_ID}/publish", data={"version_name": VERSION_NAME, "release_note": RELEASE_NOTE})
+    pub = api(f"/agent/{AGENT_ID}/publish", data={"version_name": args.version_name, "release_note": args.release_note})
     print("publish ->", json.dumps(pub, ensure_ascii=False))
 
     rel = api(f"/agent/call_relationship/{AGENT_ID}")

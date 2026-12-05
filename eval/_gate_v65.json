@@ -1,13 +1,13 @@
 {
-  "generated_at": "2026-12-06T01:12:28",
+  "generated_at": "2026-12-06T01:17:52",
   "tenant": "ict-team",
   "agent": {
     "id": 3,
     "version": 65,
     "name": "聊愈有方 · 动作评估"
   },
-  "evaluation_id": 269,
-  "evaluation_set_id": 254,
+  "evaluation_id": 270,
+  "evaluation_set_id": 255,
   "evaluators": [
     1,
     2,
