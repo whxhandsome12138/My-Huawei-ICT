@@ -353,6 +353,63 @@ reportable(f) = |diff_f| >= MRD_abs[unit(f)]  AND  |diff_f| >= k * IQR_f
 验收：三个智能体在同一租户内可见；`GET /api/agent/call_relationship/3` 的 `sub_agents` 非空；
 5 轮多轮脚本平均轮次 ≤ 1.2；`assess_exercise` 仍由主智能体直接产生（trace 里 tool 调用层级不跨 handoff）。
 
+**落地记录（2026-12-05，v55 → v57）**
+
+| 项 | 实际值 |
+|---|---|
+| 平台版本 | Nexent v2.8.2（`/api/tenant_config/deployment_version`） |
+| 子智能体 1 | `yaoheng_capture` = agent **6**「聊愈有方 · 素材质检员」，工具 45/46/47，Skill `S6_capture_check`，max_steps 8，现 v3 |
+| 子智能体 2 | `yaoheng_planner` = agent **7**「聊愈有方 · 对比与随访」，工具 44/43/40，Skill `S3_plan_compare` + `S4_followup`，max_steps 10，现 v3 |
+| 主智能体 | agent 3，「聊愈有方 · 动作评估」，工具 8 个（40/41/42/43/19/3/5/2），Skill 3 个（12/24/22），max_steps 15，现 v57 |
+| 关系 | `related_agents=[{6,1},{7,1}]`；`GET /api/agent/call_relationship/3` 的 `sub_agents` 两个、`depth=1` |
+
+与上文预写方案的三处差异（以实际为准）：
+
+1. **第二个子智能体改名为「对比与随访」**，职责是「可比性判断 + 并排对照 + 随访趋势」，
+   不叫「训练计划师」也不出训练处方 —— 与「不给处方」的边界一致；`plan_session` 在它手上，
+   但它只把 `comparability` / `not_provided` 讲清楚，不把工具返回的 plan 当作处方复述。
+2. **Skill id 按实例反查后固定**：`S6_capture_check`=25、`S3_plan_compare`=15、`S4_followup`=23、
+   `S2_assess_explain`=12、`S1_intake`=24、`S5_override`=22（早前文档里「23 = plan-and-compare」是错的）。
+3. **平台没有「创建智能体」的 HTTP 端点**（v2.8.2 的 openapi 里 334 个 path 都没有）。
+   `POST /api/agent/update` **不带 `agent_id` 就是新建**，带 `agent_id` 才是更新；删除是
+   `DELETE /api/agent`，body 必须 `{"agent_id": N}`。脚本见 `repo/tools/setup_subagents.py`（建/改 + 发布）
+   与 `repo/tools/link_subagents.py`（收敛主智能体工具与 Skill、挂关系、发布）。
+
+**第一次冒烟失败，原因值得记下来**：主提示词里 `【采集质检（自拍素材）】`、`【双份报告】` 两节
+（原第 92–120 行）以及 `【工作流程】`、`【对治疗师】` 里的 `plan_session` 说明，**写的都是已经下放给
+子智能体的工具**。模型想调却调不到，于是把手里最近的 `assess_exercise` 反复调了 20 次、
+`check_video_capture` 反复调了十余次，两条冒烟都以 `max_steps_reached` 结束；
+其中「对比」那条还写出「我把这两条编号交给对比与随访那边」却根本没转交，并自造了
+「工具返回在读取过程中被截断」的理由。**拆分不只是搬工具，必须把主提示词里对应的调用说明一并删掉**。
+
+修法：第 92–120 行整段换成 `【素材与报告：交给素材质检员】`（转交条件、要传什么、
+拿到返回后怎么贴 PDF 链接与两份 markdown、红旗先说、`consistency` 说明、禁止用 `analyze_*` 替代质检结论）；
+`plan_session` 两处改为转交说明；新增三条硬规矩 ——「转交要及时，判定了就立即转」「同一工具同一参数
+不要连续重复调用，**返回明显不全就用同一参数再取一次**」「不许拿『工具返回被截断』当理由」。两个子智能体也各加一条「一次只发一个工具调用，
+报错照说、不重试、不并行」。
+
+> 「一轮只调一次」这条第一版写成了绝对禁止，结果**把重取也堵死了**（见下）。正确写法是「不要连续重复调同一个调用，但结果不全时必须重取」——禁的是空转，不是自救。
+
+**v56 的翻车（eval 252）：2.8149，满分 54/67**，比拆分前的 v54（2.9672，62/67）掉了 0.15。
+17 条变动里 12 条更差，归因两类，都不是「拆分」本身：① 一条 MCP 超时（回答只有「MCP 工具调用超时（60 秒）」，三项全 0）；
+② 三条因上面那条绝对禁令，把「工具返回被压缩截断」写进回答、17 项只列 11 行、其余标「未提供」，其中一条还把右侧参照中位数顶到左侧算差值。
+
+**v57 的修法**：把禁令改成「不连续重复，但不全就重取」，并把「不许拿截断当理由」写成正面流程（从结果不全到回答缺项只有一步对的：重取；不要写进回答、不要把 17 项说成未提供、不要拿右侧参照顶左侧）。
+
+**v57 结果（eval 253）：0.9866 / 0.9731 / 0.9851，和 2.9448，满分 61/67**；对 v54 差 −0.0224，在噪声带（0.0239）以内，答案准确性反而 +0.0045。唯一大幅掉分的一条（完整性 0.00）判语原文是 `Judge model returned invalid JSON: Unterminated string starting at: line 1 column 26 (char 25)` —— 评估器自身解析失败，同一条的另外两项都是 1.0、回答经人工核对全对。**结论：拆分不伤主线，v57 与 v54 合计等价**，收益要用编排层证据讲（`call_relationship` 的两级工具分工 + 冒烟三轮的转交行为），不要用合成分讲。细节见 `docs/EVALUATION.md` 5.9。
+
+**最终冒烟（v56，`repo/tools/_smoke_handoff.py`，三类问题各一问）**：
+
+| 问题 | 结果 | 真实工具调用 | 耗时 |
+|---|---|---|---|
+| 素材路径能不能用（应转 6） | ✅ 转给 agent 6，子智能体调 `check_video_capture` 后如实说读不到 | `read_skill_md` + `check_video_capture` 各 1 次 | 15 s |
+| 两条记录并排比（应转 7） | ✅ 转给 agent 7，先讲可比性、再给 6 项并排读数与差值 | `read_skill_md` + `plan_session` 各 1 次 | 15 s |
+| 单条记录 17 项读数（不该转） | ✅ 无 `subagent_*` 事件，主智能体直连 | `assess_exercise` + `query_criteria` + `read_skill_md` | 12 s |
+
+> 统计工具调用时要按 `tool_call_id` 去重：一个 `tool` 事件会以「发起 + 返回」两条 SSE 出现，
+> 直接用事件条数会得出「调了 2 倍次数」的错误结论（第一版冒烟就是这么误判的）。
+
+
 ### B6　开场白与示例问题：把「能问什么」写在第一屏　【对应 ④ 交互体验】
 
 现状：v45 的 `greeting_message = null`、`example_questions = null`。
