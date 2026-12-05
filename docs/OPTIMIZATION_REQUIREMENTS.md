@@ -388,6 +388,57 @@ reportable(f) = |diff_f| >= MRD_abs[unit(f)]  AND  |diff_f| >= k * IQR_f
 
 ---
 
+### B7　Skill 渐进式披露：红线常驻，长表下沉　【对应 ① Skill 深度集成，2026-12-05 已落地】
+
+现状（拆分前）：六个技能目录里各只有一个 `SKILL.md`，正文 4.4–8.8 KB，
+合计约 33 KB 全部挤在「模型决定用这个技能」的那一刻进入上下文。
+其中真正每次都必须遵守的只有**主流程 + 几条红线**，占不到三分之一；
+其余是 17 项特征对照表、两套输出模板、错误码话术、重拍对照表——
+这些只在特定追问下才需要。
+
+平台侧机制（Nexent **v2.8.2**，已核实源码与实例行为）：
+
+| 环节 | 事实 |
+|---|---|
+| `<available_skills>` | 只放 name + description，**正文默认不进上下文** |
+| 加载正文 | 模型主动调 `read_skill_md(skill_name, additional_files=[])` |
+| 读子文件 | `read_skill_md(skill_name, additional_files=["references/xxx.md"])`，**只读指定文件，不附带 SKILL.md** |
+| 路径标记 | 指南里的 `<reference path="..." />`、`<use_script path="..." />`、单反引号路径、单行三反引号路径都被当作「待按需读取的资源」 |
+| 隔离 | 子文件路径限制在技能目录内，越界返回 `File access is not authorized` |
+
+要求（已按此拆分）：
+
+1. `SKILL.md` 只留：用途、何时用、步骤骨架、**不可让步的红线**、输出骨架、`按需读取` 索引。
+   红线**不许**下沉到子文件——模型不读子文件时也必须遵守。
+2. 长内容拆进 `references/`，用 `<reference path="references/xxx.md" />` 在 `SKILL.md` 里写明触发条件
+   （"用户问这个特征是什么时读"），不要只写文件名。
+3. 一个技能的子文件不超过 4 个，避免模型在索引里挑花眼。
+4. 打包必须保留 `references/` 目录结构（`tools/pack_skills.py`）；
+   `PUT /api/skills/{name}/upload` 只落盘文件，**还要回写数据库 `content`**，否则 UI 预览仍是旧长文
+   （`tools/upload_skills.py` 已覆盖）。
+
+落地结果：
+
+| 技能 | 拆分前 | 拆分后 SKILL.md | 子文件 |
+|---|---|---|---|
+| S1_intake | 4.4 KB | 2.5 KB | `household-routing.md`、`candidate-format.md` |
+| S2_assess_explain | 8.6 KB | 3.5 KB | `output-template.md`、`audience.md`、`feature-glossary.md`、`errors.md` |
+| S3_plan_compare | 3.7 KB | 2.5 KB | `compare-output.md` |
+| S4_followup | 3.5 KB | 2.4 KB | `followup-output.md` |
+| S5_override | 4.2 KB | 2.7 KB | `override-entry.md` |
+| S6_capture_check | 8.8 KB | 4.5 KB | `retake-guide.md`、`output-templates.md` |
+
+六个技能共 17 个文件（6 个 `SKILL.md` + 11 个 `references/*.md`），主流程合计从 33 KB 降到 18 KB。
+
+验收：文件树逐个核对（`GET /skills/{name}/files` 与本地一致）；
+再用同一评估集重跑 67 例，确认拆分不引入退化（结果见 `docs/EVALUATION.md` 5.7 节）。
+
+复测结果（eval 249，2026-12-05）：三项 0.9910 / 0.9881 / 0.9776，三项和 2.9567，较拆分前（v48 正文，2.9806）低 0.0239，67 条里 13 条变动（降 8 升 5），
+可归因的下降全部指向 v48 正文原有的两处措辞缺陷（重复次数只看数字不看布尔标记、「其余 14 项差不多」），**不是 `references/` 造成的**。
+拆分保留，下一版只在 v48 正文上打这两个窄补丁。
+
+---
+
 ## 四、分工与边界
 
 | 项 | 归属 | 说明 |
