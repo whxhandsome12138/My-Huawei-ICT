@@ -218,20 +218,52 @@ async def run(port: int, out_dir: str, host: str = "127.0.0.1") -> int:
                 env = await call("query_criteria", {"exercise_id": "Es2"})
                 rule = env["data"].get("deviation_rule") or {}
                 thr = rule.get("thresholds") or {}
+                modes = rule.get("threshold_modes") or {}
+                abs_thr = {k: v for k, v in thr.items() if modes.get(k, "absolute") == "absolute"}
+                rel_thr = {k: v for k, v in thr.items() if modes.get(k) == "relative_percent"}
                 ok = (
                     rule.get("applied") is True
                     and str(rule.get("source", "")).endswith("ontology/features.ttl")
-                    and rule.get("criteria_version") == "1.1"
-                    and len(thr) == 12
-                    and all(abs(float(v) - 1.0) < 1e-9 for v in thr.values())
-                    and len(rule.get("undefined_features") or []) == 5
+                    and rule.get("criteria_version") == "1.2"
+                    and len(thr) == 15
+                    and all(abs(float(v) - 1.0) < 1e-9 for v in abs_thr.values())
+                    and len(abs_thr) == 12
+                    and rel_thr == {
+                        "hand_distance_median": 18.0,
+                        "shoulder_distance_median": 13.0,
+                        "hip_distance_median": 14.5,
+                    }
+                    and len(rule.get("undefined_features") or []) == 2
                 )
                 return ok, (
                     f"applied={rule.get('applied')} ver={rule.get('criteria_version')} "
-                    f"thr={len(thr)} pending={len(rule.get('undefined_features') or [])}"
+                    f"abs={len(abs_thr)} rel={len(rel_thr)} pending={len(rule.get('undefined_features') or [])}"
                 )
 
-            await ck.check("B 工具", "阈值来自本体 features.ttl（12 定 / 5 待定）", t_threshold_rule)
+            await ck.check("B 工具", "阈值来自本体 features.ttl（12 绝对 / 3 相对 / 2 待定）", t_threshold_rule)
+
+            async def t_relative_threshold() -> tuple[bool, str]:
+                # 相对幅度阈值：同一特征只用 |Δ|/|参照| 判定。
+                # 手间距 18%：5% 的差要被挡下，30% 的差要留下；两者绝对单位相同，结果必须相反。
+                import ontology_thresholds as ot
+
+                tbl = ot.load()
+                small = {"feature_id": "hand_distance_median", "observed": 105.0, "reference_value": 100.0,
+                         "difference": 5.0, "direction": "above_reference"}
+                big = {"feature_id": "hand_distance_median", "observed": 130.0, "reference_value": 100.0,
+                       "difference": 30.0, "direction": "above_reference"}
+                sel_s, sup_s = ot.select_reportable([small], table=tbl)
+                sel_b, sup_b = ot.select_reportable([big], table=tbl)
+                ann = ot.annotate([small], table=tbl)[0]
+                ok = (
+                    not sel_s and sup_s and sup_s[0].get("threshold_mode") == "relative_percent"
+                    and sel_b and not sup_b
+                    and ann.get("reportable") is False
+                    and abs(float(ann.get("observed_relative_percent") or 0) - 5.0) < 1e-6
+                )
+                return ok, f"5%->sup={len(sup_s)} 30%->sel={len(sel_b)} rel={ann.get('observed_relative_percent')}"
+
+            await ck.check("B 工具", "相对阈值按 |Δ|/参照 判定（5% 挡下 / 30% 留下）", t_relative_threshold)
 
             async def t_threshold_filtering() -> tuple[bool, str]:
                 # c-0001 的原始场景：左侧峰值 +0.027°、左侧活动范围 +0.239° 差值太小，

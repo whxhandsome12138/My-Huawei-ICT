@@ -43,7 +43,7 @@ PENDING = "undefined_pending_review"
 # 单位族的兜底说明：响应里要能回答「为什么这个特征没有阈值」
 UNIT_FAMILY_NOTE = {
     "degree": "角度族的呈现阈值为 1.0°（源自修正条目 c-0001）。",
-    "source_length_unit": "相机原始长度单位无法换算成物理长度，阈值待人工评审。",
+    "source_length_unit": "长度族按相对幅度判定：手间距 18%、髋间距 14.5%、肩间距 13%（取健康专家组 |Δ|/参照 的 p90 下取整）；这三个数只决定「值不值得单独讲」，不是临床阈值。",
     "count": "计次类由 repetition_completed_expected 布尔标记判定，不用差值阈值。",
 }
 
@@ -60,6 +60,7 @@ class Threshold:
     status: str
     min_delta: float | None
     basis: str | None
+    mode: str | None = None
 
     @property
     def enforced(self) -> bool:
@@ -70,6 +71,7 @@ class Threshold:
             "unit": self.unit,
             "threshold_status": self.status,
             "min_reportable_difference": self.min_delta,
+            "threshold_mode": self.mode or "absolute",
             "threshold_basis": self.basis,
         }
 
@@ -129,6 +131,7 @@ def _parse(path: Path) -> ThresholdTable:
         features[fid] = Threshold(
             feature_id=fid,
             unit=str(unit) if unit is not None else None,
+            mode=str(one(subject, "thresholdMode")) if one(subject, "thresholdMode") is not None else None,
             status=status,
             min_delta=float(raw) if raw is not None else None,
             basis=str(basis) if basis is not None else None,
@@ -191,6 +194,22 @@ def _delta(item: dict[str, Any]) -> float:
         return 0.0
 
 
+def _relative_delta(item: dict[str, Any]) -> float | None:
+    """相对幅度：|Δ| / |参照值| * 100。参照值缺失或为 0 时返回 None。"""
+    try:
+        ref = float(item.get("reference_value"))
+        diff = abs(float(item.get("difference")))
+    except (TypeError, ValueError):
+        return None
+    if not ref:
+        return None
+    return diff / abs(ref) * 100.0
+
+
+def _is_relative(item: Threshold, ) -> bool:
+    return (item.mode or "absolute") == "relative_percent"
+
+
 def select_reportable(
     deviations: Sequence[dict[str, Any]],
     *,
@@ -211,7 +230,15 @@ def select_reportable(
     for item in deviations:
         fid = item.get("feature_id")
         threshold = active.threshold_of(fid) if active.applied else None
-        if threshold is not None and _delta(item) < threshold:
+        rule = active.get(fid) if active.applied else None
+        if threshold is not None and rule is not None and _is_relative(rule):
+            rel = _relative_delta(item)
+            if rel is not None and rel < threshold:
+                suppressed.append({**item, "threshold": threshold, "threshold_mode": "relative_percent",
+                                   "observed_relative_percent": round(rel, 2),
+                                   "suppressed_reason": "below_min_reportable_difference"})
+                continue
+        elif threshold is not None and _delta(item) < threshold:
             suppressed.append({**item, "threshold": threshold, "suppressed_reason": "below_min_reportable_difference"})
             continue
         if len(selected) < limit:
@@ -228,8 +255,13 @@ def rule_summary(table: ThresholdTable | None = None) -> dict[str, Any]:
         if item.min_delta is None:
             continue
         thresholds[fid] = item.min_delta
+    modes = {fid: (item.mode or "absolute") for fid, item in active.features.items() if item.min_delta is not None}
     return {
-        "rule": "abs(observed - reference) >= minReportableDifference",
+        "rule": (
+            "abs(observed - reference) >= minReportableDifference；"
+            "thresholdMode = relative_percent 的特征改用 |observed - reference| / |reference| * 100 >= minReportableDifference"
+        ),
+        "threshold_modes": modes,
         "source": "ontology/features.ttl",
         "criteria_version": active.criteria_version,
         "applied": active.applied,
@@ -254,7 +286,16 @@ def annotate(items: Iterable[dict[str, Any]], table: ThresholdTable | None = Non
         fid = item.get("feature_id")
         item = dict(item)
         threshold = active.threshold_of(fid) if active.applied else None
+        rule = active.get(fid) if active.applied else None
         item["min_reportable_difference"] = threshold
-        item["reportable"] = threshold is None or _delta(item) >= threshold
+        if threshold is None:
+            item["reportable"] = True
+        elif rule is not None and _is_relative(rule):
+            rel = _relative_delta(item)
+            item["threshold_mode"] = "relative_percent"
+            item["observed_relative_percent"] = round(rel, 2) if rel is not None else None
+            item["reportable"] = rel is not None and rel >= threshold
+        else:
+            item["reportable"] = _delta(item) >= threshold
         out.append(item)
     return out

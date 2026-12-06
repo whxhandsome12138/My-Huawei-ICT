@@ -384,8 +384,12 @@ def load_features() -> list[dict]:
         if lab:
             labels[fid] = lab.group(1)
         thr = re.search(r"kimore:minReportableDifference ([0-9.]+)", block)
+        mode = re.search(r'kimore:thresholdMode "([a-z_]+)"', block)
         if thr:
-            thresholds[fid] = {"min_reportable_difference": float(thr.group(1))}
+            thresholds[fid] = {
+                "min_reportable_difference": float(thr.group(1)),
+                "threshold_mode": mode.group(1) if mode else "absolute",
+            }
         elif "minReportableDifference" not in block:
             thresholds.setdefault(fid, {"min_reportable_difference": None})
     out = []
@@ -401,6 +405,11 @@ def load_features() -> list[dict]:
                 "summary": (
                     f"Es2 {f['kind']}：{f['unit']}，证据等级 {f['evidence_level']}，"
                     f"论文 {f['paper_citation']}，关节 {'/'.join(f.get('joints') or [])}"
+                    + (
+                        f"；呈现阈值按相对幅度 {thr.get('min_reportable_difference')}% 判定"
+                        if (thr.get("threshold_mode") == "relative_percent")
+                        else ""
+                    )
                 ),
                 "unit": f["unit"],
                 "kind_of_measure": f["kind"],
@@ -409,6 +418,7 @@ def load_features() -> list[dict]:
                 "joints": f.get("joints") or [],
                 "family": feature_family(fid),
                 "min_reportable_difference": thr.get("min_reportable_difference"),
+                "threshold_mode": thr.get("threshold_mode") or "absolute",
                 "tags": [feature_family(fid), f["kind"], f["unit"]],
                 "provenance": {"file": "mcp_server/fixtures/real_query_criteria.json", "ontology": "ontology/features.ttl",
                            "license": "MIT（本体与特征定义为本项目实现）；指标定义引自 Capecci et al. 2019，引用不改变许可。"},

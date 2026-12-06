@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0",
-  "generated_at": "2026-12-06T18:09:16+00:00",
+  "generated_at": "2026-12-06T23:30:28+00:00",
   "generator": "tools/gen_capabilities.py",
   "sources": [
     "mcp_server/fixtures/real_query_criteria.json",
@@ -928,6 +928,7 @@
       ],
       "family": "trunk",
       "min_reportable_difference": 1.0,
+      "threshold_mode": "absolute",
       "tags": [
         "trunk",
         "primary_outcome",
@@ -968,6 +969,7 @@
       ],
       "family": "trunk",
       "min_reportable_difference": 1.0,
+      "threshold_mode": "absolute",
       "tags": [
         "trunk",
         "primary_outcome",
@@ -1008,6 +1010,7 @@
       ],
       "family": "trunk",
       "min_reportable_difference": 1.0,
+      "threshold_mode": "absolute",
       "tags": [
         "trunk",
         "primary_outcome_derived",
@@ -1048,6 +1051,7 @@
       ],
       "family": "trunk",
       "min_reportable_difference": 1.0,
+      "threshold_mode": "absolute",
       "tags": [
         "trunk",
         "primary_outcome_derived",
@@ -1089,6 +1093,7 @@
       ],
       "family": "upper_limb",
       "min_reportable_difference": 1.0,
+      "threshold_mode": "absolute",
       "tags": [
         "upper_limb",
         "control_factor",
@@ -1130,6 +1135,7 @@
       ],
       "family": "upper_limb",
       "min_reportable_difference": 1.0,
+      "threshold_mode": "absolute",
       "tags": [
         "upper_limb",
         "control_factor",
@@ -1171,6 +1177,7 @@
       ],
       "family": "lower_limb",
       "min_reportable_difference": 1.0,
+      "threshold_mode": "absolute",
       "tags": [
         "lower_limb",
         "control_factor",
@@ -1212,6 +1219,7 @@
       ],
       "family": "lower_limb",
       "min_reportable_difference": 1.0,
+      "threshold_mode": "absolute",
       "tags": [
         "lower_limb",
         "control_factor",
@@ -1241,7 +1249,7 @@
       "kind": "feature",
       "name": "hand_distance_median",
       "title": "双手间距中位数",
-      "summary": "Es2 control_factor：source_length_unit，证据等级 verified_paper，论文 p.1441 sII.D (d_h)，关节 HandLeft/HandRight",
+      "summary": "Es2 control_factor：source_length_unit，证据等级 verified_paper，论文 p.1441 sII.D (d_h)，关节 HandLeft/HandRight；呈现阈值按相对幅度 18.0% 判定",
       "unit": "source_length_unit",
       "kind_of_measure": "control_factor",
       "evidence_level": "verified_paper",
@@ -1251,7 +1259,8 @@
         "HandRight"
       ],
       "family": "upper_limb",
-      "min_reportable_difference": null,
+      "min_reportable_difference": 18.0,
+      "threshold_mode": "relative_percent",
       "tags": [
         "upper_limb",
         "control_factor",
@@ -1280,7 +1289,7 @@
       "kind": "feature",
       "name": "shoulder_distance_median",
       "title": "双肩间距中位数",
-      "summary": "Es2 control_factor：source_length_unit，证据等级 verified_paper，论文 p.1441 sII.D (d_s)，关节 ShoulderLeft/ShoulderRight",
+      "summary": "Es2 control_factor：source_length_unit，证据等级 verified_paper，论文 p.1441 sII.D (d_s)，关节 ShoulderLeft/ShoulderRight；呈现阈值按相对幅度 13.0% 判定",
       "unit": "source_length_unit",
       "kind_of_measure": "control_factor",
       "evidence_level": "verified_paper",
@@ -1290,7 +1299,8 @@
         "ShoulderRight"
       ],
       "family": "trunk",
-      "min_reportable_difference": null,
+      "min_reportable_difference": 13.0,
+      "threshold_mode": "relative_percent",
       "tags": [
         "trunk",
         "control_factor",
@@ -1319,7 +1329,7 @@
       "kind": "feature",
       "name": "hip_distance_median",
       "title": "双髋间距中位数",
-      "summary": "Es2 control_factor：source_length_unit，证据等级 verified_paper，论文 p.1441 sII.D (d_hip)，关节 HipLeft/HipRight",
+      "summary": "Es2 control_factor：source_length_unit，证据等级 verified_paper，论文 p.1441 sII.D (d_hip)，关节 HipLeft/HipRight；呈现阈值按相对幅度 14.5% 判定",
       "unit": "source_length_unit",
       "kind_of_measure": "control_factor",
       "evidence_level": "verified_paper",
@@ -1329,7 +1339,8 @@
         "HipRight"
       ],
       "family": "pelvis",
-      "min_reportable_difference": null,
+      "min_reportable_difference": 14.5,
+      "threshold_mode": "relative_percent",
       "tags": [
         "pelvis",
         "control_factor",
@@ -1369,6 +1380,7 @@
       ],
       "family": "repetition",
       "min_reportable_difference": null,
+      "threshold_mode": "absolute",
       "tags": [
         "repetition",
         "derived_engineering",
@@ -1408,6 +1420,7 @@
       ],
       "family": "repetition",
       "min_reportable_difference": null,
+      "threshold_mode": "absolute",
       "tags": [
         "repetition",
         "derived_engineering",
@@ -1447,6 +1460,7 @@
       ],
       "family": "trunk",
       "min_reportable_difference": 1.0,
+      "threshold_mode": "absolute",
       "tags": [
         "trunk",
         "primary_outcome_derived",
@@ -1487,6 +1501,7 @@
       ],
       "family": "trunk",
       "min_reportable_difference": 1.0,
+      "threshold_mode": "absolute",
       "tags": [
         "trunk",
         "primary_outcome_derived",
@@ -1527,6 +1542,7 @@
       ],
       "family": "trunk",
       "min_reportable_difference": 1.0,
+      "threshold_mode": "absolute",
       "tags": [
         "trunk",
         "primary_outcome_derived",
@@ -1567,6 +1583,7 @@
       ],
       "family": "trunk",
       "min_reportable_difference": 1.0,
+      "threshold_mode": "absolute",
       "tags": [
         "trunk",
         "primary_outcome_derived",

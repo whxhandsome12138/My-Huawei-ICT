@@ -1,0 +1,35 @@
+{
+  "id": "EV-0021",
+  "ts": "2026-12-07T07:26:16+08:00",
+  "scope": "thresholds",
+  "target": "ontology/features.ttl + mcp_server/ontology_thresholds.py + tools/gen_ontology_features.py",
+  "note": "v75 前回滚点（距离族相对阈值 18/14.5/13%）",
+  "version_no": 74,
+  "files": [
+    {
+      "path": "mcp_server/ontology_thresholds.py",
+      "sha256": "9879731ec7c3d36d18ec3a6d2c94e50b7456fb02b1c1451d9f1916696f50f518",
+      "bytes": 9399
+    },
+    {
+      "path": "mcp_server/selfcheck.py",
+      "sha256": "fc91a60ada33f8c386b9c548428e568898dce685a74a867d0caa5031625eb948",
+      "bytes": 23977
+    },
+    {
+      "path": "ontology/features.ttl",
+      "sha256": "b05e7c7b1d730d4655ef9cec02925e8950dbe2b0ae3d594de8c29d461bcf6bcc",
+      "bytes": 16021
+    },
+    {
+      "path": "ontology/shapes.ttl",
+      "sha256": "43ce9dff4b5efde6cbeac2911edf762bb1fad4e9df520662266c9ff78df296dd",
+      "bytes": 13954
+    },
+    {
+      "path": "tools/gen_ontology_features.py",
+      "sha256": "1d41ba02a14cc6603931e0d2377273e632b4e3682cb20d3b35579522dec47a28",
+      "bytes": 13036
+    }
+  ]
+}

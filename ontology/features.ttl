@@ -166,8 +166,10 @@ kimore:feature_hand_distance_median a owl:NamedIndividual, kimore:Feature ;
     kimore:aggregation "median" ;
     kimore:usesJoint "WristLeft" , "WristRight" ;
     kimore:verticalReferenceIndependent true ;
-    kimore:thresholdStatus "undefined_pending_review" ;
-    kimore:thresholdBasis "单位是相机原始单位，无法换算成物理长度，暂不设阈值" ;
+    kimore:minReportableDifference 18.0 ;
+    kimore:thresholdMode "relative_percent" ;
+    kimore:thresholdStatus "defined" ;
+    kimore:thresholdBasis "相对幅度阈值：Expert 组 |Δ|/参照 的 p90 = 18.1%，下取整；67 例命中 19%" ;
     kimore:version "1.0" ;
     rdfs:comment "link_hand，欧氏距离；单位是 Kinect 相机原始单位，不是米。"@zh .
 kimore:feature_shoulder_distance_median a owl:NamedIndividual, kimore:Feature ;
@@ -180,8 +182,10 @@ kimore:feature_shoulder_distance_median a owl:NamedIndividual, kimore:Feature ;
     kimore:aggregation "median" ;
     kimore:usesJoint "ShoulderLeft" , "ShoulderRight" ;
     kimore:verticalReferenceIndependent true ;
-    kimore:thresholdStatus "undefined_pending_review" ;
-    kimore:thresholdBasis "单位是相机原始单位，暂不设阈值" ;
+    kimore:minReportableDifference 13.0 ;
+    kimore:thresholdMode "relative_percent" ;
+    kimore:thresholdStatus "defined" ;
+    kimore:thresholdBasis "相对幅度阈值：Expert 组 p90 = 13.3%，下取整；67 例命中 15%" ;
     kimore:version "1.0" ;
     rdfs:comment "link_shoulder，欧氏距离。"@zh .
 kimore:feature_hip_distance_median a owl:NamedIndividual, kimore:Feature ;
@@ -194,8 +198,10 @@ kimore:feature_hip_distance_median a owl:NamedIndividual, kimore:Feature ;
     kimore:aggregation "median" ;
     kimore:usesJoint "HipLeft" , "HipRight" ;
     kimore:verticalReferenceIndependent true ;
-    kimore:thresholdStatus "undefined_pending_review" ;
-    kimore:thresholdBasis "单位是相机原始单位，暂不设阈值" ;
+    kimore:minReportableDifference 14.5 ;
+    kimore:thresholdMode "relative_percent" ;
+    kimore:thresholdStatus "defined" ;
+    kimore:thresholdBasis "相对幅度阈值：Expert 组 p90 = 14.6%，下取整；67 例命中 24%" ;
     kimore:version "1.0" ;
     rdfs:comment "link_hip，欧氏距离。"@zh .
 kimore:feature_repetition_count_left a owl:NamedIndividual, kimore:Feature ;
@@ -293,4 +299,4 @@ kimore:feature_torso_tilt_right_excursion_down a owl:NamedIndividual, kimore:Fea
     kimore:version "1.0" ;
     rdfs:comment "同上，右侧。"@zh .
 
-kimore:exercise_Es2 kimore:criteriaVersion "1.1" .
+kimore:exercise_Es2 kimore:criteriaVersion "1.2" .

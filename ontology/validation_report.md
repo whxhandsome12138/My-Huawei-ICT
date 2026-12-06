@@ -1,7 +1,7 @@
 # 本体与 SHACL 约束校验报告
 
-数据图：`ontology.ttl`（321 三元组）+ `features.ttl`（316 三元组）+ `examples_good.ttl`
-约束图：`shapes.ttl`（235 三元组）
+数据图：`ontology.ttl`（321 三元组）+ `features.ttl`（322 三元组）+ `examples_good.ttl`
+约束图：`shapes.ttl`（248 三元组）
 
 ## 一、期望
 
@@ -134,5 +134,6 @@ Constraint Violation in SPARQLConstraintComponent (http://www.w3.org/ns/shacl#SP
                 FILTER NOT EXISTS { $this kimore:hasSignConvention ?s }
             }
         ") ]
-	Message: 角度类特征若依赖相机竖直轴
+	Message: 角度类特征若依赖相机竖直轴，必须绑定符号约定，否则不得进入解释文案。
+Constraint Vio
 ```

@@ -316,7 +316,25 @@ kimore:FeatureThresholdShape a sh:NodeShape ;
         sh:path kimore:minReportableDifference ;
         sh:maxCount 1 ;
         sh:datatype xsd:decimal ;
-        sh:message "minReportableDifference 只能有一个，且必须是十进制数；单位沿用该特征的 kimore:unit。"@zh
+        sh:message "minReportableDifference 只能有一个，且必须是十进制数。缺省按绝对值判定（单位沿用 kimore:unit）；若声明 kimore:thresholdMode \"relative_percent\"，则按「|Δ|/|参照值|*100」的百分比判定。"@zh
+    ] ;
+    sh:property [
+        sh:path kimore:thresholdMode ;
+        sh:maxCount 1 ;
+        sh:in ( "absolute" "relative_percent" ) ;
+        sh:message "thresholdMode 只能是 absolute 或 relative_percent（留空等同 absolute）。"@zh
+    ] ;
+    sh:sparql [
+        a sh:SPARQLConstraint ;
+        sh:message "声明 relative_percent 的特征必须有单位长度族（source_length_unit）或 ratio：相对幅度只对「没有物理单位、只能比比例」的量有意义。"@zh ;
+        sh:select """
+            SELECT $this ?unit
+            WHERE {
+                $this kimore:thresholdMode "relative_percent" .
+                $this kimore:unit ?unit .
+                FILTER (?unit != "source_length_unit" && ?unit != "ratio")
+            }
+        """
     ] ;
     sh:or (
         [

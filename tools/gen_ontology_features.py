@@ -103,10 +103,13 @@ TEMPLATE = '''kimore:feature_{fid} a owl:NamedIndividual, kimore:Feature ;
 #
 # 只给「角度」定绝对阈值，因为 c-0001 那条治疗师修正正是针对角度：
 # 左侧峰值 26.497° vs 参照 26.470°，差 +0.027° 不该作为一个偏离点讲。
-# 剩下两个单位族不编数字：
-#   - source_length_unit 是 Kinect 相机原始单位，换算成米都做不到，谈「差多少算差」没有依据；
+# 单位族的处理：
+#   - degree：1.0°，依据是治疗师修正条目 c-0001（绝对阈值）；
+#   - source_length_unit：相机原始单位换算不成物理长度，所以不谈「差几个单位算差」，
+#     改判**相对幅度** |Δ|/参照（thresholdMode = relative_percent）。取值取健康专家组
+#     （Expert，n=14）的 p90 下取整：手 18% / 髋 14.5% / 肩 13%。依据与敏感性见
+#     ontology/README.md 的「距离族阈值标定」一节；
 #   - count 类由 repetition_completed_expected 这个布尔标记判定，不需要差值阈值。
-# 留空但要显式写成 undefined_pending_review，让「还没定」可被 SHACL 校验。
 THRESHOLDS = {
     "torso_tilt_left_peak": (1.0, "defined", "c-0001 治疗师修正：+0.027° 不应作为偏离点；角度单位族统一取 1.0°"),
     "torso_tilt_right_peak": (1.0, "defined", "c-0001 角度单位族统一取 1.0°（修正针对左侧峰值，同一测量口径沿用到右侧）"),
@@ -120,15 +123,23 @@ THRESHOLDS = {
     "torso_tilt_left_excursion_down": (1.0, "defined", "c-0001 角度单位族统一取 1.0°"),
     "torso_tilt_right_excursion_up": (1.0, "defined", "c-0001 角度单位族统一取 1.0°"),
     "torso_tilt_right_excursion_down": (1.0, "defined", "c-0001 角度单位族统一取 1.0°"),
-    "hand_distance_median": (None, "undefined_pending_review", "单位是相机原始单位，无法换算成物理长度，暂不设阈值"),
-    "shoulder_distance_median": (None, "undefined_pending_review", "单位是相机原始单位，暂不设阈值"),
-    "hip_distance_median": (None, "undefined_pending_review", "单位是相机原始单位，暂不设阈值"),
+    "hand_distance_median": (18.0, "defined", "相对幅度阈值：Expert 组 |Δ|/参照 的 p90 = 18.1%，下取整；67 例命中 19%"),
+    "shoulder_distance_median": (13.0, "defined", "相对幅度阈值：Expert 组 p90 = 13.3%，下取整；67 例命中 15%"),
+    "hip_distance_median": (14.5, "defined", "相对幅度阈值：Expert 组 p90 = 14.6%，下取整；67 例命中 24%"),
     "repetition_count_left": (None, "undefined_pending_review", "由 repetition_completed_expected 布尔标记判定，不用差值阈值"),
     "repetition_count_right": (None, "undefined_pending_review", "由 repetition_completed_expected 布尔标记判定，不用差值阈值"),
 }
 
 # 评分口径版本：口径一改（比如阈值从「无」变成 1.0°）就要升版本，运行时会把它写进响应。
-CRITERIA_VERSION = "1.1"
+
+# 只用绝对值阈值判断不合适的单位族，改判相对幅度（|Δ| / |参照值| * 100）。
+THRESHOLD_MODE = {
+    "hand_distance_median": "relative_percent",
+    "shoulder_distance_median": "relative_percent",
+    "hip_distance_median": "relative_percent",
+}
+
+CRITERIA_VERSION = "1.2"
 
 
 HEADER = '''@prefix kimore: <https://kimore.liaoyuyoufang.example/ontology#> .
@@ -197,6 +208,9 @@ def render() -> str:
         threshold_line = (
             f"    kimore:minReportableDifference {value} ;\n" if value is not None else ""
         )
+        mode = THRESHOLD_MODE.get(fid)
+        if mode:
+            threshold_line += f'    kimore:thresholdMode "{mode}" ;\n'
         threshold_line += f'    kimore:thresholdStatus "{status}" ;\n'
         threshold_line += f'    kimore:thresholdBasis "{basis}" ;\n'
         parts.append(

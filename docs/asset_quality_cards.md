@@ -2,7 +2,7 @@
 
 - 生成器：`tools/asset_quality_card.py`（确定性规则，无 LLM 判分；每条结论都给证据行）
 - 资产总数：47（工具 12 / 技能 6 / 特征 17 / 本体类 12）
-- 均分：**3.74**；低于 3.0 的资产：0 个
+- 均分：**3.75**；低于 3.0 的资产：0 个
 - `接口一致性` 只对工具有意义：有冻结契约的逐字段比对（`tool_schemas_frozen.json`），
   无契约的检查「每个参数是否自带类型与说明」。其余五维对所有类型通用。
 
@@ -30,13 +30,13 @@
 | `feature.elbow_angle_right_median` | feature | 1 | 5 | — | 3 | 5 | 5 | **3.8** |
 | `feature.knee_angle_left_median` | feature | 1 | 5 | — | 3 | 5 | 5 | **3.8** |
 | `feature.knee_angle_right_median` | feature | 1 | 5 | — | 3 | 5 | 5 | **3.8** |
+| `feature.hand_distance_median` | feature | 1 | 5 | — | 3 | 5 | 5 | **3.8** |
+| `feature.shoulder_distance_median` | feature | 1 | 5 | — | 3 | 5 | 5 | **3.8** |
+| `feature.hip_distance_median` | feature | 1 | 5 | — | 3 | 5 | 5 | **3.8** |
 | `feature.torso_tilt_left_excursion_up` | feature | 1 | 5 | — | 3 | 5 | 5 | **3.8** |
 | `feature.torso_tilt_left_excursion_down` | feature | 1 | 5 | — | 3 | 5 | 5 | **3.8** |
 | `feature.torso_tilt_right_excursion_up` | feature | 1 | 5 | — | 3 | 5 | 5 | **3.8** |
 | `feature.torso_tilt_right_excursion_down` | feature | 1 | 5 | — | 3 | 5 | 5 | **3.8** |
-| `feature.hand_distance_median` | feature | 1 | 4 | — | 3 | 5 | 5 | **3.6** |
-| `feature.shoulder_distance_median` | feature | 1 | 4 | — | 3 | 5 | 5 | **3.6** |
-| `feature.hip_distance_median` | feature | 1 | 4 | — | 3 | 5 | 5 | **3.6** |
 | `feature.repetition_count_left` | feature | 1 | 4 | — | 3 | 5 | 5 | **3.6** |
 | `feature.repetition_count_right` | feature | 1 | 4 | — | 3 | 5 | 5 | **3.6** |
 | `skill.S1_intake` | skill | 5 | 5 | — | 4 | 5 | 3 | **4.4** |
@@ -220,6 +220,30 @@
 - **成本意识 5/5**：描述 112 字符；返回体无大体积提示
 - **医学相关性 5/5**：论文出处、关节定位、运动学量纲、依赖链可查
 
+### `feature.hand_distance_median` — 双手间距中位数
+
+- **风险披露 1/5**：边界/限制表述 0 处 []
+- **文档完备 5/5**：9/9 项齐；缺 无
+- **可维护性 3/5**：源文件 `mcp_server/fixtures/real_query_criteria.json`、本体 `ontology/features.ttl`
+- **成本意识 5/5**：描述 128 字符；返回体无大体积提示
+- **医学相关性 5/5**：论文出处、关节定位、运动学量纲、依赖链可查
+
+### `feature.shoulder_distance_median` — 双肩间距中位数
+
+- **风险披露 1/5**：边界/限制表述 0 处 []
+- **文档完备 5/5**：9/9 项齐；缺 无
+- **可维护性 3/5**：源文件 `mcp_server/fixtures/real_query_criteria.json`、本体 `ontology/features.ttl`
+- **成本意识 5/5**：描述 136 字符；返回体无大体积提示
+- **医学相关性 5/5**：论文出处、关节定位、运动学量纲、依赖链可查
+
+### `feature.hip_distance_median` — 双髋间距中位数
+
+- **风险披露 1/5**：边界/限制表述 0 处 []
+- **文档完备 5/5**：9/9 项齐；缺 无
+- **可维护性 3/5**：源文件 `mcp_server/fixtures/real_query_criteria.json`、本体 `ontology/features.ttl`
+- **成本意识 5/5**：描述 128 字符；返回体无大体积提示
+- **医学相关性 5/5**：论文出处、关节定位、运动学量纲、依赖链可查
+
 ### `feature.torso_tilt_left_excursion_up` — 左侧躯干上向偏移
 
 - **风险披露 1/5**：边界/限制表述 0 处 []
@@ -250,30 +274,6 @@
 - **文档完备 5/5**：9/9 项齐；缺 无
 - **可维护性 3/5**：源文件 `mcp_server/fixtures/real_query_criteria.json`、本体 `ontology/features.ttl`
 - **成本意识 5/5**：描述 123 字符；返回体无大体积提示
-- **医学相关性 5/5**：论文出处、关节定位、运动学量纲、依赖链可查
-
-### `feature.hand_distance_median` — 双手间距中位数
-
-- **风险披露 1/5**：边界/限制表述 0 处 []
-- **文档完备 4/5**：8/9 项齐；缺 ['阈值']
-- **可维护性 3/5**：源文件 `mcp_server/fixtures/real_query_criteria.json`、本体 `ontology/features.ttl`
-- **成本意识 5/5**：描述 109 字符；返回体无大体积提示
-- **医学相关性 5/5**：论文出处、关节定位、运动学量纲、依赖链可查
-
-### `feature.shoulder_distance_median` — 双肩间距中位数
-
-- **风险披露 1/5**：边界/限制表述 0 处 []
-- **文档完备 4/5**：8/9 项齐；缺 ['阈值']
-- **可维护性 3/5**：源文件 `mcp_server/fixtures/real_query_criteria.json`、本体 `ontology/features.ttl`
-- **成本意识 5/5**：描述 117 字符；返回体无大体积提示
-- **医学相关性 5/5**：论文出处、关节定位、运动学量纲、依赖链可查
-
-### `feature.hip_distance_median` — 双髋间距中位数
-
-- **风险披露 1/5**：边界/限制表述 0 处 []
-- **文档完备 4/5**：8/9 项齐；缺 ['阈值']
-- **可维护性 3/5**：源文件 `mcp_server/fixtures/real_query_criteria.json`、本体 `ontology/features.ttl`
-- **成本意识 5/5**：描述 109 字符；返回体无大体积提示
 - **医学相关性 5/5**：论文出处、关节定位、运动学量纲、依赖链可查
 
 ### `feature.repetition_count_left` — 左侧动作重复次数
