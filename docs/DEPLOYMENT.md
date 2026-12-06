@@ -196,6 +196,19 @@ Get-ChildItem "E:\study\3u\ICT\test\My-Huawei-ICT" -Recurse -Filter *.log |
 
 ---
 
+## 7. 给 MCP 加了新工具之后（容易漏的一步）
+
+Nexent 的工具表不会因为 MCP 服务自己多出工具就自动更新。只调 `POST /api/mcp/refresh-tools?mcp_id=<id>`（`mcp_id` 要走 **query 串**，放 body 会 422）只会刷新 `registry_json`，`GET /api/tool/list` 里仍然看不到新工具，智能体也就绑不上。
+
+真正把工具写进 `tool` 表的是 `GET /api/tool/scan_tool`：
+
+```powershell
+Invoke-RestMethod -Method Get -Uri "http://127.0.0.1:3300/api/tool/scan_tool" -Headers $H
+# -> {"message": "Successfully update tool", "status": "success"}
+```
+
+用**开发者账号**的 token（超管 `suadmin@nexent.com` 调 `/api/mcp/list` 反而返回空列表）。跑完后 `/api/tool/list` 会多出新的 `tool_id`（例：加 `search_capabilities` / `inspect_capability` 后从 42 条涨到 44 条，id 48 / 49），再把这些 id 写进 `tools/link_subagents.py` 的 `MAIN_TOOLS` 重新发布版本。`/api/mcp/update`、`/api/mcp/disable`、`/api/mcp/enable` 都不会改工具表——三个都试过，200 但条数不变。
+
 ## 附：仓库与发布
 
 - 仓库：https://github.com/whxhandsome12138/My-Huawei-ICT
