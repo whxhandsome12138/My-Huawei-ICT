@@ -54,6 +54,31 @@ python tools/platform_eval_run.py --version <n> --limit 67 \
 1. **跑前探活**：`python tools/_model_healthcheck.py`（ADMIN 身份，POST `/api/model/healthcheck`）或直接 `python tools/_probe_budget.py 1`。判分器与智能体共用 `model_id=1`，key 一失效两边一起空跑。
 2. **跑后剔除故障**：扫 `cases[].reason` 里的 `Judge model returned invalid JSON` 与 `Model is unavailable`，命中条目不计入均分（2026-12-06 一天出现 3 次）。
 
+## 2.1 三层评测与吞吐天花板（P0-6 实测）
+
+平台结构决定了加速的上限：
+
+- 单个评测任务内的样本**串行**执行（eval 273 的 `update_time` 逐条间隔 60–110 s）
+- 任务之间**可以并行**，评测由后端的 `Thread lane 'evaluation'` 消费
+- 并发超过容量时样本直接判 FAILED，`error_message` 原文是 `Thread lane 'evaluation' is full (capacity=18, queued=12)`
+- 这个容量**改不了**：没有接口可调，VM 也没有可用的 SSH 密钥（`BatchMode` 报 `Permission denied (publickey,password)`，仓库里的密码是占位符）
+
+| 层 | 命令 | 规模 | 实测耗时 | 用途 |
+|---|---|---|---|---|
+| 快筛 | `platform_eval_shard.py --version <n> --preset fast` | 12 例 × 答案准确性 | **14.6 min**（1.2 min/例） | 改动方向明显错时 15 分钟内止损 |
+| 分片全量 | `platform_eval_shard.py --version <n> --preset full` | 67 例 × 3 | 稳态 **1.3 min/例**，约 **70–80 min** | 正式裁决 |
+| 串行基准 | `platform_eval_run.py` | 67 例 × 3 | 1.7–1.9 min/例，约 **1.9 h** | 与历史数字同条件（v57–v71 都这么跑） |
+
+并发收益：3 个任务并行时聚合吞吐约 **0.9 min/例**（串行 1.7），约 1.8×。再往上不行——K=4（5 个任务）实测 6 例里 3 例 FAILED，`--shards` 默认值就是 2，不要调 4。
+
+失败样本会进 `--retry-waves` 串行补跑：实测第一轮 5.8 min 有 1/6 失败，补跑 2.5 min 后 6/6 齐、总计 8.3 min。所以分片的正确姿势是「K=2 + 重试波兜底」，不是「把并发开到不报错」。
+
+`--preset fast` 与 `--preset full` 只是把「样本数 × 评估器 × 分片数」这三项固定下来，等价于手写 `--subset stratified:12 --evaluators 1 --shards 2` 与 `--evaluators 1,2,6 --shards 2`；K 永远被压在 2。
+
+快筛用哪一项，是量出来的、不是拍的：评估器 id 是 `1 答案准确性 / 2 回答完整性 / 6 事实准确性`（`GET /api/evaluators` 可查）。分层抽的这 12 例上，v70 的事实准确性已经到 **0.975**，天花板效应使它没有区分度；答案准确性同 12 例只有 **0.750**，还有空间。所以快筛跑 `--evaluators 1`。
+
+用这 12 例对 v72 做快筛（答案准确性）：v72 **0.800** vs v70 **0.750**，12 例里 4 条打分不同（2 升 2 降）。样本量太小，只能当「方向没跑偏」的初筛，不能替代全量。
+
 ## 3. 一次改动的完整流程
 
 ```bash
@@ -78,7 +103,40 @@ python tools/evolution_log.py restore EV-0016 --apply
 python tools/run_as_admin.py -- python tools/link_subagents.py --base-version 71 --apply
 ```
 
-## 4. 日志字段
+## 4. 读结果：别靠眼睛，靠 `tools/eval_guard.py`
+
+跑完评测之后最容易犯的四个错，都固化成了脚本检查：
+
+| 错法 | 后果 | 守卫怎么拦 |
+|---|---|---|
+| 按本地 json 的 case 顺序当评测顺序 | 把 A 的分数读成 B 的 | 一律按 `sample_id` 对齐（`report` / `compare`） |
+| `--reuse-set` 传错集合号 | 拿 A 的样本比 B 的分数，平台不报错 | `platform_eval_run.py` 复用前先核对名单；`eval_guard.py set --set-id N` 可单独查 |
+| 判分器偶发故障（`Judge model returned invalid JSON` / `Model is unavailable`）混进均值 | 一轮结论带反（v61 的 0.2 就是这么来的） | 自动剔除并报告剔除率；`check` 子命令在 CI 里挡住 |
+| 只看均值 | 漏掉分布变化（v70 均值持平但 p10 2.1→2.3） | `report` 打印分布直方图、p10、满分条数、bootstrap CI |
+
+```bash
+python tools/eval_guard.py set --set-id 263                 # 集合名单 vs ground truth
+python tools/eval_guard.py report eval/platform_eval_v70.json
+python tools/eval_guard.py compare eval/platform_eval_v70.json eval/platform_eval_v72.json
+python tools/eval_guard.py check eval/platform_eval_v70.json eval/platform_eval_v72.json
+```
+
+`compare` 用逐样本 delta 的 bootstrap 区间，而不是两轮均值相减——均值差 0.05 在 n=67 上可能完全不可辨。裁决仍然以噪声带 0.0239 为主判据，CI 只用来判断「这个差是不是有可能只是抖动」。
+
+**第五个错（2026-12-07 补，代价最大）：改之前没数「目标行为」存不存在。**
+
+v72 加了一条「不要把差值说成严重程度」，理由是 5.14 的分层切片里「最大偏离 ≥17.4°」那组的答案准确性最低。
+跑完 67 例才发现：v70 的答案里「偏得明显 / 差异显著 / 偏差较大 / 正常上限 / 复查 / 转诊」出现 **0/67**——要修的行为根本不存在。
+
+同样的落差还出现在读数上：原始报告里 v72 比 v70 低 0.05（看上去是回归），剔除 4/67 条判分器 JSON 故障后才 +0.0087（中性）。
+两个问题叠在一起，会让一次真实无收益的改动在被回退之前先被误判成「有害」。
+
+固化成两条：
+
+1. **改之前先量**：`python -c` 一行正则，数清目标说法在当前版本答案里出现几次；为 0 就别改提示词，改去查那一刀切片的真实原因。
+2. **`reason` 是一段 JSON 字符串，且比 `score` 晚落库**：跑完立刻读会全是 `null`，守卫就失效了。先 `python tools/eval_guard.py hydrate eval/platform_eval_v<n>.json` 回填，再 `report` / `compare`；`platform_eval_run.py` 已经会在 reason 全空时自动等 20 s 重拉一次。
+
+## 5. 日志字段
 
 `evolution/evolution_log.jsonl`，一行一条，只追加：
 
@@ -98,13 +156,13 @@ python tools/run_as_admin.py -- python tools/link_subagents.py --base-version 71
 
 `inconclusive` 是专门给「评测本身坏了」的轮次（判分器不可用、上游 401），它**不进入证据链**，但必须留痕，否则下一个人会重新踩。
 
-## 5. 回滚点
+## 6. 回滚点
 
 - **文件类**：`evolution/snapshots/EV-xxxx/<原路径>` + `meta.json`（SHA256）。`restore` 默认只预览，`--apply` 才覆盖，并逐个打印「一致 / 已改动 / 缺失」。
 - **版本类**：Nexent 的 `version_no`（提示词）与 git commit。
 - **重要**：文件恢复 ≠ 线上生效。提示词要 `link_subagents.py --base-version` 重发；技能要 `upload_skills.py` 上传并回写 DB `content`，否则平台预览仍是旧文。
 
-## 6. 现状（截至 2026-12-06 夜）
+## 7. 现状（截至 2026-12-07 凌晨）
 
 - 日志 15 条：13 条历史（v54→v71）+ 1 条工具自测 + 1 条基线快照；`retain / rollback / inconclusive = 13 / 1 / 1`。
 - 当前线上 **v71**；基线快照 `EV-0015`（31 个文件 / 197,478 B：提示词、6 个技能与 11 份 references、本体、能力目录、环境画像）。
@@ -121,7 +179,7 @@ python tools/run_as_admin.py -- python tools/link_subagents.py --base-version 71
 | v70 | 2.6769 | 16 | 能力目录；尾部抬升 |
 | v71 | 冒烟 5 例持平 | — | 环境画像（证据等级低） |
 
-## 7. 已知局限（不粉饰）
+## 8. 已知局限（不粉饰）
 
 - **单轮 n=1**：判分器每家只跑一次，分辨率就是噪声带；小于 0.0239 的差异不能当结论。
 - **慢**：67 例约 1.9 小时，一轮改动的最短反馈周期是半天。
@@ -129,7 +187,7 @@ python tools/run_as_admin.py -- python tools/link_subagents.py --base-version 71
 - **影子评测还没脚本化**：「数字是否一致」目前靠人看，下一步做成 `tools/shadow_diff.py`。
 - **疗愈师反馈未闭环**：`references/local-context.md` 是单向输出，采纳/驳回还没回写成数据。
 
-## 8. 与 SageMed Harness 的差别
+## 9. 与 SageMed Harness 的差别
 
 SageMed 的 `metaharness` 让 agent 按任务检索→组合→安装→运行→按反馈迭代，并保留版本与修改依据——这一点我们直接借鉴（`snapshot` + `evolution_log.jsonl` 就是它的「修改依据」）。
 

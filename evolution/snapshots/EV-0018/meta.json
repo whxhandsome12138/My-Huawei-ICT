@@ -1,0 +1,15 @@
+{
+  "id": "EV-0018",
+  "ts": "2026-12-06T23:51:21+08:00",
+  "scope": "prompt",
+  "target": "agent/system-prompt.md",
+  "note": "v72 前回滚点（差值≠严重程度 窄补丁）",
+  "version_no": 71,
+  "files": [
+    {
+      "path": "agent/system-prompt.md",
+      "sha256": "1dfb880d8af1da0013b80f60f4c7d942f853b79fd35071c1a78aebc5f1776e9e",
+      "bytes": 22347
+    }
+  ]
+}

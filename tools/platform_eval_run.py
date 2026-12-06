@@ -299,6 +299,19 @@ def main() -> int:
 
     if args.reuse_set:
         set_id = args.reuse_set
+        # 复用集合前必须先核对名单：集合号传错时平台不会报错，只会默默拿 A 的分数比 B 的样本。
+        st, body = api.call("GET", f"/api/evaluation-sets/{set_id}/cases?offset=0&limit=200")
+        items = ((body or {}).get("data") or {}).get("items") or []
+        got = [(c.get("inputs") or {}).get("query", "").replace("评估样本 ", "") for c in items]
+        want = [r["sample_id"] for r in rows]
+        if set(got) != set(want):
+            missing = sorted(set(want) - set(got))[:5]
+            extra = sorted(set(got) - set(want))[:5]
+            raise SystemExit(
+                f"reuse-set {set_id} 的样本与本轮 ground truth 不一致：缺 {missing} 多 {extra}；"
+                f"要用新集合就去掉 --reuse-set。"
+            )
+        print(f"      reuse-set {set_id} 名单核对通过（{len(got)} 条）", flush=True)
     else:
         st, body = api.call(
             "POST",
@@ -383,6 +396,28 @@ def main() -> int:
         if offset > 500:
             break
 
+    # reason 比 score 晚落库：刚跑完读到的是 None，等一会儿再补一次
+    if cases and all(not c.get("reason") for c in cases):
+        print("[4/4] reason 还没落库，等 20 s 重新拉一遍", flush=True)
+        time.sleep(20)
+        again = []
+        off2 = 0
+        while True:
+            st2, body2 = api.call("GET", f"/api/agent-evaluations/{eval_id}/cases?offset={off2}&limit=10")
+            items2 = ((body2 or {}).get("data") or {}).get("items") or []
+            if not items2:
+                break
+            again.extend(items2)
+            off2 += len(items2)
+            if (total_cases and len(again) >= total_cases) or off2 > 500:
+                break
+        by_id = {c.get("agent_evaluation_case_id"): c for c in again}
+        for c in cases:
+            src = by_id.get(c.get("agent_evaluation_case_id"))
+            if src and src.get("reason"):
+                c["reason"] = src.get("reason")
+        print(f"      补到 reason {sum(1 for c in cases if c.get('reason'))}/{len(cases)} 条", flush=True)
+
     report = {
         "generated_at": time.strftime("%Y-%m-%dT%H:%M:%S"),
         "tenant": "ict-team",
@@ -398,6 +433,7 @@ def main() -> int:
                 "expected": (c.get("label") or {}).get("answer"),
                 "answer": (c.get("predict") or {}).get("answer"),
                 "score": c.get("score"),
+                "reason": c.get("reason"),
                 "pass_status": c.get("pass_status"),
                 "status": c.get("status"),
             }
