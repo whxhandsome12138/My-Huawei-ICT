@@ -582,6 +582,16 @@ def main() -> int:
     out_json = os.path.join(MCP, "capabilities.json")
     rendered = json.dumps(doc, ensure_ascii=False, indent=2) + "\n"
     if "--check" in sys.argv:
+        # generated_at 每次构建都不同，比对时必须沿用磁盘上那个，否则永远 STALE
+        if os.path.isfile(out_json):
+            try:
+                with open(out_json, encoding="utf-8") as fh:
+                    keep = json.load(fh).get("generated_at")
+            except ValueError:
+                keep = None
+            if keep:
+                doc["generated_at"] = keep
+                rendered = json.dumps(doc, ensure_ascii=False, indent=2) + "\n"
         stale = []
         for path, text in ((out_json, rendered), (os.path.join(DOCS, "capability-graph.md"), mermaid(doc))):
             on_disk = ""

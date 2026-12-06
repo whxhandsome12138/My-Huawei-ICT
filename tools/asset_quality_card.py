@@ -224,9 +224,6 @@ def main() -> int:
     for r in weakest:
         print(f"  {r['mean']:.2f}  {r['id']}  " + "；".join(f"{k}{v}" for k, v in r["scores"].items() if 0 < v < 4))
 
-    if "--check" in sys.argv:
-        return 0
-
     lines = [
         "# 资产质量卡（自动生成）",
         "",
@@ -266,7 +263,15 @@ def main() -> int:
         "   与 `EVALUATION.md` 第 7 节第 12 条「回答长度是独立质量变量」是一件事的两面。",
         "4. 本表随 `capabilities.json` 过期。`capabilities.json` 变了就重跑；CI 可以对 `--check` 的均分变化报警。",
     ]
-    OUT_MD.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="")
+    rendered = "\n".join(lines) + "\n"
+    if "--check" in sys.argv:
+        on_disk = OUT_MD.read_text(encoding="utf-8") if OUT_MD.is_file() else ""
+        if on_disk != rendered:
+            print(f"[card] STALE: {OUT_MD.relative_to(ROOT)}（重跑 python tools/asset_quality_card.py）")
+            return 1
+        print(f"[card] up to date  {len(rows)} 资产 均分 {avg}")
+        return 0
+    OUT_MD.write_text(rendered, encoding="utf-8", newline="")
     print(f"[ok] {OUT_MD.relative_to(ROOT)}  {OUT_MD.stat().st_size} B")
     return 0
 
