@@ -29,7 +29,7 @@ jobs:
             sleep 1
           done
           cat server.log || true
-      - name: Run 17-point selfcheck
+      - name: Run 28-point selfcheck
         working-directory: mcp_server
         run: python selfcheck.py --port 9100
 
@@ -45,3 +45,15 @@ jobs:
           pip install rdflib pyshacl
       - name: Validate SHACL (good must pass, bad must fail)
         run: python tools/validate_ontology.py
+
+  catalog:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Capability catalog is in sync with sources
+        run: python tools/gen_capabilities.py --check
+      - name: Asset quality cards regenerate
+        run: python tools/asset_quality_card.py --check

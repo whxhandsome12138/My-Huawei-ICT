@@ -544,9 +544,24 @@ def mermaid(doc: dict) -> str:
 def main() -> int:
     doc = build()
     out_json = os.path.join(MCP, "capabilities.json")
+    rendered = json.dumps(doc, ensure_ascii=False, indent=2) + "\n"
+    if "--check" in sys.argv:
+        stale = []
+        for path, text in ((out_json, rendered), (os.path.join(DOCS, "capability-graph.md"), mermaid(doc))):
+            on_disk = ""
+            if os.path.isfile(path):
+                with open(path, encoding="utf-8") as fh:
+                    on_disk = fh.read()
+            if on_disk != text:
+                stale.append(path)
+        if stale:
+            print("[caps] STALE: " + ", ".join(stale))
+            print("[caps] 运行 python tools/gen_capabilities.py 重新生成")
+            return 1
+        print(f"[caps] up to date  counts={doc['counts']}  edges={len(doc['edges'])}")
+        return 0
     with open(out_json, "w", encoding="utf-8", newline="\n") as fh:
-        json.dump(doc, fh, ensure_ascii=False, indent=2)
-        fh.write("\n")
+        fh.write(rendered)
     os.makedirs(DOCS, exist_ok=True)
     out_md = os.path.join(DOCS, "capability-graph.md")
     with open(out_md, "w", encoding="utf-8", newline="\n") as fh:

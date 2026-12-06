@@ -437,6 +437,8 @@ v46 低分 16 条的归因（逐条看判语，不靠猜）：
 
 **能力目录的实测证据（不在评测集内，来自 19:23 的真实 run，26.4 s）**：被问「你们能检查我自己拍的视频质量吗？另外有没有随访方面的方法？」时，模型自行调 `search_capabilities` ×2（视频/照片素材质量检查、随访-多条记录对比-可比性）与 `inspect_capability` ×3（`tool.check_video_capture`、`skill.S4_followup`、`tool.plan_session`），再作答。这说明「先检索再回答」不是提示词里的一句愿望，而是可观测的行为。
 
+**v71 的 5 例冒烟（eval 279，set 264，21:44–21:51）**：v71 只把疗愈师环境画像写进 S1/S2/S4 的 `references/local-context.md`、系统提示词一字未动，因此不做全量。结果 0.80 / 0.90 / 1.00（三项和 2.70），与 v70 同一批 5 个样本的 0.94 均值相比看单例：4 条持平或更好，唯一变差的一条 `Es2-0a7905ca36feb4d56e0b` 是**判分器故障**——`reason` 原文 `Judge model returned invalid JSON: Expecting value: line 1 column 1 (char 0)`，而同一案例的「答案准确性」给到 1.0、判语逐项核对了 927 帧 / 有效 759 / 81.88% / 17 行读数表 / 三个偏离项 13.989·20.442·27.541 / cTS 46·cPO 14·cCF 32 全部一致。也就是说这条回答是好的，是判分接口偶发返回空。**规避办法**：冒烟或全量跑完后用正则扫 `reason` 里的 `Judge model returned invalid JSON` 与 `Model is unavailable`，命中条数单独剔除而不是计入均分（这一类故障在 5.10 / 5.12 / 5.13 已出现 3 次，属基础设施噪声）。
+
 ---
 
 ## 6. 评测暴露并已修复的缺陷

@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0",
-  "generated_at": "2026-12-06T11:09:26+00:00",
+  "generated_at": "2026-12-06T13:50:34+00:00",
   "generator": "tools/gen_capabilities.py",
   "sources": [
     "mcp_server/fixtures/real_query_criteria.json",
@@ -671,11 +671,12 @@
       ],
       "references": [
         "skills/S1_intake/references/candidate-format.md",
-        "skills/S1_intake/references/household-routing.md"
+        "skills/S1_intake/references/household-routing.md",
+        "skills/S1_intake/references/local-context.md"
       ],
       "provenance": {
         "file": "skills/S1_intake/SKILL.md",
-        "references": 2
+        "references": 3
       },
       "requires": [
         "tool.assess_exercise"
@@ -713,11 +714,12 @@
         "skills/S2_assess_explain/references/audience.md",
         "skills/S2_assess_explain/references/errors.md",
         "skills/S2_assess_explain/references/feature-glossary.md",
+        "skills/S2_assess_explain/references/local-context.md",
         "skills/S2_assess_explain/references/output-template.md"
       ],
       "provenance": {
         "file": "skills/S2_assess_explain/SKILL.md",
-        "references": 4
+        "references": 5
       },
       "requires": [
         "tool.assess_exercise"
@@ -788,11 +790,12 @@
         "trend"
       ],
       "references": [
-        "skills/S4_followup/references/followup-output.md"
+        "skills/S4_followup/references/followup-output.md",
+        "skills/S4_followup/references/local-context.md"
       ],
       "provenance": {
         "file": "skills/S4_followup/SKILL.md",
-        "references": 1
+        "references": 2
       },
       "requires": [
         "tool.assess_exercise"
