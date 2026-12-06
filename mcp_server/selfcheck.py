@@ -381,6 +381,23 @@ async def run(port: int, out_dir: str, host: str = "127.0.0.1") -> int:
 
             await ck.check("D 能力目录", "目录规模 = 12 工具 / 6 技能 / 17 特征 / 12 类", t_catalog_counts)
 
+            async def t_class_boundary() -> tuple[bool, str]:
+                """本体类必须带「不承载 / 误用后果」两条注解，否则质量卡的风险披露会退回 1 分。"""
+                ids = [
+                    "class.Exercise", "class.Feature", "class.Assessment", "class.ReferenceDistribution",
+                    "class.Deviation", "class.Evidence", "class.Plan", "class.Skill",
+                    "class.SignConvention", "class.Dataset", "class.LabelScheme", "class.Tool",
+                ]
+                missing = []
+                for cid in ids:
+                    env = await call("inspect_capability", {"capability_id": cid})
+                    prov = (((env.get("data") or {}).get("capability") or {}).get("provenance")) or {}
+                    if not prov.get("does_not_carry") or not prov.get("misuse_consequence"):
+                        missing.append(cid)
+                return not missing, f"12 类齐全={not missing} 缺={missing}"
+
+            await ck.check("D 能力目录", "12 个本体类都带不承载/误用后果注解", t_class_boundary)
+
     passed = sum(1 for r in ck.rows if r["ok"])
     total = len(ck.rows)
     print(f"\n===== {passed}/{total} PASS =====")

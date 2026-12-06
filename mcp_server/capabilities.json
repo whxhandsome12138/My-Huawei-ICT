@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0",
-  "generated_at": "2026-12-06T13:50:34+00:00",
+  "generated_at": "2026-12-06T14:47:12+00:00",
   "generator": "tools/gen_capabilities.py",
   "sources": [
     "mcp_server/fixtures/real_query_criteria.json",
@@ -1563,7 +1563,11 @@
         "ontology"
       ],
       "provenance": {
-        "file": "ontology/ontology.ttl"
+        "file": "ontology/ontology.ttl",
+        "does_not_carry": "不承载评分模型、难度分级与训练处方；同一动作在不同人群间的可比性不由本类保证。",
+        "misuse_consequence": "把动作名读成运动处方（「练 Es2 就是练髋」），会让康复计划建立在错误因果上。",
+        "shacl_targets": 1,
+        "structural_references": 10
       },
       "requires": [],
       "provides": [
@@ -1581,7 +1585,11 @@
         "ontology"
       ],
       "provenance": {
-        "file": "ontology/ontology.ttl"
+        "file": "ontology/ontology.ttl",
+        "does_not_carry": "不承载诊断结论、严重程度分级与因果解释；单个特征的绝对值不能单独作为异常依据。",
+        "misuse_consequence": "拿单个特征读数判断「有没有问题」，忽略参照人群与符号约定，会得出反向结论。",
+        "shacl_targets": 2,
+        "structural_references": 17
       },
       "requires": [],
       "provides": [
@@ -1599,7 +1607,11 @@
         "ontology"
       ],
       "provenance": {
-        "file": "ontology/ontology.ttl"
+        "file": "ontology/ontology.ttl",
+        "does_not_carry": "不承载实时性声明、连续监测与疗效判定；一次评估只描述本次录制这一时点。",
+        "misuse_consequence": "把单次评估当疗效评价（「练了两周变好了」）是跨时点比较，本类不支持这种结论。",
+        "shacl_targets": 1,
+        "structural_references": 7
       },
       "requires": [],
       "provides": [
@@ -1617,7 +1629,11 @@
         "ontology"
       ],
       "provenance": {
-        "file": "ontology/ontology.ttl"
+        "file": "ontology/ontology.ttl",
+        "does_not_carry": "不承载临床常模、诊断切点与人群外推；分布只来自 KIMORE 受试者池，不能推广到其他人群。",
+        "misuse_consequence": "把数据集内相对描述当临床常模（「低于正常值」），会对非腰痛人群给出错误判断。",
+        "shacl_targets": 0,
+        "structural_references": 1
       },
       "requires": [],
       "provides": [
@@ -1635,7 +1651,11 @@
         "ontology"
       ],
       "provenance": {
-        "file": "ontology/ontology.ttl"
+        "file": "ontology/ontology.ttl",
+        "does_not_carry": "不承载异常判定、病因推断与治疗优先级；方向与幅度只描述与参照的差异。",
+        "misuse_consequence": "把偏离项读成「异常 / 病变」，或据此排治疗优先顺序，越过评估边界进入诊断。",
+        "shacl_targets": 1,
+        "structural_references": 7
       },
       "requires": [],
       "provides": [
@@ -1653,7 +1673,11 @@
         "ontology"
       ],
       "provenance": {
-        "file": "ontology/ontology.ttl"
+        "file": "ontology/ontology.ttl",
+        "does_not_carry": "不承载临床指南的效力等级与专家共识；它只保证可追溯，不保证结论本身正确。",
+        "misuse_consequence": "引到论文页码就当权威背书（「研究证明」），把可追溯性误当成有效性。",
+        "shacl_targets": 1,
+        "structural_references": 2
       },
       "requires": [],
       "provides": [
@@ -1671,7 +1695,11 @@
         "ontology"
       ],
       "provenance": {
-        "file": "ontology/ontology.ttl"
+        "file": "ontology/ontology.ttl",
+        "does_not_carry": "不承载处方剂量、禁忌症筛查与疗效承诺；本类只组织建议，不做医学决策。",
+        "misuse_consequence": "把建议当处方直接执行（没有面诊、没有红旗征筛查），存在实际伤害风险。",
+        "shacl_targets": 1,
+        "structural_references": 3
       },
       "requires": [],
       "provides": [
@@ -1689,7 +1717,11 @@
         "ontology"
       ],
       "provenance": {
-        "file": "ontology/ontology.ttl"
+        "file": "ontology/ontology.ttl",
+        "does_not_carry": "不承载模型能力与医学正确性；技能只编排工具与读取参考文档，不产生读数。",
+        "misuse_consequence": "认为「装了技能就有能力」而绕过工具直出数字，产生无出处的结论。",
+        "shacl_targets": 1,
+        "structural_references": 3
       },
       "requires": [],
       "provides": [
@@ -1707,7 +1739,11 @@
         "ontology"
       ],
       "provenance": {
-        "file": "ontology/ontology.ttl"
+        "file": "ontology/ontology.ttl",
+        "does_not_carry": "不承载严重程度与临床意义的判断；本类只定义正负方向，不判断方向好坏。",
+        "misuse_consequence": "缺符号约定仍解读倾角方向，会把左右侧或上下偏移说反，直接造成事实错误。",
+        "shacl_targets": 0,
+        "structural_references": 3
       },
       "requires": [],
       "provides": [
@@ -1725,7 +1761,11 @@
         "ontology"
       ],
       "provenance": {
-        "file": "ontology/ontology.ttl"
+        "file": "ontology/ontology.ttl",
+        "does_not_carry": "不承载实时采集能力的声明与人群泛化；回放数据不能用于宣称实时性。",
+        "misuse_consequence": "把回放当实时采集对外宣传，或把几十人样本外推到所有腰痛人群。",
+        "shacl_targets": 1,
+        "structural_references": 6
       },
       "requires": [],
       "provides": [
@@ -1743,7 +1783,11 @@
         "ontology"
       ],
       "provenance": {
-        "file": "ontology/ontology.ttl"
+        "file": "ontology/ontology.ttl",
+        "does_not_carry": "不承载本次动作的表现分；历史评分只作基线参照，不评价当前这次动作做得好不好。",
+        "misuse_consequence": "把 cTS / cPO / cCF 当成本次评估得分（「今天 45 分」），混淆了时点与对象。",
+        "shacl_targets": 0,
+        "structural_references": 1
       },
       "requires": [],
       "provides": [
@@ -1756,12 +1800,16 @@
       "kind": "class",
       "name": "Tool",
       "title": "工具",
-      "summary": "本体类 kimore:Tool",
+      "summary": "可被智能体调用的原子能力，输入输出由冻结契约约束；工具只提供读数，不提供结论。",
       "tags": [
         "ontology"
       ],
       "provenance": {
-        "file": "ontology/ontology.ttl"
+        "file": "ontology/ontology.ttl",
+        "does_not_carry": "不承载临床判断与推荐；工具返回的是读数与证据，不做诊断，不给方案。",
+        "misuse_consequence": "没有工具出处就写数字（自造帧号、自设阈值），或把工具读数直接当结论输出。",
+        "shacl_targets": 0,
+        "structural_references": 6
       },
       "requires": [],
       "provides": [

@@ -22,6 +22,25 @@
 
 `examples_bad.ttl` 就是证据：同一套 shapes，合规实例通过、违规实例被拦下 13 条（v1.1 的阈值约束又加了 2 条坏例）。
 
+## 类边界注解（v1.1 补）
+
+12 个类除了 `rdfs:label` 与 `rdfs:comment`，各带两条注解属性：
+
+| 属性 | 含义 | 为什么要有 |
+| :-- | :-- | :-- |
+| `kimore:doesNotCarry` | 本类明确**不**表达什么 | 本体里最容易出的错，是把「有这个类」当成「有这个能力」 |
+| `kimore:misuseConsequence` | 把它当成本类不承载的内容使用，会错在哪里 | 写具体后果，不写「注意」这类空话 |
+
+这两条是纯注解（`owl:AnnotationProperty`），不参与推理、不影响 SHACL 校验结果，
+但会进能力目录（`mcp_server/capabilities.json` 的 `provenance.does_not_carry / misuse_consequence`），
+被 `tools/asset_quality_card.py` 的「风险披露」维度直接读取。
+
+补这两条的动因很具体：质量卡一开始给 12 个类打出 2.4–2.6 分、「风险披露 1 分」——
+类的注释只说了「它是什么」，没说「它不是什么」，这是资产本身的欠账，不是评分脚本的问题。
+补完后 12 个类 3.4–4.0 分，`doesNotCarry` / `misuseConsequence` 各 12 条、0 缺失。
+
+改 `ontology.ttl` 后跑一次 `python tools\_annotate_ontology_classes.py --check` 可查有没有漏补。
+
 ## 校验
 
 ```powershell

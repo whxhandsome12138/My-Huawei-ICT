@@ -395,12 +395,18 @@ def load_features() -> list[dict]:
 
 def load_classes() -> list[dict]:
     ttl = read(os.path.join(ONT, "ontology.ttl"))
+    shapes = read(os.path.join(ONT, "shapes.ttl"))
     out = []
     for m in re.finditer(r"kimore:(\w+) a owl:Class", ttl):
         name = m.group(1)
-        block = ttl[m.start(): m.start() + 800]
+        # 类块现在含 doesNotCarry / misuseConsequence 两条注解，取宽一点再按下一个类截断
+        rest = ttl[m.start():]
+        nxt = re.search(r"\nkimore:\w+ a owl:(Class|NamedIndividual)", rest[1:])
+        block = rest[: nxt.start() + 1] if nxt else rest
         lab = re.search(r'rdfs:label "([^"]+)"@zh', block)
         cmt = re.search(r'rdfs:comment "([^"]+)"@zh', block)
+        does_not = re.search(r'kimore:doesNotCarry "([^"]+)"@zh', block)
+        misuse = re.search(r'kimore:misuseConsequence "([^"]+)"@zh', block)
         out.append(
             {
                 "id": f"class.{name}",
@@ -409,7 +415,16 @@ def load_classes() -> list[dict]:
                 "title": lab.group(1) if lab else name,
                 "summary": (cmt.group(1) if cmt else "")[:200] or f"本体类 kimore:{name}",
                 "tags": ["ontology"],
-                "provenance": {"file": "ontology/ontology.ttl"},
+                "provenance": {
+                    "file": "ontology/ontology.ttl",
+                    "does_not_carry": does_not.group(1) if does_not else "",
+                    "misuse_consequence": misuse.group(1) if misuse else "",
+                    "shacl_targets": shapes.count(f"sh:targetClass kimore:{name}"),
+                    # 被属性定义 / 约束 / 实例引用的次数（减掉类声明本身），衡量该类在本体里是否真的承重
+                    "structural_references": max(
+                        0, len(re.findall(r"kimore:" + name + r"\b", ttl + "\n" + shapes)) - 1
+                    ),
+                },
             }
         )
     return out

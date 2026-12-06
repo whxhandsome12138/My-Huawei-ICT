@@ -34,14 +34,26 @@ CLINICAL_WORDS = ["KIMORE", "动作", "特征", "偏离", "评估", "评分", "�
 
 
 def _risk(cap: dict, body: str) -> tuple[int, str]:
-    text = " ".join(str(x) for x in (cap.get("summary"), cap.get("title"), body) if x)
+    prov = cap.get("provenance") or {}
+    dnc = prov.get("does_not_carry") or ""
+    misuse = prov.get("misuse_consequence") or ""
+    text = " ".join(str(x) for x in (cap.get("summary"), cap.get("title"), dnc, misuse, body) if x)
     hits = [w for w in RISK_WORDS if w in text]
     n = len(hits)
     v = 5 if n >= 4 else 4 if n == 3 else 3 if n == 2 else (2 if n == 1 else 1)
+    if dnc and misuse:
+        # 显式写了「不承载什么」和「误用会怎样」，至少 4 分——这是结构判断，不靠关键词碰运气
+        v = max(v, 4)
     if cap["kind"] == "tool" and len(cap.get("error_codes") or []) >= 2:
         v = min(5, v + 1)
-    return v, f"边界/限制表述 {n} 处 {hits[:5]}" + (
-        f"；错误码 {len(cap.get('error_codes') or [])} 个" if cap["kind"] == "tool" else "")
+    ev = f"边界/限制表述 {n} 处 {hits[:5]}"
+    if dnc:
+        ev += f"；不承载声明 {len(dnc)} 字"
+    if misuse:
+        ev += f"；误用后果 {len(misuse)} 字"
+    if cap["kind"] == "tool":
+        ev += f"；错误码 {len(cap.get('error_codes') or [])} 个"
+    return v, ev
 
 
 def _docs(cap: dict, body: str) -> tuple[int, str]:
@@ -137,8 +149,19 @@ def _medical(cap: dict, class_ids: set[str]) -> tuple[int, str]:
         ev.append("锚定本体类")
     if cap.get("requires"):
         ev.append("依赖链可查")
-    if cap["kind"] == "class" and any(w in (cap.get("summary") or "") for w in CLINICAL_WORDS):
-        ev.append("临床语境")
+    if cap["kind"] == "class":
+        # 本体类自身不承载「论文出处 / 关节定位」，改看它在临床评估链里是否真的承重：
+        # ① 被 SHACL 约束（节点形状以它为目标类）② 摘要/注解里有临床语境 ③ 被属性/实例引用 ≥3 处
+        prov = cap.get("provenance") or {}
+        targets = int(prov.get("shacl_targets") or 0)
+        refs = int(prov.get("structural_references") or 0)
+        if targets:
+            ev.append(f"受 SHACL 约束（{targets} 条）")
+        blob = " ".join(str(x) for x in (cap.get("summary"), prov.get("does_not_carry"), prov.get("misuse_consequence")) if x)
+        if any(w in blob for w in CLINICAL_WORDS):
+            ev.append("临床语境")
+        if refs >= 3:
+            ev.append(f"被属性/实例引用 {refs} 处")
     if cap["kind"] == "skill" and cap.get("uses_tools"):
         ev.append("串接临床工具")
     v = min(5, 1 + len(ev))

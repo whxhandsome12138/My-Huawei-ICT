@@ -179,7 +179,7 @@
 - 六阶段管线 + 「一处定义、三处同步」（TTL / 校验 / 溯源表）。
 - 溯源表 `feature_provenance.md`：17 项特征 × 脚本行号 × 论文小节，**这张表要作为附录放进去**。
 3.3 约束与校验
-- 8 个 NodeShape 管取值范围与必填，5 条 SPARQL 管跨特征一致性；`good conforms=True` / `bad conforms=False` / `bad violations=7`。
+- 8 个 NodeShape 管取值范围与必填，5 条 SPARQL 管跨特征一致性；`good conforms=True` / `bad conforms=False` / `bad violations=13`。
 3.4 本体演进与影响面 → **F07**
 - 三条修正条目（c-0001/0002/0003）→ 只改被修正特征的块 → 生成 v2 → SHACL 校验 → 影响面量化。
 - **必须写明**：当前内核数值不读本体，本体演进处于「记账 + 校验」阶段，这是下一版的接口。

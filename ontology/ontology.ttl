@@ -25,20 +25,38 @@
     rdfs:comment "以 KIMORE 五个临床动作与 EAAQ 三层评分为底座的可溯源评估标准。"@zh .
 
 ##############################################################################
+# 零、类边界注解（供质量卡与自检引用；不参与推理，不影响 SHACL）
+##############################################################################
+
+kimore:doesNotCarry a owl:AnnotationProperty ;
+    rdfs:label "不承载"@zh ;
+    rdfs:comment "本类明确不表达的内容。用于阻止把本类资源当作它并不具备的能力、结论或权威来使用。"@zh .
+
+kimore:misuseConsequence a owl:AnnotationProperty ;
+    rdfs:label "误用后果"@zh ;
+    rdfs:comment "把本类资源当作它不承载的内容使用时，产生的具体错误。写具体后果，不写「注意」之类的空话。"@zh .
+
+##############################################################################
 # 一、顶层类
 ##############################################################################
 
 kimore:Exercise a owl:Class ;
     rdfs:label "临床动作"@zh ;
-    rdfs:comment "KIMORE 定义的标准化动作（Es1–Es5）。一个动作由一组特征共同刻画，不含评分模型。"@zh .
+    rdfs:comment "KIMORE 定义的标准化动作（Es1–Es5）。一个动作由一组特征共同刻画，不含评分模型。"@zh ;
+    kimore:doesNotCarry "不承载评分模型、难度分级与训练处方；同一动作在不同人群间的可比性不由本类保证。"@zh ;
+    kimore:misuseConsequence "把动作名读成运动处方（「练 Es2 就是练髋」），会让康复计划建立在错误因果上。"@zh .
 
 kimore:Feature a owl:Class ;
     rdfs:label "运动学特征"@zh ;
-    rdfs:comment "可从骨架序列稳定算出的度量。特征本身不是结论，只是证据原料。"@zh .
+    rdfs:comment "可从骨架序列稳定算出的度量。特征本身不是结论，只是证据原料。"@zh ;
+    kimore:doesNotCarry "不承载诊断结论、严重程度分级与因果解释；单个特征的绝对值不能单独作为异常依据。"@zh ;
+    kimore:misuseConsequence "拿单个特征读数判断「有没有问题」，忽略参照人群与符号约定，会得出反向结论。"@zh .
 
 kimore:Assessment a owl:Class ;
     rdfs:label "一次评估"@zh ;
     rdfs:comment "对一条录制（或一次实时采集）执行评估流水线的结果，是全部结论的唯一挂载点。"@zh ;
+    kimore:doesNotCarry "不承载实时性声明、连续监测与疗效判定；一次评估只描述本次录制这一时点。"@zh ;
+    kimore:misuseConsequence "把单次评估当疗效评价（「练了两周变好了」）是跨时点比较，本类不支持这种结论。"@zh ;
     rdfs:subClassOf [
         a owl:Restriction ;
         owl:onProperty kimore:hasDataset ;
@@ -47,35 +65,51 @@ kimore:Assessment a owl:Class ;
 
 kimore:ReferenceDistribution a owl:Class ;
     rdfs:label "参照分布"@zh ;
-    rdfs:comment "某个特征在同类人群中的分布。只能是数据集内相对描述，不是临床常模。"@zh .
+    rdfs:comment "某个特征在同类人群中的分布。只能是数据集内相对描述，不是临床常模。"@zh ;
+    kimore:doesNotCarry "不承载临床常模、诊断切点与人群外推；分布只来自 KIMORE 受试者池，不能推广到其他人群。"@zh ;
+    kimore:misuseConsequence "把数据集内相对描述当临床常模（「低于正常值」），会对非腰痛人群给出错误判断。"@zh .
 
 kimore:Deviation a owl:Class ;
     rdfs:label "偏离项"@zh ;
-    rdfs:comment "观察值相对参照分布的方向与幅度。不是诊断，不是异常判定。"@zh .
+    rdfs:comment "观察值相对参照分布的方向与幅度。不是诊断，不是异常判定。"@zh ;
+    kimore:doesNotCarry "不承载异常判定、病因推断与治疗优先级；方向与幅度只描述与参照的差异。"@zh ;
+    kimore:misuseConsequence "把偏离项读成「异常 / 病变」，或据此排治疗优先顺序，越过评估边界进入诊断。"@zh .
 
 kimore:Evidence a owl:Class ;
     rdfs:label "证据条目"@zh ;
-    rdfs:comment "一条可被引用、可被追到出处的判断依据（论文页码 / 代码行 / 数据集统计）。"@zh .
+    rdfs:comment "一条可被引用、可被追到出处的判断依据（论文页码 / 代码行 / 数据集统计）。"@zh ;
+    kimore:doesNotCarry "不承载临床指南的效力等级与专家共识；它只保证可追溯，不保证结论本身正确。"@zh ;
+    kimore:misuseConsequence "引到论文页码就当权威背书（「研究证明」），把可追溯性误当成有效性。"@zh .
 
 kimore:Plan a owl:Class ;
     rdfs:label "训练方案"@zh ;
-    rdfs:comment "面向下一步的可执行建议。必须显式声明不提供哪些结论类型。"@zh .
+    rdfs:comment "面向下一步的可执行建议。必须显式声明不提供哪些结论类型。"@zh ;
+    kimore:doesNotCarry "不承载处方剂量、禁忌症筛查与疗效承诺；本类只组织建议，不做医学决策。"@zh ;
+    kimore:misuseConsequence "把建议当处方直接执行（没有面诊、没有红旗征筛查），存在实际伤害风险。"@zh .
 
 kimore:Skill a owl:Class ;
     rdfs:label "技能"@zh ;
-    rdfs:comment "可复用的智能体工作流模板，绑定允许调用的工具集合与版本。"@zh .
+    rdfs:comment "可复用的智能体工作流模板，绑定允许调用的工具集合与版本。"@zh ;
+    kimore:doesNotCarry "不承载模型能力与医学正确性；技能只编排工具与读取参考文档，不产生读数。"@zh ;
+    kimore:misuseConsequence "认为「装了技能就有能力」而绕过工具直出数字，产生无出处的结论。"@zh .
 
 kimore:SignConvention a owl:Class ;
     rdfs:label "符号约定"@zh ;
-    rdfs:comment "角度类特征的正负方向定义。缺少该定义的倾角特征不得进入解释文案。"@zh .
+    rdfs:comment "角度类特征的正负方向定义。缺少该定义的倾角特征不得进入解释文案。"@zh ;
+    kimore:doesNotCarry "不承载严重程度与临床意义的判断；本类只定义正负方向，不判断方向好坏。"@zh ;
+    kimore:misuseConsequence "缺符号约定仍解读倾角方向，会把左右侧或上下偏移说反，直接造成事实错误。"@zh .
 
 kimore:Dataset a owl:Class ;
     rdfs:label "数据集"@zh ;
-    rdfs:comment "评估所用数据的来源与采集方式。必须声明是否为回放、是否可宣称实时性。"@zh .
+    rdfs:comment "评估所用数据的来源与采集方式。必须声明是否为回放、是否可宣称实时性。"@zh ;
+    kimore:doesNotCarry "不承载实时采集能力的声明与人群泛化；回放数据不能用于宣称实时性。"@zh ;
+    kimore:misuseConsequence "把回放当实时采集对外宣传，或把几十人样本外推到所有腰痛人群。"@zh .
 
 kimore:LabelScheme a owl:Class ;
     rdfs:label "评分体系"@zh ;
-    rdfs:comment "历史临床评分方案，如 KIMORE 的 cTS / cPO / cCF。"@zh .
+    rdfs:comment "历史临床评分方案，如 KIMORE 的 cTS / cPO / cCF。"@zh ;
+    kimore:doesNotCarry "不承载本次动作的表现分；历史评分只作基线参照，不评价当前这次动作做得好不好。"@zh ;
+    kimore:misuseConsequence "把 cTS / cPO / cCF 当成本次评估得分（「今天 45 分」），混淆了时点与对象。"@zh .
 
 ##############################################################################
 # 二、对象属性
@@ -323,7 +357,10 @@ kimore:scheme_eaaq a owl:NamedIndividual, kimore:LabelScheme ;
 ##############################################################################
 
 kimore:Tool a owl:Class ;
-    rdfs:label "工具"@zh .
+    rdfs:label "工具"@zh ;
+    rdfs:comment "可被智能体调用的原子能力，输入输出由冻结契约约束；工具只提供读数，不提供结论。"@zh ;
+    kimore:doesNotCarry "不承载临床判断与推荐；工具返回的是读数与证据，不做诊断，不给方案。"@zh ;
+    kimore:misuseConsequence "没有工具出处就写数字（自造帧号、自设阈值），或把工具读数直接当结论输出。"@zh .
 
 kimore:tool_assess_exercise a owl:NamedIndividual, kimore:Tool ;
     rdfs:label "assess_exercise"@zh .
