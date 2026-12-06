@@ -51,6 +51,7 @@ tags: [kimore, es2, assessment, explanation]
 
 # 按需读取
 
+- 本机构的环境画像（设备条件、主要人群、随访节奏、默认受众与禁用表述、红旗征）→ `<reference path="references/local-context.md" />`
 - 要拼完整回答（三段式外壳、数据可用性块、偏离点表、读数表、边界四条）→ `<reference path="references/output-template.md" />`
 - 对面是居家训练者，或不确定该说多细、该不该报特征名 → `<reference path="references/audience.md" />`
 - 用户问"这个特征是什么 / 单位是什么 / 是不是论文指标" → `<reference path="references/feature-glossary.md" />`

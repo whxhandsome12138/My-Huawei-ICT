@@ -42,6 +42,7 @@ tags: [kimore, intake, sample-selection]
 
 # 按需读取
 
+- 本机构的环境画像（设备条件、主要人群、随访节奏、默认受众与禁用表述、红旗征）→ `<reference path="references/local-context.md" />`
 - 对面是居家训练者（说"我自己拍的""我这样练对不对"、没有编号），或你不确定该怎么分流 → `<reference path="references/household-routing.md" />`
 - 要拼候选表、或工具报错要给话术 → `<reference path="references/candidate-format.md" />`
 

@@ -34,5 +34,6 @@ tags: [kimore, es2, followup, trend]
 
 # 按需读取
 
+- 本机构的环境画像（设备条件、主要人群、随访节奏、默认受众与禁用表述、红旗征）→ `<reference path="references/local-context.md" />`
 - 要拼五段式回答（结论 / 记录清单 / 同口径对照 / 能说清的 / 还不能说清的 / 下一步）→ `<reference path="references/followup-output.md" />`
 - 各条质量不一、无法确认同一受试者、只有 1 条可用 → 同一文件末节「降级路径」
