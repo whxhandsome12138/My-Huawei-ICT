@@ -1,0 +1,2242 @@
+{
+  "schema_version": "1.0",
+  "generated_at": "2026-12-06T11:09:26+00:00",
+  "generator": "tools/gen_capabilities.py",
+  "sources": [
+    "mcp_server/fixtures/real_query_criteria.json",
+    "ontology/features.ttl",
+    "ontology/ontology.ttl",
+    "skills/*/SKILL.md",
+    "skills/*/references/*.md"
+  ],
+  "counts": {
+    "tool": 12,
+    "skill": 6,
+    "feature": 17,
+    "class": 12
+  },
+  "capabilities": [
+    {
+      "id": "tool.list_samples",
+      "kind": "tool",
+      "name": "list_samples",
+      "title": "样本目录",
+      "summary": "列出可评估的样本；回放模式最多 5 条明细，total_available 为真实可用总数。",
+      "server": "kimore_eval",
+      "endpoint": "http://127.0.0.1:9700/sse",
+      "port": 9700,
+      "inputs": [
+        {
+          "name": "exercise_id",
+          "type": "string",
+          "required": false,
+          "note": "形如 Es2；其它动作返回 UNSUPPORTED_EXERCISE"
+        },
+        {
+          "name": "limit",
+          "type": "integer",
+          "required": false,
+          "note": "1..20，默认 5"
+        }
+      ],
+      "outputs": [
+        "samples[].sample_id",
+        "samples[].subject_id",
+        "samples[].exercise_id",
+        "total_available"
+      ],
+      "error_codes": [
+        "INVALID_ARGUMENT",
+        "UNSUPPORTED_EXERCISE"
+      ],
+      "requires": [],
+      "provides": [
+        "sample_ids"
+      ],
+      "tags": [
+        "discovery",
+        "sample"
+      ],
+      "provenance": {
+        "file": "mcp_server/capabilities.json",
+        "contract": "deliver/handoff/.../contracts/tool_schemas_frozen.json"
+      },
+      "aliases": [
+        "样本",
+        "记录",
+        "哪条",
+        "找一段"
+      ]
+    },
+    {
+      "id": "tool.assess_exercise",
+      "kind": "tool",
+      "name": "assess_exercise",
+      "title": "运动学评估",
+      "summary": "对一条录制做运动学评估：质量位、17 个特征读数、历史临床评分、参照分布与偏离项。predicted_score 恒为 null。",
+      "server": "kimore_eval",
+      "endpoint": "http://127.0.0.1:9700/sse",
+      "port": 9700,
+      "inputs": [
+        {
+          "name": "sample_id",
+          "type": "string",
+          "required": true,
+          "note": "形如 Es2-<20 位十六进制>"
+        },
+        {
+          "name": "mode",
+          "type": "string",
+          "required": false,
+          "note": "kinematics | observed_label | baseline_prediction，默认 kinematics"
+        }
+      ],
+      "outputs": [
+        "quality{status,n_frames,valid_frames,valid_frame_ratio,reasons}",
+        "features{feature_id -> {value,unit,evidence_level}}",
+        "observed_label{cTS,cPO,cCF}",
+        "deviations[]{feature_id,direction,difference,reference{median,p25,p75,n_subjects}}"
+      ],
+      "error_codes": [
+        "INVALID_ARGUMENT",
+        "SAMPLE_NOT_FOUND",
+        "NOT_ASSESSED"
+      ],
+      "requires": [
+        "feature_set.Es2"
+      ],
+      "provides": [
+        "kinematics_17",
+        "quality_gate",
+        "reference_distribution"
+      ],
+      "tags": [
+        "assessment",
+        "kinematics",
+        "core"
+      ],
+      "provenance": {
+        "file": "mcp_server/capabilities.json",
+        "contract": "deliver/handoff/.../contracts/tool_schemas_frozen.json"
+      },
+      "aliases": [
+        "评估",
+        "打分",
+        "评分",
+        "分析动作",
+        "测一下",
+        "量化"
+      ]
+    },
+    {
+      "id": "tool.explain_deviation",
+      "kind": "tool",
+      "name": "explain_deviation",
+      "title": "偏离解释与帧证据",
+      "summary": "解释某项特征相对同类参照的差异、方向与对应帧证据；可用 feature_id 过滤。只解释，不下诊断。",
+      "server": "kimore_eval",
+      "endpoint": "http://127.0.0.1:9700/sse",
+      "port": 9700,
+      "inputs": [
+        {
+          "name": "sample_id",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "feature_id",
+          "type": "string",
+          "required": false,
+          "note": "留空返回全部偏离项"
+        }
+      ],
+      "outputs": [
+        "explanations[]{feature_id,difference,direction,evidence_frame,reference}"
+      ],
+      "error_codes": [
+        "INVALID_ARGUMENT",
+        "SAMPLE_NOT_FOUND",
+        "FEATURE_NOT_FOUND"
+      ],
+      "requires": [
+        "kinematics_17"
+      ],
+      "provides": [
+        "deviation_direction",
+        "frame_evidence"
+      ],
+      "tags": [
+        "explanation",
+        "evidence"
+      ],
+      "provenance": {
+        "file": "mcp_server/capabilities.json",
+        "contract": "deliver/handoff/.../contracts/tool_schemas_frozen.json"
+      },
+      "aliases": [
+        "偏离",
+        "为什么",
+        "原因",
+        "解释",
+        "差在哪",
+        "证据"
+      ]
+    },
+    {
+      "id": "tool.query_criteria",
+      "kind": "tool",
+      "name": "query_criteria",
+      "title": "判定口径查询",
+      "summary": "查询某个动作的判定口径：17 个特征清单（单位/证据等级/论文出处）、可用阈值、不可得项。解释「偏高偏低」之前必须先调它。",
+      "server": "kimore_eval",
+      "endpoint": "http://127.0.0.1:9700/sse",
+      "port": 9700,
+      "inputs": [
+        {
+          "name": "exercise_id",
+          "type": "string",
+          "required": true,
+          "note": "目前只有 Es2 有判定口径"
+        }
+      ],
+      "outputs": [
+        "features[]",
+        "sign_convention",
+        "expected_repetitions",
+        "unavailable[]",
+        "deviation_rule{applied,criteria_version,source}",
+        "deviation_rule.thresholds{feature_id -> {unit,threshold_status,min_reportable_difference,threshold_basis}}"
+      ],
+      "error_codes": [
+        "INVALID_ARGUMENT",
+        "UNSUPPORTED_EXERCISE"
+      ],
+      "requires": [
+        "ontology.feature_set.Es2"
+      ],
+      "provides": [
+        "criteria_1_1",
+        "threshold_table"
+      ],
+      "tags": [
+        "criteria",
+        "threshold",
+        "ontology"
+      ],
+      "provenance": {
+        "file": "mcp_server/capabilities.json",
+        "contract": "deliver/handoff/.../contracts/tool_schemas_frozen.json"
+      },
+      "aliases": [
+        "阈值",
+        "标准",
+        "口径",
+        "多少算偏",
+        "参照",
+        "跟谁比"
+      ]
+    },
+    {
+      "id": "tool.plan_session",
+      "kind": "tool",
+      "name": "plan_session",
+      "title": "多段对比与会话建议",
+      "summary": "把 1–5 条录制放在一起比较，返回可比性提醒与不可提供的结论类型。不输出诊断或处方。",
+      "server": "kimore_eval",
+      "endpoint": "http://127.0.0.1:9700/sse",
+      "port": 9700,
+      "inputs": [
+        {
+          "name": "sample_ids",
+          "type": "array[string]",
+          "required": true,
+          "note": "1–5 条"
+        }
+      ],
+      "outputs": [
+        "comparison[]",
+        "comparability{warnings[]}",
+        "not_provided[]"
+      ],
+      "error_codes": [
+        "INVALID_ARGUMENT",
+        "SAMPLE_NOT_FOUND"
+      ],
+      "requires": [
+        "kinematics_17"
+      ],
+      "provides": [
+        "longitudinal_comparison"
+      ],
+      "tags": [
+        "comparison",
+        "followup"
+      ],
+      "provenance": {
+        "file": "mcp_server/capabilities.json",
+        "contract": "deliver/handoff/.../contracts/tool_schemas_frozen.json"
+      },
+      "aliases": [
+        "对比",
+        "比较",
+        "两次",
+        "前后",
+        "变化",
+        "进步",
+        "退步"
+      ]
+    },
+    {
+      "id": "tool.check_video_capture",
+      "kind": "tool",
+      "name": "check_video_capture",
+      "title": "视频采集质检",
+      "summary": "检查一段视频能否用于动作评估：亮度、清晰度、稳定性、人体是否完整入镜、构图与时长。只评价素材，不评价动作。",
+      "server": "capture_mcp",
+      "endpoint": "http://127.0.0.1:9702/sse",
+      "port": 9702,
+      "inputs": [
+        {
+          "name": "path_or_url",
+          "type": "string",
+          "required": true,
+          "note": "本机绝对路径或 http(s) 直链"
+        },
+        {
+          "name": "sample_n",
+          "type": "integer",
+          "required": false,
+          "note": "抽样帧数，默认 60"
+        }
+      ],
+      "outputs": [
+        "verdict",
+        "metrics{亮度,清晰度,稳定性,pose_coverage,frame_height_ratio}",
+        "issues[]{code,severity,hint}"
+      ],
+      "error_codes": [
+        "FILE_NOT_FOUND",
+        "INVALID_ARGUMENT",
+        "UNSUPPORTED_FORMAT",
+        "DECODE_FAILED",
+        "ENGINE_UNAVAILABLE"
+      ],
+      "requires": [],
+      "provides": [
+        "capture_quality"
+      ],
+      "tags": [
+        "capture",
+        "quality_gate"
+      ],
+      "provenance": {
+        "file": "mcp_server/capabilities.json",
+        "contract": "mcp_server/server.py"
+      },
+      "aliases": [
+        "视频",
+        "录像",
+        "拍摄",
+        "画质",
+        "清晰度",
+        "晃",
+        "素材能不能用"
+      ]
+    },
+    {
+      "id": "tool.check_image_posture",
+      "kind": "tool",
+      "name": "check_image_posture",
+      "title": "照片体态质检",
+      "summary": "检查一张正面站姿照片的采集质量，并给二维体态读数（肩线/髋线倾斜、头侧偏、躯干倾斜）。二维读数不能与 Kinect 三维角度比较。",
+      "server": "capture_mcp",
+      "endpoint": "http://127.0.0.1:9702/sse",
+      "port": 9702,
+      "inputs": [
+        {
+          "name": "path_or_url",
+          "type": "string",
+          "required": true
+        }
+      ],
+      "outputs": [
+        "verdict",
+        "metrics{quality,posture}"
+      ],
+      "error_codes": [
+        "FILE_NOT_FOUND",
+        "INVALID_ARGUMENT",
+        "UNSUPPORTED_FORMAT",
+        "DECODE_FAILED",
+        "ENGINE_UNAVAILABLE"
+      ],
+      "requires": [],
+      "provides": [
+        "capture_quality",
+        "posture_2d"
+      ],
+      "tags": [
+        "capture",
+        "posture",
+        "2d_only"
+      ],
+      "provenance": {
+        "file": "mcp_server/capabilities.json",
+        "contract": "mcp_server/server.py"
+      },
+      "aliases": [
+        "拍照",
+        "照片",
+        "站姿",
+        "自拍",
+        "图片",
+        "相片"
+      ]
+    },
+    {
+      "id": "tool.dual_report",
+      "kind": "tool",
+      "name": "dual_report",
+      "title": "双份报告生成",
+      "summary": "按素材与自述生成两份报告：康复师版（实测读数、判定阈值、缺失项，可核查）与居家版（同一批数字换成人话），可附 PDF。",
+      "server": "capture_mcp",
+      "endpoint": "http://127.0.0.1:9702/sse",
+      "port": 9702,
+      "inputs": [
+        {
+          "name": "video_path_or_url",
+          "type": "string",
+          "required": false
+        },
+        {
+          "name": "image_path_or_url",
+          "type": "string",
+          "required": false
+        },
+        {
+          "name": "audio_path_or_url",
+          "type": "string",
+          "required": false
+        },
+        {
+          "name": "narrative",
+          "type": "string",
+          "required": false,
+          "note": "用户自述"
+        },
+        {
+          "name": "sample_id",
+          "type": "string",
+          "required": false,
+          "note": "已知 Es2 记录编号时用于定位原始数据"
+        }
+      ],
+      "outputs": [
+        "clinician.markdown",
+        "layperson.markdown",
+        "locate",
+        "advice",
+        "consistency{ok,numbers}",
+        "pdf{available,files[]}"
+      ],
+      "error_codes": [
+        "INVALID_ARGUMENT",
+        "FILE_NOT_FOUND",
+        "REPORT_RENDER_FAILED"
+      ],
+      "requires": [
+        "capture_quality"
+      ],
+      "provides": [
+        "clinician_report",
+        "layperson_report"
+      ],
+      "tags": [
+        "report",
+        "deliverable"
+      ],
+      "provenance": {
+        "file": "mcp_server/capabilities.json",
+        "contract": "mcp_server/server.py"
+      },
+      "aliases": [
+        "报告",
+        "出报告",
+        "打印",
+        "总结",
+        "结论",
+        "给康复师",
+        "给家里人看"
+      ]
+    },
+    {
+      "id": "tool.analyze_image",
+      "kind": "tool",
+      "name": "analyze_image",
+      "title": "图像理解（多模态）",
+      "summary": "平台内置：调用图像理解模型（槽位 vlm）描述图片内容。用于照片里的可见现象，不产出角度。",
+      "server": "nexent_local",
+      "endpoint": "",
+      "port": 0,
+      "inputs": [
+        {
+          "name": "image_path_or_url",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "prompt",
+          "type": "string",
+          "required": false
+        }
+      ],
+      "outputs": [
+        "description"
+      ],
+      "error_codes": [
+        "MODEL_UNAVAILABLE"
+      ],
+      "requires": [],
+      "provides": [
+        "visual_observation"
+      ],
+      "tags": [
+        "multimodal",
+        "observation"
+      ],
+      "provenance": {
+        "file": "mcp_server/capabilities.json",
+        "contract": "mcp_server/server.py"
+      },
+      "aliases": [
+        "照片",
+        "看图",
+        "画面"
+      ]
+    },
+    {
+      "id": "tool.analyze_video",
+      "kind": "tool",
+      "name": "analyze_video",
+      "title": "视频理解（多模态）",
+      "summary": "平台内置：调用视频理解模型（槽位 vlm3）描述动作过程。用于「做了几次、动作像不像」的定性观察。",
+      "server": "nexent_local",
+      "endpoint": "",
+      "port": 0,
+      "inputs": [
+        {
+          "name": "video_path_or_url",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "prompt",
+          "type": "string",
+          "required": false
+        }
+      ],
+      "outputs": [
+        "description"
+      ],
+      "error_codes": [
+        "MODEL_UNAVAILABLE"
+      ],
+      "requires": [],
+      "provides": [
+        "motion_observation"
+      ],
+      "tags": [
+        "multimodal",
+        "observation"
+      ],
+      "provenance": {
+        "file": "mcp_server/capabilities.json",
+        "contract": "mcp_server/server.py"
+      },
+      "aliases": [
+        "视频",
+        "动作过程",
+        "做了几次"
+      ]
+    },
+    {
+      "id": "tool.analyze_audio",
+      "kind": "tool",
+      "name": "analyze_audio",
+      "title": "音频理解（多模态）",
+      "summary": "平台内置：调用音频理解模型（槽位 vlm4）转写并概述语音自述，用于采集病史式主诉。",
+      "server": "nexent_local",
+      "endpoint": "",
+      "port": 0,
+      "inputs": [
+        {
+          "name": "audio_path_or_url",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "prompt",
+          "type": "string",
+          "required": false
+        }
+      ],
+      "outputs": [
+        "transcript",
+        "summary"
+      ],
+      "error_codes": [
+        "MODEL_UNAVAILABLE"
+      ],
+      "requires": [],
+      "provides": [
+        "voice_narrative"
+      ],
+      "tags": [
+        "multimodal",
+        "intake"
+      ],
+      "provenance": {
+        "file": "mcp_server/capabilities.json",
+        "contract": "mcp_server/server.py"
+      },
+      "aliases": [
+        "语音",
+        "说话",
+        "自述",
+        "录音",
+        "主诉"
+      ]
+    },
+    {
+      "id": "tool.knowledge_base_search",
+      "kind": "tool",
+      "name": "knowledge_base_search",
+      "title": "知识库检索",
+      "summary": "平台内置：在挂载的知识库里检索（当前为空，未挂载任何知识库）。查不到就说查不到，不要用通用知识补。",
+      "server": "nexent_local",
+      "endpoint": "",
+      "port": 0,
+      "inputs": [
+        {
+          "name": "query",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "top_k",
+          "type": "integer",
+          "required": false
+        }
+      ],
+      "outputs": [
+        "results[]{text,score,source}"
+      ],
+      "error_codes": [
+        "NO_KNOWLEDGE_BASE"
+      ],
+      "requires": [],
+      "provides": [
+        "kb_evidence"
+      ],
+      "tags": [
+        "retrieval",
+        "unused"
+      ],
+      "provenance": {
+        "file": "mcp_server/capabilities.json",
+        "contract": "mcp_server/server.py"
+      },
+      "aliases": [
+        "知识库",
+        "文献",
+        "查资料",
+        "依据"
+      ]
+    },
+    {
+      "id": "skill.S1_intake",
+      "kind": "skill",
+      "name": "S1_intake",
+      "title": "intake-sample-select",
+      "summary": "接待与样本定位。判断用户想评估哪一段动作记录，确认 sample_id 合法且可评估，必要时列出候选样本让用户挑。用于对话开场、用户没给 ID、或 ID 报错需要换样本时。",
+      "uses_tools": [
+        "list_samples",
+        "assess_exercise",
+        "query_criteria"
+      ],
+      "tags": [
+        "kimore",
+        "intake",
+        "sample-selection"
+      ],
+      "references": [
+        "skills/S1_intake/references/candidate-format.md",
+        "skills/S1_intake/references/household-routing.md"
+      ],
+      "provenance": {
+        "file": "skills/S1_intake/SKILL.md",
+        "references": 2
+      },
+      "requires": [
+        "tool.assess_exercise"
+      ],
+      "provides": [
+        "S1_intake"
+      ],
+      "aliases": [
+        "接待",
+        "开场",
+        "主诉",
+        "想评估什么",
+        "选哪段"
+      ]
+    },
+    {
+      "id": "skill.S2_assess_explain",
+      "kind": "skill",
+      "name": "S2_assess_explain",
+      "title": "assess-and-explain",
+      "summary": "评估一段 Es2 动作并解释偏离。调用评估内核取 17 项运动学特征，按论文口径说明判定标准，指出最多三个偏离点并给帧证据。输出统一为\"结论—依据—边界\"三段式。不做诊断、不评疗效、不给处方。",
+      "uses_tools": [
+        "assess_exercise",
+        "query_criteria",
+        "explain_deviation",
+        "list_samples"
+      ],
+      "tags": [
+        "kimore",
+        "es2",
+        "assessment",
+        "explanation"
+      ],
+      "references": [
+        "skills/S2_assess_explain/references/audience.md",
+        "skills/S2_assess_explain/references/errors.md",
+        "skills/S2_assess_explain/references/feature-glossary.md",
+        "skills/S2_assess_explain/references/output-template.md"
+      ],
+      "provenance": {
+        "file": "skills/S2_assess_explain/SKILL.md",
+        "references": 4
+      },
+      "requires": [
+        "tool.assess_exercise"
+      ],
+      "provides": [
+        "S2_assess_explain"
+      ],
+      "aliases": [
+        "评估",
+        "解释",
+        "偏离",
+        "怎么算"
+      ]
+    },
+    {
+      "id": "skill.S3_plan_compare",
+      "kind": "skill",
+      "name": "S3_plan_compare",
+      "title": "plan-and-compare",
+      "summary": "多条记录并排比较。把 1–5 条 Es2 记录放在一起，输出可比性提醒、同口径对照表和\"可以给什么/不能给什么\"。用于用户说\"对比\"\"对比一下\"\"放在一起看\"\"做个方案\"时。不输出训练处方。",
+      "uses_tools": [
+        "plan_session",
+        "assess_exercise",
+        "query_criteria"
+      ],
+      "tags": [
+        "kimore",
+        "es2",
+        "comparison",
+        "session-planning"
+      ],
+      "references": [
+        "skills/S3_plan_compare/references/compare-output.md"
+      ],
+      "provenance": {
+        "file": "skills/S3_plan_compare/SKILL.md",
+        "references": 1
+      },
+      "requires": [
+        "tool.assess_exercise"
+      ],
+      "provides": [
+        "S3_plan_compare"
+      ],
+      "aliases": [
+        "对比",
+        "比较",
+        "多次",
+        "并排"
+      ]
+    },
+    {
+      "id": "skill.S4_followup",
+      "kind": "skill",
+      "name": "S4_followup",
+      "title": "followup-trend",
+      "summary": "长期随访与趋势整理。把同一名受试者的多条记录按时间排出，标出可比与不可比的对比组，输出\"这次能说清什么、还不能说清什么\"。用于复诊、月度回顾、治疗师要看一段时间的变化。",
+      "uses_tools": [
+        "list_samples",
+        "assess_exercise",
+        "plan_session",
+        "query_criteria"
+      ],
+      "tags": [
+        "kimore",
+        "es2",
+        "followup",
+        "trend"
+      ],
+      "references": [
+        "skills/S4_followup/references/followup-output.md"
+      ],
+      "provenance": {
+        "file": "skills/S4_followup/SKILL.md",
+        "references": 1
+      },
+      "requires": [
+        "tool.assess_exercise"
+      ],
+      "provides": [
+        "S4_followup"
+      ],
+      "aliases": [
+        "随访",
+        "趋势",
+        "长期",
+        "复诊",
+        "一段时间"
+      ]
+    },
+    {
+      "id": "skill.S5_override",
+      "kind": "skill",
+      "name": "S5_override",
+      "title": "clinician-override",
+      "summary": "治疗师修正回填。治疗师对某条评估结论不同意时，把这个分歧整理成一条结构化修正条目：原结论、治疗师判断、支撑特征、建议的本体变更与影响范围。用于可进化闭环的入口，产出物交给人工评审，不直接改本体。",
+      "uses_tools": [
+        "assess_exercise",
+        "explain_deviation",
+        "query_criteria"
+      ],
+      "tags": [
+        "kimore",
+        "evolution",
+        "clinician-feedback",
+        "ontology"
+      ],
+      "references": [
+        "skills/S5_override/references/override-entry.md"
+      ],
+      "provenance": {
+        "file": "skills/S5_override/SKILL.md",
+        "references": 1
+      },
+      "requires": [
+        "tool.assess_exercise"
+      ],
+      "provides": [
+        "S5_override"
+      ],
+      "aliases": [
+        "治疗师",
+        "康复师",
+        "修正",
+        "不同意",
+        "异议",
+        "人工复核"
+      ]
+    },
+    {
+      "id": "skill.S6_capture_check",
+      "kind": "skill",
+      "name": "S6_capture_check",
+      "title": "capture-quality-check",
+      "summary": "用户上传自拍视频或正面站姿照片时的入口流程。先用采集质检工具判断素材能不能用（亮度、清晰度、稳定性、人体是否完整入镜、分辨率、时长），再决定是重拍指引还是继续走评估。居家训练者的主要入口：输出要换成人话，重拍后要逐项对比上次结果。只评素材质量，不评动作、不产运动学数值。",
+      "uses_tools": [
+        "check_video_capture",
+        "check_image_posture",
+        "list_samples"
+      ],
+      "tags": [
+        "capture",
+        "quality-gate",
+        "video",
+        "image",
+        "retake"
+      ],
+      "references": [
+        "skills/S6_capture_check/references/output-templates.md",
+        "skills/S6_capture_check/references/retake-guide.md"
+      ],
+      "provenance": {
+        "file": "skills/S6_capture_check/SKILL.md",
+        "references": 2
+      },
+      "requires": [
+        "tool.assess_exercise"
+      ],
+      "provides": [
+        "S6_capture_check"
+      ],
+      "aliases": [
+        "采集",
+        "质检",
+        "拍摄",
+        "视频",
+        "照片",
+        "拍得行不行"
+      ]
+    },
+    {
+      "id": "feature.torso_tilt_left_peak",
+      "kind": "feature",
+      "name": "torso_tilt_left_peak",
+      "title": "左侧躯干额状面峰值倾角",
+      "summary": "Es2 primary_outcome：degree，证据等级 verified_paper，论文 p.1441 sII.D (beta_l)，关节 ShoulderLeft/HipLeft",
+      "unit": "degree",
+      "kind_of_measure": "primary_outcome",
+      "evidence_level": "verified_paper",
+      "paper_citation": "p.1441 sII.D (beta_l)",
+      "joints": [
+        "ShoulderLeft",
+        "HipLeft"
+      ],
+      "family": "trunk",
+      "min_reportable_difference": 1.0,
+      "tags": [
+        "trunk",
+        "primary_outcome",
+        "degree"
+      ],
+      "provenance": {
+        "file": "mcp_server/fixtures/real_query_criteria.json",
+        "ontology": "ontology/features.ttl"
+      },
+      "requires": [
+        "class.Feature"
+      ],
+      "provides": [
+        "degree",
+        "trunk"
+      ],
+      "aliases": [
+        "躯干",
+        "侧倾",
+        "身体歪",
+        "倾角"
+      ]
+    },
+    {
+      "id": "feature.torso_tilt_right_peak",
+      "kind": "feature",
+      "name": "torso_tilt_right_peak",
+      "title": "右侧躯干额状面峰值倾角",
+      "summary": "Es2 primary_outcome：degree，证据等级 verified_paper，论文 p.1441 sII.D (beta_r)，关节 ShoulderRight/HipRight",
+      "unit": "degree",
+      "kind_of_measure": "primary_outcome",
+      "evidence_level": "verified_paper",
+      "paper_citation": "p.1441 sII.D (beta_r)",
+      "joints": [
+        "ShoulderRight",
+        "HipRight"
+      ],
+      "family": "trunk",
+      "min_reportable_difference": 1.0,
+      "tags": [
+        "trunk",
+        "primary_outcome",
+        "degree"
+      ],
+      "provenance": {
+        "file": "mcp_server/fixtures/real_query_criteria.json",
+        "ontology": "ontology/features.ttl"
+      },
+      "requires": [
+        "class.Feature"
+      ],
+      "provides": [
+        "degree",
+        "trunk"
+      ],
+      "aliases": [
+        "躯干",
+        "侧倾",
+        "身体歪",
+        "倾角"
+      ]
+    },
+    {
+      "id": "feature.torso_tilt_left_range",
+      "kind": "feature",
+      "name": "torso_tilt_left_range",
+      "title": "左侧躯干倾角活动范围",
+      "summary": "Es2 primary_outcome_derived：degree，证据等级 derived_engineering，论文 derived from p.1441 sII.D，关节 ShoulderLeft/HipLeft",
+      "unit": "degree",
+      "kind_of_measure": "primary_outcome_derived",
+      "evidence_level": "derived_engineering",
+      "paper_citation": "derived from p.1441 sII.D",
+      "joints": [
+        "ShoulderLeft",
+        "HipLeft"
+      ],
+      "family": "trunk",
+      "min_reportable_difference": 1.0,
+      "tags": [
+        "trunk",
+        "primary_outcome_derived",
+        "degree"
+      ],
+      "provenance": {
+        "file": "mcp_server/fixtures/real_query_criteria.json",
+        "ontology": "ontology/features.ttl"
+      },
+      "requires": [
+        "class.Feature"
+      ],
+      "provides": [
+        "degree",
+        "trunk"
+      ],
+      "aliases": [
+        "躯干",
+        "侧倾",
+        "身体歪",
+        "倾角"
+      ]
+    },
+    {
+      "id": "feature.torso_tilt_right_range",
+      "kind": "feature",
+      "name": "torso_tilt_right_range",
+      "title": "右侧躯干倾角活动范围",
+      "summary": "Es2 primary_outcome_derived：degree，证据等级 derived_engineering，论文 derived from p.1441 sII.D，关节 ShoulderRight/HipRight",
+      "unit": "degree",
+      "kind_of_measure": "primary_outcome_derived",
+      "evidence_level": "derived_engineering",
+      "paper_citation": "derived from p.1441 sII.D",
+      "joints": [
+        "ShoulderRight",
+        "HipRight"
+      ],
+      "family": "trunk",
+      "min_reportable_difference": 1.0,
+      "tags": [
+        "trunk",
+        "primary_outcome_derived",
+        "degree"
+      ],
+      "provenance": {
+        "file": "mcp_server/fixtures/real_query_criteria.json",
+        "ontology": "ontology/features.ttl"
+      },
+      "requires": [
+        "class.Feature"
+      ],
+      "provides": [
+        "degree",
+        "trunk"
+      ],
+      "aliases": [
+        "躯干",
+        "侧倾",
+        "身体歪",
+        "倾角"
+      ]
+    },
+    {
+      "id": "feature.elbow_angle_left_median",
+      "kind": "feature",
+      "name": "elbow_angle_left_median",
+      "title": "左肘关节角度中位数",
+      "summary": "Es2 control_factor：degree，证据等级 verified_paper，论文 p.1441 sII.D (gamma_l)，关节 ShoulderLeft/ElbowLeft/WristLeft",
+      "unit": "degree",
+      "kind_of_measure": "control_factor",
+      "evidence_level": "verified_paper",
+      "paper_citation": "p.1441 sII.D (gamma_l)",
+      "joints": [
+        "ShoulderLeft",
+        "ElbowLeft",
+        "WristLeft"
+      ],
+      "family": "upper_limb",
+      "min_reportable_difference": 1.0,
+      "tags": [
+        "upper_limb",
+        "control_factor",
+        "degree"
+      ],
+      "provenance": {
+        "file": "mcp_server/fixtures/real_query_criteria.json",
+        "ontology": "ontology/features.ttl"
+      },
+      "requires": [
+        "class.Feature"
+      ],
+      "provides": [
+        "degree",
+        "upper_limb"
+      ],
+      "aliases": [
+        "肘",
+        "手臂",
+        "抬臂",
+        "倾角"
+      ]
+    },
+    {
+      "id": "feature.elbow_angle_right_median",
+      "kind": "feature",
+      "name": "elbow_angle_right_median",
+      "title": "右肘关节角度中位数",
+      "summary": "Es2 control_factor：degree，证据等级 verified_paper，论文 p.1441 sII.D (gamma_r)，关节 ShoulderRight/ElbowRight/WristRight",
+      "unit": "degree",
+      "kind_of_measure": "control_factor",
+      "evidence_level": "verified_paper",
+      "paper_citation": "p.1441 sII.D (gamma_r)",
+      "joints": [
+        "ShoulderRight",
+        "ElbowRight",
+        "WristRight"
+      ],
+      "family": "upper_limb",
+      "min_reportable_difference": 1.0,
+      "tags": [
+        "upper_limb",
+        "control_factor",
+        "degree"
+      ],
+      "provenance": {
+        "file": "mcp_server/fixtures/real_query_criteria.json",
+        "ontology": "ontology/features.ttl"
+      },
+      "requires": [
+        "class.Feature"
+      ],
+      "provides": [
+        "degree",
+        "upper_limb"
+      ],
+      "aliases": [
+        "肘",
+        "手臂",
+        "抬臂",
+        "倾角"
+      ]
+    },
+    {
+      "id": "feature.knee_angle_left_median",
+      "kind": "feature",
+      "name": "knee_angle_left_median",
+      "title": "左膝关节角度中位数",
+      "summary": "Es2 control_factor：degree，证据等级 verified_paper，论文 p.1441 sII.D (phi_l)，关节 HipLeft/KneeLeft/AnkleLeft",
+      "unit": "degree",
+      "kind_of_measure": "control_factor",
+      "evidence_level": "verified_paper",
+      "paper_citation": "p.1441 sII.D (phi_l)",
+      "joints": [
+        "HipLeft",
+        "KneeLeft",
+        "AnkleLeft"
+      ],
+      "family": "lower_limb",
+      "min_reportable_difference": 1.0,
+      "tags": [
+        "lower_limb",
+        "control_factor",
+        "degree"
+      ],
+      "provenance": {
+        "file": "mcp_server/fixtures/real_query_criteria.json",
+        "ontology": "ontology/features.ttl"
+      },
+      "requires": [
+        "class.Feature"
+      ],
+      "provides": [
+        "degree",
+        "lower_limb"
+      ],
+      "aliases": [
+        "膝",
+        "腿",
+        "下肢",
+        "倾角"
+      ]
+    },
+    {
+      "id": "feature.knee_angle_right_median",
+      "kind": "feature",
+      "name": "knee_angle_right_median",
+      "title": "右膝关节角度中位数",
+      "summary": "Es2 control_factor：degree，证据等级 verified_paper，论文 p.1441 sII.D (phi_r)，关节 HipRight/KneeRight/AnkleRight",
+      "unit": "degree",
+      "kind_of_measure": "control_factor",
+      "evidence_level": "verified_paper",
+      "paper_citation": "p.1441 sII.D (phi_r)",
+      "joints": [
+        "HipRight",
+        "KneeRight",
+        "AnkleRight"
+      ],
+      "family": "lower_limb",
+      "min_reportable_difference": 1.0,
+      "tags": [
+        "lower_limb",
+        "control_factor",
+        "degree"
+      ],
+      "provenance": {
+        "file": "mcp_server/fixtures/real_query_criteria.json",
+        "ontology": "ontology/features.ttl"
+      },
+      "requires": [
+        "class.Feature"
+      ],
+      "provides": [
+        "degree",
+        "lower_limb"
+      ],
+      "aliases": [
+        "膝",
+        "腿",
+        "下肢",
+        "倾角"
+      ]
+    },
+    {
+      "id": "feature.hand_distance_median",
+      "kind": "feature",
+      "name": "hand_distance_median",
+      "title": "双手间距中位数",
+      "summary": "Es2 control_factor：source_length_unit，证据等级 verified_paper，论文 p.1441 sII.D (d_h)，关节 HandLeft/HandRight",
+      "unit": "source_length_unit",
+      "kind_of_measure": "control_factor",
+      "evidence_level": "verified_paper",
+      "paper_citation": "p.1441 sII.D (d_h)",
+      "joints": [
+        "HandLeft",
+        "HandRight"
+      ],
+      "family": "upper_limb",
+      "min_reportable_difference": null,
+      "tags": [
+        "upper_limb",
+        "control_factor",
+        "source_length_unit"
+      ],
+      "provenance": {
+        "file": "mcp_server/fixtures/real_query_criteria.json",
+        "ontology": "ontology/features.ttl"
+      },
+      "requires": [
+        "class.Feature"
+      ],
+      "provides": [
+        "source_length_unit",
+        "upper_limb"
+      ],
+      "aliases": [
+        "手",
+        "间距",
+        "手离多远"
+      ]
+    },
+    {
+      "id": "feature.shoulder_distance_median",
+      "kind": "feature",
+      "name": "shoulder_distance_median",
+      "title": "双肩间距中位数",
+      "summary": "Es2 control_factor：source_length_unit，证据等级 verified_paper，论文 p.1441 sII.D (d_s)，关节 ShoulderLeft/ShoulderRight",
+      "unit": "source_length_unit",
+      "kind_of_measure": "control_factor",
+      "evidence_level": "verified_paper",
+      "paper_citation": "p.1441 sII.D (d_s)",
+      "joints": [
+        "ShoulderLeft",
+        "ShoulderRight"
+      ],
+      "family": "trunk",
+      "min_reportable_difference": null,
+      "tags": [
+        "trunk",
+        "control_factor",
+        "source_length_unit"
+      ],
+      "provenance": {
+        "file": "mcp_server/fixtures/real_query_criteria.json",
+        "ontology": "ontology/features.ttl"
+      },
+      "requires": [
+        "class.Feature"
+      ],
+      "provides": [
+        "source_length_unit",
+        "trunk"
+      ],
+      "aliases": [
+        "肩",
+        "双肩",
+        "间距"
+      ]
+    },
+    {
+      "id": "feature.hip_distance_median",
+      "kind": "feature",
+      "name": "hip_distance_median",
+      "title": "双髋间距中位数",
+      "summary": "Es2 control_factor：source_length_unit，证据等级 verified_paper，论文 p.1441 sII.D (d_hip)，关节 HipLeft/HipRight",
+      "unit": "source_length_unit",
+      "kind_of_measure": "control_factor",
+      "evidence_level": "verified_paper",
+      "paper_citation": "p.1441 sII.D (d_hip)",
+      "joints": [
+        "HipLeft",
+        "HipRight"
+      ],
+      "family": "pelvis",
+      "min_reportable_difference": null,
+      "tags": [
+        "pelvis",
+        "control_factor",
+        "source_length_unit"
+      ],
+      "provenance": {
+        "file": "mcp_server/fixtures/real_query_criteria.json",
+        "ontology": "ontology/features.ttl"
+      },
+      "requires": [
+        "class.Feature"
+      ],
+      "provides": [
+        "source_length_unit",
+        "pelvis"
+      ],
+      "aliases": [
+        "髋",
+        "骨盆",
+        "间距"
+      ]
+    },
+    {
+      "id": "feature.repetition_count_left",
+      "kind": "feature",
+      "name": "repetition_count_left",
+      "title": "左侧动作重复次数",
+      "summary": "Es2 derived_engineering：count，证据等级 derived_engineering，论文 5 reps stated p.1441; rule from feat_extract_Ex2.m，关节 ShoulderLeft/HipLeft",
+      "unit": "count",
+      "kind_of_measure": "derived_engineering",
+      "evidence_level": "derived_engineering",
+      "paper_citation": "5 reps stated p.1441; rule from feat_extract_Ex2.m",
+      "joints": [
+        "ShoulderLeft",
+        "HipLeft"
+      ],
+      "family": "repetition",
+      "min_reportable_difference": null,
+      "tags": [
+        "repetition",
+        "derived_engineering",
+        "count"
+      ],
+      "provenance": {
+        "file": "mcp_server/fixtures/real_query_criteria.json",
+        "ontology": "ontology/features.ttl"
+      },
+      "requires": [
+        "class.Feature"
+      ],
+      "provides": [
+        "count",
+        "repetition"
+      ],
+      "aliases": [
+        "次数",
+        "重复",
+        "做了几次"
+      ]
+    },
+    {
+      "id": "feature.repetition_count_right",
+      "kind": "feature",
+      "name": "repetition_count_right",
+      "title": "右侧动作重复次数",
+      "summary": "Es2 derived_engineering：count，证据等级 derived_engineering，论文 5 reps stated p.1441; rule from feat_extract_Ex2.m，关节 ShoulderRight/HipRight",
+      "unit": "count",
+      "kind_of_measure": "derived_engineering",
+      "evidence_level": "derived_engineering",
+      "paper_citation": "5 reps stated p.1441; rule from feat_extract_Ex2.m",
+      "joints": [
+        "ShoulderRight",
+        "HipRight"
+      ],
+      "family": "repetition",
+      "min_reportable_difference": null,
+      "tags": [
+        "repetition",
+        "derived_engineering",
+        "count"
+      ],
+      "provenance": {
+        "file": "mcp_server/fixtures/real_query_criteria.json",
+        "ontology": "ontology/features.ttl"
+      },
+      "requires": [
+        "class.Feature"
+      ],
+      "provides": [
+        "count",
+        "repetition"
+      ],
+      "aliases": [
+        "次数",
+        "重复",
+        "做了几次"
+      ]
+    },
+    {
+      "id": "feature.torso_tilt_left_excursion_up",
+      "kind": "feature",
+      "name": "torso_tilt_left_excursion_up",
+      "title": "左侧躯干上向偏移",
+      "summary": "Es2 primary_outcome_derived：degree，证据等级 derived_engineering，论文 derived from p.1441 sII.D，关节 ShoulderLeft/HipLeft",
+      "unit": "degree",
+      "kind_of_measure": "primary_outcome_derived",
+      "evidence_level": "derived_engineering",
+      "paper_citation": "derived from p.1441 sII.D",
+      "joints": [
+        "ShoulderLeft",
+        "HipLeft"
+      ],
+      "family": "trunk",
+      "min_reportable_difference": 1.0,
+      "tags": [
+        "trunk",
+        "primary_outcome_derived",
+        "degree"
+      ],
+      "provenance": {
+        "file": "mcp_server/fixtures/real_query_criteria.json",
+        "ontology": "ontology/features.ttl"
+      },
+      "requires": [
+        "class.Feature"
+      ],
+      "provides": [
+        "degree",
+        "trunk"
+      ],
+      "aliases": [
+        "躯干",
+        "侧倾",
+        "身体歪",
+        "倾角"
+      ]
+    },
+    {
+      "id": "feature.torso_tilt_left_excursion_down",
+      "kind": "feature",
+      "name": "torso_tilt_left_excursion_down",
+      "title": "左侧躯干下向偏移",
+      "summary": "Es2 primary_outcome_derived：degree，证据等级 derived_engineering，论文 derived from p.1441 sII.D，关节 ShoulderLeft/HipLeft",
+      "unit": "degree",
+      "kind_of_measure": "primary_outcome_derived",
+      "evidence_level": "derived_engineering",
+      "paper_citation": "derived from p.1441 sII.D",
+      "joints": [
+        "ShoulderLeft",
+        "HipLeft"
+      ],
+      "family": "trunk",
+      "min_reportable_difference": 1.0,
+      "tags": [
+        "trunk",
+        "primary_outcome_derived",
+        "degree"
+      ],
+      "provenance": {
+        "file": "mcp_server/fixtures/real_query_criteria.json",
+        "ontology": "ontology/features.ttl"
+      },
+      "requires": [
+        "class.Feature"
+      ],
+      "provides": [
+        "degree",
+        "trunk"
+      ],
+      "aliases": [
+        "躯干",
+        "侧倾",
+        "身体歪",
+        "倾角"
+      ]
+    },
+    {
+      "id": "feature.torso_tilt_right_excursion_up",
+      "kind": "feature",
+      "name": "torso_tilt_right_excursion_up",
+      "title": "右侧躯干上向偏移",
+      "summary": "Es2 primary_outcome_derived：degree，证据等级 derived_engineering，论文 derived from p.1441 sII.D，关节 ShoulderRight/HipRight",
+      "unit": "degree",
+      "kind_of_measure": "primary_outcome_derived",
+      "evidence_level": "derived_engineering",
+      "paper_citation": "derived from p.1441 sII.D",
+      "joints": [
+        "ShoulderRight",
+        "HipRight"
+      ],
+      "family": "trunk",
+      "min_reportable_difference": 1.0,
+      "tags": [
+        "trunk",
+        "primary_outcome_derived",
+        "degree"
+      ],
+      "provenance": {
+        "file": "mcp_server/fixtures/real_query_criteria.json",
+        "ontology": "ontology/features.ttl"
+      },
+      "requires": [
+        "class.Feature"
+      ],
+      "provides": [
+        "degree",
+        "trunk"
+      ],
+      "aliases": [
+        "躯干",
+        "侧倾",
+        "身体歪",
+        "倾角"
+      ]
+    },
+    {
+      "id": "feature.torso_tilt_right_excursion_down",
+      "kind": "feature",
+      "name": "torso_tilt_right_excursion_down",
+      "title": "右侧躯干下向偏移",
+      "summary": "Es2 primary_outcome_derived：degree，证据等级 derived_engineering，论文 derived from p.1441 sII.D，关节 ShoulderRight/HipRight",
+      "unit": "degree",
+      "kind_of_measure": "primary_outcome_derived",
+      "evidence_level": "derived_engineering",
+      "paper_citation": "derived from p.1441 sII.D",
+      "joints": [
+        "ShoulderRight",
+        "HipRight"
+      ],
+      "family": "trunk",
+      "min_reportable_difference": 1.0,
+      "tags": [
+        "trunk",
+        "primary_outcome_derived",
+        "degree"
+      ],
+      "provenance": {
+        "file": "mcp_server/fixtures/real_query_criteria.json",
+        "ontology": "ontology/features.ttl"
+      },
+      "requires": [
+        "class.Feature"
+      ],
+      "provides": [
+        "degree",
+        "trunk"
+      ],
+      "aliases": [
+        "躯干",
+        "侧倾",
+        "身体歪",
+        "倾角"
+      ]
+    },
+    {
+      "id": "class.Exercise",
+      "kind": "class",
+      "name": "Exercise",
+      "title": "临床动作",
+      "summary": "KIMORE 定义的标准化动作（Es1–Es5）。一个动作由一组特征共同刻画，不含评分模型。",
+      "tags": [
+        "ontology"
+      ],
+      "provenance": {
+        "file": "ontology/ontology.ttl"
+      },
+      "requires": [],
+      "provides": [
+        "Exercise"
+      ],
+      "aliases": []
+    },
+    {
+      "id": "class.Feature",
+      "kind": "class",
+      "name": "Feature",
+      "title": "运动学特征",
+      "summary": "可从骨架序列稳定算出的度量。特征本身不是结论，只是证据原料。",
+      "tags": [
+        "ontology"
+      ],
+      "provenance": {
+        "file": "ontology/ontology.ttl"
+      },
+      "requires": [],
+      "provides": [
+        "Feature"
+      ],
+      "aliases": []
+    },
+    {
+      "id": "class.Assessment",
+      "kind": "class",
+      "name": "Assessment",
+      "title": "一次评估",
+      "summary": "对一条录制（或一次实时采集）执行评估流水线的结果，是全部结论的唯一挂载点。",
+      "tags": [
+        "ontology"
+      ],
+      "provenance": {
+        "file": "ontology/ontology.ttl"
+      },
+      "requires": [],
+      "provides": [
+        "Assessment"
+      ],
+      "aliases": []
+    },
+    {
+      "id": "class.ReferenceDistribution",
+      "kind": "class",
+      "name": "ReferenceDistribution",
+      "title": "参照分布",
+      "summary": "某个特征在同类人群中的分布。只能是数据集内相对描述，不是临床常模。",
+      "tags": [
+        "ontology"
+      ],
+      "provenance": {
+        "file": "ontology/ontology.ttl"
+      },
+      "requires": [],
+      "provides": [
+        "ReferenceDistribution"
+      ],
+      "aliases": []
+    },
+    {
+      "id": "class.Deviation",
+      "kind": "class",
+      "name": "Deviation",
+      "title": "偏离项",
+      "summary": "观察值相对参照分布的方向与幅度。不是诊断，不是异常判定。",
+      "tags": [
+        "ontology"
+      ],
+      "provenance": {
+        "file": "ontology/ontology.ttl"
+      },
+      "requires": [],
+      "provides": [
+        "Deviation"
+      ],
+      "aliases": []
+    },
+    {
+      "id": "class.Evidence",
+      "kind": "class",
+      "name": "Evidence",
+      "title": "证据条目",
+      "summary": "一条可被引用、可被追到出处的判断依据（论文页码 / 代码行 / 数据集统计）。",
+      "tags": [
+        "ontology"
+      ],
+      "provenance": {
+        "file": "ontology/ontology.ttl"
+      },
+      "requires": [],
+      "provides": [
+        "Evidence"
+      ],
+      "aliases": []
+    },
+    {
+      "id": "class.Plan",
+      "kind": "class",
+      "name": "Plan",
+      "title": "训练方案",
+      "summary": "面向下一步的可执行建议。必须显式声明不提供哪些结论类型。",
+      "tags": [
+        "ontology"
+      ],
+      "provenance": {
+        "file": "ontology/ontology.ttl"
+      },
+      "requires": [],
+      "provides": [
+        "Plan"
+      ],
+      "aliases": []
+    },
+    {
+      "id": "class.Skill",
+      "kind": "class",
+      "name": "Skill",
+      "title": "技能",
+      "summary": "可复用的智能体工作流模板，绑定允许调用的工具集合与版本。",
+      "tags": [
+        "ontology"
+      ],
+      "provenance": {
+        "file": "ontology/ontology.ttl"
+      },
+      "requires": [],
+      "provides": [
+        "Skill"
+      ],
+      "aliases": []
+    },
+    {
+      "id": "class.SignConvention",
+      "kind": "class",
+      "name": "SignConvention",
+      "title": "符号约定",
+      "summary": "角度类特征的正负方向定义。缺少该定义的倾角特征不得进入解释文案。",
+      "tags": [
+        "ontology"
+      ],
+      "provenance": {
+        "file": "ontology/ontology.ttl"
+      },
+      "requires": [],
+      "provides": [
+        "SignConvention"
+      ],
+      "aliases": []
+    },
+    {
+      "id": "class.Dataset",
+      "kind": "class",
+      "name": "Dataset",
+      "title": "数据集",
+      "summary": "评估所用数据的来源与采集方式。必须声明是否为回放、是否可宣称实时性。",
+      "tags": [
+        "ontology"
+      ],
+      "provenance": {
+        "file": "ontology/ontology.ttl"
+      },
+      "requires": [],
+      "provides": [
+        "Dataset"
+      ],
+      "aliases": []
+    },
+    {
+      "id": "class.LabelScheme",
+      "kind": "class",
+      "name": "LabelScheme",
+      "title": "评分体系",
+      "summary": "历史临床评分方案，如 KIMORE 的 cTS / cPO / cCF。",
+      "tags": [
+        "ontology"
+      ],
+      "provenance": {
+        "file": "ontology/ontology.ttl"
+      },
+      "requires": [],
+      "provides": [
+        "LabelScheme"
+      ],
+      "aliases": []
+    },
+    {
+      "id": "class.Tool",
+      "kind": "class",
+      "name": "Tool",
+      "title": "工具",
+      "summary": "本体类 kimore:Tool",
+      "tags": [
+        "ontology"
+      ],
+      "provenance": {
+        "file": "ontology/ontology.ttl"
+      },
+      "requires": [],
+      "provides": [
+        "Tool"
+      ],
+      "aliases": []
+    }
+  ],
+  "edges": [
+    {
+      "from": "skill.S1_intake",
+      "to": "tool.list_samples",
+      "relation": "uses_tool"
+    },
+    {
+      "from": "skill.S1_intake",
+      "to": "tool.assess_exercise",
+      "relation": "uses_tool"
+    },
+    {
+      "from": "skill.S1_intake",
+      "to": "tool.query_criteria",
+      "relation": "uses_tool"
+    },
+    {
+      "from": "skill.S2_assess_explain",
+      "to": "tool.assess_exercise",
+      "relation": "uses_tool"
+    },
+    {
+      "from": "skill.S2_assess_explain",
+      "to": "tool.query_criteria",
+      "relation": "uses_tool"
+    },
+    {
+      "from": "skill.S2_assess_explain",
+      "to": "tool.explain_deviation",
+      "relation": "uses_tool"
+    },
+    {
+      "from": "skill.S2_assess_explain",
+      "to": "tool.list_samples",
+      "relation": "uses_tool"
+    },
+    {
+      "from": "skill.S3_plan_compare",
+      "to": "tool.plan_session",
+      "relation": "uses_tool"
+    },
+    {
+      "from": "skill.S3_plan_compare",
+      "to": "tool.assess_exercise",
+      "relation": "uses_tool"
+    },
+    {
+      "from": "skill.S3_plan_compare",
+      "to": "tool.query_criteria",
+      "relation": "uses_tool"
+    },
+    {
+      "from": "skill.S4_followup",
+      "to": "tool.list_samples",
+      "relation": "uses_tool"
+    },
+    {
+      "from": "skill.S4_followup",
+      "to": "tool.assess_exercise",
+      "relation": "uses_tool"
+    },
+    {
+      "from": "skill.S4_followup",
+      "to": "tool.plan_session",
+      "relation": "uses_tool"
+    },
+    {
+      "from": "skill.S4_followup",
+      "to": "tool.query_criteria",
+      "relation": "uses_tool"
+    },
+    {
+      "from": "skill.S5_override",
+      "to": "tool.assess_exercise",
+      "relation": "uses_tool"
+    },
+    {
+      "from": "skill.S5_override",
+      "to": "tool.explain_deviation",
+      "relation": "uses_tool"
+    },
+    {
+      "from": "skill.S5_override",
+      "to": "tool.query_criteria",
+      "relation": "uses_tool"
+    },
+    {
+      "from": "skill.S6_capture_check",
+      "to": "tool.check_video_capture",
+      "relation": "uses_tool"
+    },
+    {
+      "from": "skill.S6_capture_check",
+      "to": "tool.check_image_posture",
+      "relation": "uses_tool"
+    },
+    {
+      "from": "skill.S6_capture_check",
+      "to": "tool.list_samples",
+      "relation": "uses_tool"
+    },
+    {
+      "from": "feature.torso_tilt_left_peak",
+      "to": "class.Feature",
+      "relation": "instance_of"
+    },
+    {
+      "from": "tool.assess_exercise",
+      "to": "feature.torso_tilt_left_peak",
+      "relation": "exposes"
+    },
+    {
+      "from": "tool.query_criteria",
+      "to": "feature.torso_tilt_left_peak",
+      "relation": "exposes"
+    },
+    {
+      "from": "tool.explain_deviation",
+      "to": "feature.torso_tilt_left_peak",
+      "relation": "exposes"
+    },
+    {
+      "from": "feature.torso_tilt_right_peak",
+      "to": "class.Feature",
+      "relation": "instance_of"
+    },
+    {
+      "from": "tool.assess_exercise",
+      "to": "feature.torso_tilt_right_peak",
+      "relation": "exposes"
+    },
+    {
+      "from": "tool.query_criteria",
+      "to": "feature.torso_tilt_right_peak",
+      "relation": "exposes"
+    },
+    {
+      "from": "tool.explain_deviation",
+      "to": "feature.torso_tilt_right_peak",
+      "relation": "exposes"
+    },
+    {
+      "from": "feature.torso_tilt_left_range",
+      "to": "class.Feature",
+      "relation": "instance_of"
+    },
+    {
+      "from": "tool.assess_exercise",
+      "to": "feature.torso_tilt_left_range",
+      "relation": "exposes"
+    },
+    {
+      "from": "tool.query_criteria",
+      "to": "feature.torso_tilt_left_range",
+      "relation": "exposes"
+    },
+    {
+      "from": "tool.explain_deviation",
+      "to": "feature.torso_tilt_left_range",
+      "relation": "exposes"
+    },
+    {
+      "from": "feature.torso_tilt_right_range",
+      "to": "class.Feature",
+      "relation": "instance_of"
+    },
+    {
+      "from": "tool.assess_exercise",
+      "to": "feature.torso_tilt_right_range",
+      "relation": "exposes"
+    },
+    {
+      "from": "tool.query_criteria",
+      "to": "feature.torso_tilt_right_range",
+      "relation": "exposes"
+    },
+    {
+      "from": "tool.explain_deviation",
+      "to": "feature.torso_tilt_right_range",
+      "relation": "exposes"
+    },
+    {
+      "from": "feature.elbow_angle_left_median",
+      "to": "class.Feature",
+      "relation": "instance_of"
+    },
+    {
+      "from": "tool.assess_exercise",
+      "to": "feature.elbow_angle_left_median",
+      "relation": "exposes"
+    },
+    {
+      "from": "tool.query_criteria",
+      "to": "feature.elbow_angle_left_median",
+      "relation": "exposes"
+    },
+    {
+      "from": "tool.explain_deviation",
+      "to": "feature.elbow_angle_left_median",
+      "relation": "exposes"
+    },
+    {
+      "from": "feature.elbow_angle_right_median",
+      "to": "class.Feature",
+      "relation": "instance_of"
+    },
+    {
+      "from": "tool.assess_exercise",
+      "to": "feature.elbow_angle_right_median",
+      "relation": "exposes"
+    },
+    {
+      "from": "tool.query_criteria",
+      "to": "feature.elbow_angle_right_median",
+      "relation": "exposes"
+    },
+    {
+      "from": "tool.explain_deviation",
+      "to": "feature.elbow_angle_right_median",
+      "relation": "exposes"
+    },
+    {
+      "from": "feature.knee_angle_left_median",
+      "to": "class.Feature",
+      "relation": "instance_of"
+    },
+    {
+      "from": "tool.assess_exercise",
+      "to": "feature.knee_angle_left_median",
+      "relation": "exposes"
+    },
+    {
+      "from": "tool.query_criteria",
+      "to": "feature.knee_angle_left_median",
+      "relation": "exposes"
+    },
+    {
+      "from": "tool.explain_deviation",
+      "to": "feature.knee_angle_left_median",
+      "relation": "exposes"
+    },
+    {
+      "from": "feature.knee_angle_right_median",
+      "to": "class.Feature",
+      "relation": "instance_of"
+    },
+    {
+      "from": "tool.assess_exercise",
+      "to": "feature.knee_angle_right_median",
+      "relation": "exposes"
+    },
+    {
+      "from": "tool.query_criteria",
+      "to": "feature.knee_angle_right_median",
+      "relation": "exposes"
+    },
+    {
+      "from": "tool.explain_deviation",
+      "to": "feature.knee_angle_right_median",
+      "relation": "exposes"
+    },
+    {
+      "from": "feature.hand_distance_median",
+      "to": "class.Feature",
+      "relation": "instance_of"
+    },
+    {
+      "from": "tool.assess_exercise",
+      "to": "feature.hand_distance_median",
+      "relation": "exposes"
+    },
+    {
+      "from": "tool.query_criteria",
+      "to": "feature.hand_distance_median",
+      "relation": "exposes"
+    },
+    {
+      "from": "tool.explain_deviation",
+      "to": "feature.hand_distance_median",
+      "relation": "exposes"
+    },
+    {
+      "from": "feature.shoulder_distance_median",
+      "to": "class.Feature",
+      "relation": "instance_of"
+    },
+    {
+      "from": "tool.assess_exercise",
+      "to": "feature.shoulder_distance_median",
+      "relation": "exposes"
+    },
+    {
+      "from": "tool.query_criteria",
+      "to": "feature.shoulder_distance_median",
+      "relation": "exposes"
+    },
+    {
+      "from": "tool.explain_deviation",
+      "to": "feature.shoulder_distance_median",
+      "relation": "exposes"
+    },
+    {
+      "from": "feature.hip_distance_median",
+      "to": "class.Feature",
+      "relation": "instance_of"
+    },
+    {
+      "from": "tool.assess_exercise",
+      "to": "feature.hip_distance_median",
+      "relation": "exposes"
+    },
+    {
+      "from": "tool.query_criteria",
+      "to": "feature.hip_distance_median",
+      "relation": "exposes"
+    },
+    {
+      "from": "tool.explain_deviation",
+      "to": "feature.hip_distance_median",
+      "relation": "exposes"
+    },
+    {
+      "from": "feature.repetition_count_left",
+      "to": "class.Feature",
+      "relation": "instance_of"
+    },
+    {
+      "from": "tool.assess_exercise",
+      "to": "feature.repetition_count_left",
+      "relation": "exposes"
+    },
+    {
+      "from": "tool.query_criteria",
+      "to": "feature.repetition_count_left",
+      "relation": "exposes"
+    },
+    {
+      "from": "tool.explain_deviation",
+      "to": "feature.repetition_count_left",
+      "relation": "exposes"
+    },
+    {
+      "from": "feature.repetition_count_right",
+      "to": "class.Feature",
+      "relation": "instance_of"
+    },
+    {
+      "from": "tool.assess_exercise",
+      "to": "feature.repetition_count_right",
+      "relation": "exposes"
+    },
+    {
+      "from": "tool.query_criteria",
+      "to": "feature.repetition_count_right",
+      "relation": "exposes"
+    },
+    {
+      "from": "tool.explain_deviation",
+      "to": "feature.repetition_count_right",
+      "relation": "exposes"
+    },
+    {
+      "from": "feature.torso_tilt_left_excursion_up",
+      "to": "class.Feature",
+      "relation": "instance_of"
+    },
+    {
+      "from": "tool.assess_exercise",
+      "to": "feature.torso_tilt_left_excursion_up",
+      "relation": "exposes"
+    },
+    {
+      "from": "tool.query_criteria",
+      "to": "feature.torso_tilt_left_excursion_up",
+      "relation": "exposes"
+    },
+    {
+      "from": "tool.explain_deviation",
+      "to": "feature.torso_tilt_left_excursion_up",
+      "relation": "exposes"
+    },
+    {
+      "from": "feature.torso_tilt_left_excursion_down",
+      "to": "class.Feature",
+      "relation": "instance_of"
+    },
+    {
+      "from": "tool.assess_exercise",
+      "to": "feature.torso_tilt_left_excursion_down",
+      "relation": "exposes"
+    },
+    {
+      "from": "tool.query_criteria",
+      "to": "feature.torso_tilt_left_excursion_down",
+      "relation": "exposes"
+    },
+    {
+      "from": "tool.explain_deviation",
+      "to": "feature.torso_tilt_left_excursion_down",
+      "relation": "exposes"
+    },
+    {
+      "from": "feature.torso_tilt_right_excursion_up",
+      "to": "class.Feature",
+      "relation": "instance_of"
+    },
+    {
+      "from": "tool.assess_exercise",
+      "to": "feature.torso_tilt_right_excursion_up",
+      "relation": "exposes"
+    },
+    {
+      "from": "tool.query_criteria",
+      "to": "feature.torso_tilt_right_excursion_up",
+      "relation": "exposes"
+    },
+    {
+      "from": "tool.explain_deviation",
+      "to": "feature.torso_tilt_right_excursion_up",
+      "relation": "exposes"
+    },
+    {
+      "from": "feature.torso_tilt_right_excursion_down",
+      "to": "class.Feature",
+      "relation": "instance_of"
+    },
+    {
+      "from": "tool.assess_exercise",
+      "to": "feature.torso_tilt_right_excursion_down",
+      "relation": "exposes"
+    },
+    {
+      "from": "tool.query_criteria",
+      "to": "feature.torso_tilt_right_excursion_down",
+      "relation": "exposes"
+    },
+    {
+      "from": "tool.explain_deviation",
+      "to": "feature.torso_tilt_right_excursion_down",
+      "relation": "exposes"
+    },
+    {
+      "from": "skill.S2_assess_explain",
+      "to": "skill.S1_intake",
+      "relation": "depends_on"
+    },
+    {
+      "from": "skill.S3_plan_compare",
+      "to": "skill.S2_assess_explain",
+      "relation": "depends_on"
+    },
+    {
+      "from": "skill.S4_followup",
+      "to": "skill.S2_assess_explain",
+      "relation": "depends_on"
+    },
+    {
+      "from": "skill.S5_override",
+      "to": "skill.S2_assess_explain",
+      "relation": "refines"
+    },
+    {
+      "from": "skill.S6_capture_check",
+      "to": "tool.check_video_capture",
+      "relation": "uses_tool"
+    },
+    {
+      "from": "tool.dual_report",
+      "to": "tool.check_video_capture",
+      "relation": "depends_on"
+    }
+  ]
+}

@@ -36,13 +36,23 @@ os.environ["no_proxy"] = _no_proxy
 FULL = "Es2-467acf3acb6a8191d6ef"
 SECOND = "Es2-fbab3ba3e46a4ea94233"
 
-EXPECTED_TOOLS = {"assess_exercise", "explain_deviation", "query_criteria", "plan_session", "list_samples"}
+EXPECTED_TOOLS = {
+    "assess_exercise",
+    "explain_deviation",
+    "query_criteria",
+    "plan_session",
+    "list_samples",
+    "search_capabilities",
+    "inspect_capability",
+}
 EXPECTED_PROPS = {
     "assess_exercise": {"sample_id", "mode"},
     "explain_deviation": {"sample_id", "feature_id"},
     "query_criteria": {"exercise_id"},
     "plan_session": {"sample_ids"},
     "list_samples": {"exercise_id", "limit"},
+    "search_capabilities": {"query", "kind", "limit"},
+    "inspect_capability": {"capability_id"},
 }
 
 CheckFn = Callable[[], Awaitable[tuple[bool, str]]]
@@ -102,7 +112,7 @@ async def run(port: int, out_dir: str, host: str = "127.0.0.1") -> int:
                 names = {t.name for t in tools.tools}
                 return names == EXPECTED_TOOLS, f"get={sorted(names)}"
 
-            await ck.check("A 发现", "五个工具全部暴露", t_tools)
+            await ck.check("A 发现", "七个工具全部暴露（5 冻结 + 2 目录）", t_tools)
 
             async def t_props() -> tuple[bool, str]:
                 bad = []
@@ -288,6 +298,88 @@ async def run(port: int, out_dir: str, host: str = "127.0.0.1") -> int:
                 return ok, f"status={env['status']} code={e.get('code')}"
 
             await ck.check("C 失败", "未知 feature_id → FEATURE_UNAVAILABLE（不抛异常）", t_unknown_feature)
+
+            # ---------------- D 能力目录（P0-1） ----------------
+            async def t_search_video() -> tuple[bool, str]:
+                env = await call("search_capabilities", {"query": "视频质量"})
+                ids = [r["id"] for r in (env.get("data") or {}).get("results", [])]
+                ok = env["status"] == "ok" and "tool.check_video_capture" in ids
+                return ok, f"top={ids[:3]}"
+
+            await ck.check("D 能力目录", "检索「视频质量」命中 check_video_capture", t_search_video)
+
+            async def t_search_skill() -> tuple[bool, str]:
+                env = await call("search_capabilities", {"query": "随访", "kind": "skill"})
+                ids = [r["id"] for r in (env.get("data") or {}).get("results", [])]
+                bad_kind = [r["kind"] for r in (env.get("data") or {}).get("results", []) if r["kind"] != "skill"]
+                ok = bool(ids) and not bad_kind and all(i.startswith("skill.") for i in ids)
+                return ok, f"ids={ids[:3]} kinds={set(bad_kind) or 'skill only'}"
+
+            await ck.check("D 能力目录", "kind=skill 过滤生效且命中 S4_followup", t_search_skill)
+
+            async def t_search_feature() -> tuple[bool, str]:
+                env = await call("search_capabilities", {"query": "躯干", "kind": "feature", "limit": 10})
+                rows = (env.get("data") or {}).get("results", [])
+                ok = len(rows) >= 4 and all(str(r["id"]).startswith("feature.") for r in rows)
+                return ok, f"n={len(rows)} 例={[r['name'] for r in rows[:3]]}"
+
+            await ck.check("D 能力目录", "17 个特征可按中文标签检索", t_search_feature)
+
+            async def t_inspect_tool() -> tuple[bool, str]:
+                env = await call("inspect_capability", {"capability_id": "tool.assess_exercise"})
+                cap = (env.get("data") or {}).get("capability") or {}
+                rel = (env.get("data") or {}).get("related") or []
+                exposes = [r for r in rel if r["relation"] == "exposes"]
+                ok = (
+                    env["status"] == "ok"
+                    and cap.get("kind") == "tool"
+                    and any(i["name"] == "sample_id" for i in cap.get("inputs") or [])
+                    and len(exposes) == 17
+                )
+                return ok, f"inputs={len(cap.get('inputs') or [])} exposes={len(exposes)} related={len(rel)}"
+
+            await ck.check("D 能力目录", "inspect 工具卡片含入参与 17 条 exposes 边", t_inspect_tool)
+
+            async def t_inspect_bare() -> tuple[bool, str]:
+                env = await call("inspect_capability", {"capability_id": "assess_exercise"})
+                cap = (env.get("data") or {}).get("capability") or {}
+                ok = env["status"] == "ok" and cap.get("id") == "tool.assess_exercise"
+                return ok, f"id={cap.get('id')}"
+
+            await ck.check("D 能力目录", "允许用裸工具名 inspect", t_inspect_bare)
+
+            async def t_inspect_skill() -> tuple[bool, str]:
+                env = await call("inspect_capability", {"capability_id": "skill.S2_assess_explain"})
+                cap = (env.get("data") or {}).get("capability") or {}
+                rel = (env.get("data") or {}).get("related") or []
+                uses = [r["id"] for r in rel if r["relation"] == "uses_tool"]
+                ok = cap.get("id") == "skill.S2_assess_explain" and "tool.assess_exercise" in uses
+                return ok, f"uses_tool={len(uses)}"
+
+            await ck.check("D 能力目录", "inspect 技能卡片含 uses_tool 边", t_inspect_skill)
+
+            async def t_inspect_missing() -> tuple[bool, str]:
+                env = await call("inspect_capability", {"capability_id": "tool.not_a_thing"})
+                e = env.get("error") or {}
+                return e.get("code") == "CAPABILITY_NOT_FOUND", f"code={e.get('code')}"
+
+            await ck.check("D 能力目录", "未知能力 → CAPABILITY_NOT_FOUND", t_inspect_missing)
+
+            async def t_search_empty() -> tuple[bool, str]:
+                env = await call("search_capabilities", {"query": "   "})
+                e = env.get("error") or {}
+                return e.get("code") == "INVALID_ARGUMENT", f"code={e.get('code')}"
+
+            await ck.check("D 能力目录", "空 query → INVALID_ARGUMENT", t_search_empty)
+
+            async def t_catalog_counts() -> tuple[bool, str]:
+                env = await call("search_capabilities", {"query": "评估"})
+                counts = (env.get("data") or {}).get("catalog_counts") or {}
+                expect = {"tool": 12, "skill": 6, "feature": 17, "class": 12}
+                ok = all(counts.get(k) == v for k, v in expect.items())
+                return ok, f"counts={counts}"
+
+            await ck.check("D 能力目录", "目录规模 = 12 工具 / 6 技能 / 17 特征 / 12 类", t_catalog_counts)
 
     passed = sum(1 for r in ck.rows if r["ok"])
     total = len(ck.rows)

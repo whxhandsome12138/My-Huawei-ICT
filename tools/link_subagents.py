@@ -71,10 +71,13 @@ def main() -> int:
     tool_ids = [t["tool_id"] for t in (full.get("tools") or []) if t.get("enabled")]
     skill_ids = [s["skill_id"] for s in (full.get("skills") or []) if s.get("enabled")]
 
-    # B5 表：主智能体只留评估主线 8 个工具、3 个 Skill；其余下放给子智能体
-    MAIN_TOOLS = [40, 41, 42, 43, 19, 3, 5, 2]      # list/assess/explain/criteria/kb/analyze_*
+    # B5 表：主智能体只留评估主线 + 能力目录 10 个工具、3 个 Skill；其余下放给子智能体
+    # P0-1 v70：加 48 search_capabilities / 49 inspect_capability（租户工具池里的新行）
+    MAIN_TOOLS = [40, 41, 42, 43, 48, 49, 19, 3, 5, 2]   # list/assess/explain/criteria/search/inspect/kb/analyze_*
     MAIN_SKILLS = [12, 24, 22]                       # assess-and-explain / intake / override
-    missing_t = [t for t in MAIN_TOOLS if t not in tool_ids]
+    pool = api("/tool/list")
+    pool_ids = {t["tool_id"] for t in (pool if isinstance(pool, list) else pool.get("data") or []) if t.get("tool_id")}
+    missing_t = [t for t in MAIN_TOOLS if t not in set(tool_ids) | pool_ids]
     missing_s = [s for s in MAIN_SKILLS if s not in skill_ids]
     if missing_t or missing_s:
         print(f"目标子集不在现有绑定里，停止: tools {missing_t} skills {missing_s}")

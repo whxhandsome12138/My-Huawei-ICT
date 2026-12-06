@@ -32,6 +32,7 @@ import os
 import re
 import sys
 import uuid
+from difflib import SequenceMatcher
 from typing import Annotated, Any, Literal
 
 from pydantic import Field
@@ -563,6 +564,242 @@ def plan_session(sample_ids: Annotated[list[str], Field(min_length=1, max_length
         )
     env["data"]["requested_sample_ids"] = ids
     return env
+
+
+# ---------------------------------------------------------------------------
+# 能力目录（P0-1）
+# 把「有哪些工具/技能/特征/本体类、彼此怎么连」变成可检索的资产：
+# 数据来自 tools/gen_capabilities.py 生成的 capabilities.json（每一项都能追到仓库文件）。
+# 两个工具只读目录，不评估、不下结论，因此不受回放覆盖面影响。
+# ---------------------------------------------------------------------------
+CAPS_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "capabilities.json")
+_CAPS: dict[str, Any] | None = None
+CAP_KINDS = ("any", "tool", "skill", "feature", "class")
+
+
+def capabilities_doc() -> dict:
+    global _CAPS
+    if _CAPS is None:
+        try:
+            with open(CAPS_PATH, "r", encoding="utf-8") as fh:
+                _CAPS = json.load(fh)
+        except (OSError, ValueError) as exc:  # 目录缺失不该让整个服务起不来
+            _CAPS = {
+                "schema_version": "0",
+                "generated_at": None,
+                "counts": {},
+                "capabilities": [],
+                "edges": [],
+                "load_error": f"{type(exc).__name__}: {exc}",
+            }
+    return _CAPS
+
+
+def caps_envelope(data: dict, status: str = "ok", warnings: list[str] | None = None) -> dict:
+    """与其余工具同构的信封；provenance 换成「本地资产」而不是「回放样例」。"""
+    doc = capabilities_doc()
+    return {
+        "schema_version": SCHEMA_VERSION,
+        "request_id": str(uuid.uuid4()),
+        "status": status,
+        "data": data,
+        "warnings": warnings or [],
+        "error": None,
+        "provenance": {
+            "replay": {
+                "mode": "local_asset",
+                "fixture": "capabilities.json",
+                "coverage": "exact",
+                "note": "能力目录由 tools/gen_capabilities.py 从仓库资产生成，不经过评估服务。",
+            },
+            "catalog": {"generated_at": doc.get("generated_at"), "counts": doc.get("counts", {})},
+        },
+    }
+
+
+def score_capability(cap: dict, terms: list[str]) -> tuple[float, list[str]]:
+    """朴素打分：命中的字段越靠前权重越高。不用向量检索，排序理由可以说清楚。
+
+    中文查询常常是「视频质量」这种复合词，直接子串匹配对不上「视频采集质检」，
+    所以精确匹配零命中时再做一次序列相似度兜底（阈值 0.34，命中记 fuzzy）。
+    """
+    name = (cap.get("name") or "").lower()
+    title = (cap.get("title") or "").lower()
+    summary = (cap.get("summary") or "").lower()
+    tags = " ".join(cap.get("tags") or []).lower()
+    aliases = " ".join(cap.get("aliases") or []).lower()
+    alias_list = [a.lower() for a in (cap.get("aliases") or []) if a and len(a) >= 2]
+    score = 0.0
+    fields: set[str] = set()
+    for term in terms:
+        weight = 0.0
+        if term == name:
+            weight = 6.0
+            fields.add("name")
+        elif term in name:
+            weight = 4.0
+            fields.add("name")
+        if term in title:
+            if 3.0 > weight:
+                weight = 3.0
+            fields.add("title")
+        if term in summary:
+            if 2.0 > weight:
+                weight = 2.0
+            fields.add("summary")
+        if term in aliases:
+            if 2.5 > weight:
+                weight = 2.5
+            fields.add("aliases")
+        elif any(a in term for a in alias_list):  # 反向包含：「对比两次」里的「对比」，权重低于正向
+            if 1.5 > weight:
+                weight = 1.5
+            fields.add("aliases")
+        if term in tags:
+            if 1.5 > weight:
+                weight = 1.5
+            fields.add("tags")
+        score += weight
+    if score == 0.0:
+        probe = " ".join(terms)
+        ratio = max(
+            SequenceMatcher(None, probe, title).ratio(),
+            SequenceMatcher(None, probe, summary[:120]).ratio(),
+        )
+        if ratio >= 0.34:
+            score = round(2.5 * ratio, 3)
+            fields.add("fuzzy")
+    return score, sorted(fields)
+
+
+def cap_brief(cap: dict, score: float, matched: list[str]) -> dict:
+    item = {
+        "id": cap["id"],
+        "kind": cap["kind"],
+        "name": cap.get("name"),
+        "title": cap.get("title"),
+        "summary": cap.get("summary"),
+        "score": round(score, 2),
+        "matched_in": matched,
+        "why": "命中 " + "/".join(matched) if matched else "见 summary",
+    }
+    if cap["kind"] == "tool":
+        item["server"] = cap.get("server")
+        item["port"] = cap.get("port")
+    if cap["kind"] == "skill":
+        item["references"] = len(cap.get("references") or [])
+    if cap["kind"] == "feature":
+        item["unit"] = cap.get("unit")
+        item["family"] = cap.get("family")
+    return item
+
+
+@mcp.tool(
+    name="search_capabilities",
+    description=(
+        "按关键词检索本智能体可用的能力：工具、技能、17 个特征、本体类。"
+        "想知道「有没有能检查视频质量的东西」「哪个技能负责随访」时先用它，再按返回的 id 调 inspect_capability 看接口。"
+    ),
+)
+def search_capabilities(
+    query: str,
+    kind: str | None = None,
+    limit: Annotated[int, Field(ge=1, le=20)] = 5,
+) -> dict:
+    doc = capabilities_doc()
+    if doc.get("load_error"):
+        return business_error(
+            "CAPABILITY_CATALOG_UNAVAILABLE",
+            f"能力目录不可读：{doc['load_error']}；请重新运行 tools/gen_capabilities.py 后再试。",
+            True,
+        )
+    text = (query or "").strip()
+    if not text:
+        return business_error("INVALID_ARGUMENT", "query 不能为空；中文或英文关键词都可以。")
+    if kind is not None and kind not in CAP_KINDS:
+        return business_error("INVALID_ARGUMENT", "kind 只接受 any / tool / skill / feature / class。")
+    terms = [t for t in re.split(r"[\s,，、;；/]+", text.lower()) if t]
+    pool = [c for c in doc.get("capabilities", []) if kind in (None, "any") or c["kind"] == kind]
+    scored = []
+    for cap in pool:
+        score, matched = score_capability(cap, terms)
+        if score > 0:
+            scored.append((score, matched, cap))
+    scored.sort(key=lambda row: (-row[0], row[2]["id"]))
+    top = scored[:limit]
+    data = {
+        "query": text,
+        "kind": kind or "any",
+        "catalog_counts": doc.get("counts", {}),
+        "total_matched": len(scored),
+        "returned": len(top),
+        "results": [cap_brief(cap, score, matched) for score, matched, cap in top],
+    }
+    warnings = []
+    if not top:
+        warnings.append(
+            "没有检索到匹配的能力：本智能体只有 12 个工具 / 6 个技能 / Es2 的 17 项运动学特征。"
+            "换一个关键词再试；如果确实没有对应能力（例如疼痛量表、处方），就直接说明做不到，"
+            "不要用通用医学知识替代。"
+        )
+    elif len(scored) > len(top):
+        warnings.append(f"另有 {len(scored) - len(top)} 项匹配未返回，可加 limit 或换更具体的关键词。")
+    return caps_envelope(data, warnings=warnings)
+
+
+@mcp.tool(
+    name="inspect_capability",
+    description=(
+        "查看一项能力的完整卡片：接口入参、产出、依赖与提供、错误码、关联的本体类与上下游（含来源文件）。"
+        "capability_id 用 search_capabilities 返回的 id，也可以直接写工具名如 assess_exercise。"
+    ),
+)
+def inspect_capability(capability_id: str) -> dict:
+    doc = capabilities_doc()
+    if doc.get("load_error"):
+        return business_error(
+            "CAPABILITY_CATALOG_UNAVAILABLE",
+            f"能力目录不可读：{doc['load_error']}；请重新运行 tools/gen_capabilities.py 后再试。",
+            True,
+        )
+    raw = (capability_id or "").strip()
+    if not raw:
+        return business_error("INVALID_ARGUMENT", "capability_id 不能为空。")
+    caps = doc.get("capabilities", [])
+    lookup = {c["id"].lower(): c for c in caps}
+    lookup.update({str(c.get("name", "")).lower(): c for c in caps if c.get("name")})
+    cap = lookup.get(raw.lower())
+    if cap is None:
+        near = [c["id"] for c in caps if raw.lower() in c["id"].lower() or raw.lower() in str(c.get("name", "")).lower()][:5]
+        hint = f"相近的 id：{', '.join(near)}" if near else "可用 search_capabilities 检索后再取 id。"
+        return business_error("CAPABILITY_NOT_FOUND", f"能力目录里没有 {raw}。{hint}", False)
+
+    related = []
+    for edge in doc.get("edges", []):
+        if edge["from"] == cap["id"]:
+            other, direction = edge["to"], "out"
+        elif edge["to"] == cap["id"]:
+            other, direction = edge["from"], "in"
+        else:
+            continue
+        node = lookup.get(other.lower())
+        related.append(
+            {
+                "relation": edge["relation"],
+                "direction": direction,
+                "id": other,
+                "title": (node or {}).get("title"),
+            }
+        )
+    card = {k: v for k, v in cap.items() if k not in ("summary",)}
+    card["summary"] = cap.get("summary")
+    data = {
+        "capability": card,
+        "related": related,
+        "related_count": len(related),
+        "catalog": {"generated_at": doc.get("generated_at"), "counts": doc.get("counts", {})},
+    }
+    return caps_envelope(data)
 
 
 def main() -> None:

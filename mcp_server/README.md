@@ -1,88 +1,72 @@
-# 离线回放 MCP（replay_mcp）
+# 离线回放 MCP（kimore_eval）
 
 ## 这是什么
 
-一个与 B 的 `exercise-assessment-kimore` **接口完全一致**的 MCP 服务，数据来自 B 交付包里的 9 个真实响应 JSON（`contracts/examples/`），而不是真实计算。
+与 B 的 `exercise-assessment-kimore` **接口一致**的 MCP 服务：5 个冻结工具走 KIMORE 67 段真实回放，另加 2 个只读的**能力目录**工具。默认 SSE 端口 9700（本机开发另可用 9100/9110）。
 
-存在的理由只有一个：**把「等网络通」变成「改一个 endpoint」。**
-
-- 下午就能把 Agent、Skill、提示词、失败话术全部调通；
-- 晚上联调时只改 URL，其余不动；
-- 万一晚上网络不通，演示照常进行，且文档里可以写「离线回放 + 在线联调双通道」——这不是退路，是工程上正确的做法。
+存在的理由只有一个：**把「等网络通」变成「改一个 endpoint」**。
 
 ## 快速开始
 
 ```powershell
-# 1) 启动（默认 9100，避开 VM 里被旧方向 course-audit 占用的 8001）
-cd F:\deepseek-harness\华为ICT\deliver\replay_mcp
-python server.py --port 9100
-
-# 2) 自测（17 项断言，含 5 类失败路径）
-python selfcheck.py --port 9100
+python -m mcp_server.server --port 9700        # 启动
+python -m mcp_server.selfcheck --port 9700     # 自测：28 项断言（A 发现 / B 工具 / C 失败 / D 能力目录）
+python tools/gen_capabilities.py               # 重新生成 capabilities.json 与 docs/capability-graph.md
 ```
 
-端点：
+端点：SSE `http://0.0.0.0:9700/sse`；Streamable HTTP `http://0.0.0.0:9700/mcp`。
 
-- SSE：`http://0.0.0.0:9100/sse`
-- Streamable HTTP：`http://0.0.0.0:9100/mcp`
+## 七个工具
 
-`--fixtures` 可指向任意 examples 目录，默认指向
-`..\handoff\kimore_mcp_handoff_2026-11-24\contracts\examples`。
-
-## 五个工具与路由
-
-| 工具 | 路由规则 |
+| 工具 | 说明 |
 | :-- | :-- |
-| `list_samples` | 返回 5 条清单，`total_available=77`，与真实响应一致 |
-| `assess_exercise` | `Es2-467acf3acb6a8191d6ef` → 真实 17 特征；`Es2-fbab3ba3e46a4ea94233` → partial（10 特征）；`mode=baseline_prediction` → `MODEL_UNAVAILABLE` |
-| `explain_deviation` | 返回 `data.evidence`（3 条）+ `data.not_evidence_of`（3 条），支持 `feature_id` 过滤 |
-| `query_criteria` | 仅 Es2；Es1/Es3–Es9 → `UNSUPPORTED_EXERCISE` |
-| `plan_session` | 1–5 个 ID，重复 → `INVALID_ARGUMENT` |
+| `list_samples` | 回放模式最多返回 5 条，`total_available` 是真实可用总数 |
+| `assess_exercise` | 一条录制的运动学评估：质量位、17 特征、历史评分、参照分布、偏离项；`predicted_score` 恒为 null |
+| `explain_deviation` | 偏离项的证据与「不能证明什么」 |
+| `query_criteria` | 判定口径（含 `deviation_rule`：`criteria_version` 与阈值表摘要） |
+| `plan_session` | 多段记录的对比与随访计划 |
+| `search_capabilities` | 按关键词检索本智能体可用的能力：工具、技能、17 个特征、本体类 |
+| `inspect_capability` | 一项能力的完整卡片：入参、产出、依赖与提供、错误码、关联本体类与上下游 |
 
-ID 校验：`^Es[1-5]-[0-9a-f]{20}$`，不匹配 → `INVALID_ARGUMENT`；合法但不认识 → `SAMPLE_NOT_FOUND`（`retryable=false`）。
+后两个是**只读的自我描述**，不产出任何病例数值：问「你们能检查视频质量吗」「随访是怎么做的」时，智能体先检索再回答，查不到就直说没有，而不是用通用医学知识编。
+
+## 能力目录
+
+`capabilities.json`（约 59 KB）由 `tools/gen_capabilities.py` 从四处来源生成，**不要手改**：
+
+| 来源 | 贡献 |
+| :-- | :-- |
+| `mcp_server/fixtures/real_query_criteria.json` | 17 个特征的 id、单位、类别、证据等级、论文出处、关节 |
+| `ontology/features.ttl` | 特征中文名、呈现阈值（`minReportableDifference`） |
+| `ontology/ontology.ttl` | 12 个本体类 |
+| `skills/S*/SKILL.md` + `references/*.md` | 6 个技能、11 份参考文档 |
+
+目录规模：12 个工具 / 6 个技能 / 17 个特征 / 12 个类，94 条边（技能→工具、特征→类、工具→特征）。关系图见 `docs/capability-graph.md`（Mermaid，自动生成）。
+
+## 阈值接入运行时
+
+`ontology_thresholds.py` 把 `features.ttl` 里的 `minReportableDifference` 读成运行时表（`criteria_version=1.1`，12 个角度族 = 1.0°，5 个待人工评审），`assess_exercise` 与 `query_criteria` 都通过它标注：只有达到阈值的偏离才会出现在 `deviations` 里，完整阈值表只在 `query_criteria` 返回。
 
 ## coverage 语义（重要）
 
 每个响应都带 `provenance.replay`：
 
 ```json
-{
-  "mode": "offline_fixture",
-  "fixture": "real_assess_success.json",
-  "coverage": "exact",
-  "note": "..."
-}
+{ "mode": "replay_67", "fixture": "ground_truth_67.jsonl", "coverage": "exact", "note": "..." }
 ```
 
 | coverage | 含义 | 使用方式 |
 | :-- | :-- | :-- |
-| `exact` | 与 B 真实响应逐字节同源 | 可以直接演示 |
-| `derived` | 由真实响应裁剪/过滤得到 | 可以演示，需说明 |
-| `absent` | fixture 里没有，返回空壳 | 只能演示「无数据」路径 |
+| `exact` | 与真实回放数据逐字同源 | 可以直接演示 |
+| `derived` | 由真实数据裁剪/过滤得到 | 可以演示，需说明 |
+| `absent` | 本来就没有 | 只能演示「无数据」路径 |
 | `synthetic` | 编的 | **禁止作为证据引用** |
 
-非 `exact` 会自动追加一条 `warnings`，防止这些数字被当成真实结果写进文档。这条约束是给未来的自己留的。
-
-## 与 B 真服务的差异
-
-| 维度 | 回放服务 | B 的真服务 |
-| :-- | :-- | :-- |
-| 数据来源 | 9 个 JSON fixture | 真实 Kinect 记录重算 |
-| 覆盖样本 | 2 个真实 ID + 5 个空壳 | 77 条清单 |
-| 延迟 | < 5 ms | 14–18 ms |
-| 协议版本 | 2025-11-25（SDK 声明） | 2025-11-25 |
-| 用途 | 打通链路、演示兜底 | 答辩主证据 |
-
-## 今晚 20:00 切换清单
-
-1. 19:30 冷启动 VM（`vmrun start`，**不要点「挂起」恢复**），等 `:3000` 起来。
-2. 19:45 在 VM 里 `curl -m 5 http://<B的IP>:8001/sse`。
-3. 通 → 把 Agent 的 MCP 地址从 `http://192.168.138.1:9100/sse` 改成 `http://<B的IP>:8001/sse`，重跑 `python selfcheck.py --port 8001`。
-4. 不通 → 保持 9100 不动，先按回放跑完全流程，把网络问题单独记录。
-5. 无论哪条路，都用 `selfcheck.py` 的输出作为联调记录（它会写 `reports/replay_selfcheck.md`）。
+非 `exact` 会自动追加一条 `warnings`，防止这些数字被当成真实结果写进文档。
 
 ## 已知限制
 
 - 只实现 Es2；`query_criteria` 对其他动作返回 `UNSUPPORTED_EXERCISE`（与 B 一致）。
-- `partial` 空壳样本只有 `status` 与 `error`，没有特征值——这是有意的，避免假数据。
+- 17 个特征里有 5 个阈值待人工评审（`source_length_unit` 类与 3 个距离类），目前 `undefined_pending_review`，不会作为偏离项呈现。
+- 能力目录是静态快照：加了新工具要重跑 `gen_capabilities.py`，并重启服务。
 - 不实现 SSE 保活帧的时间语义（真实服务约 15 秒一次），长时间挂着可能需要重连。
