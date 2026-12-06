@@ -59,3 +59,5 @@ jobs:
         run: python tools/asset_quality_card.py --check
       - name: Evolution log is valid
         run: python tools/evolution_log.py --check
+      - name: Stratified eval report up to date
+        run: python tools/eval_strata.py --check

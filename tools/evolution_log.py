@@ -41,6 +41,7 @@ SCOPES = (
     "capabilities",    # 能力目录
     "mcp_tool",        # MCP 工具契约
     "eval_label",      # 评估标签（会改变判分口径）
+    "eval_report",     # 评测报告与分层切片（不改判分，只改呈现）
     "deploy",          # 部署与运行时
     "baseline",        # 只用于建立基线快照
 )
