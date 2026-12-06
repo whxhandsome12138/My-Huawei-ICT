@@ -1,0 +1,25 @@
+{
+  "id": "EV-0020",
+  "ts": "2026-12-07T02:05:44+08:00",
+  "scope": "prompt",
+  "target": "agent/system-prompt.md + mcp_server/fixtures/real_query_criteria.json + tools/platform_eval_run.py",
+  "note": "v74 前回滚点（口径细节：动作条件/参照分布口径/重复次数布尔路径）",
+  "version_no": 73,
+  "files": [
+    {
+      "path": "agent/system-prompt.md",
+      "sha256": "1dfb880d8af1da0013b80f60f4c7d942f853b79fd35071c1a78aebc5f1776e9e",
+      "bytes": 22347
+    },
+    {
+      "path": "mcp_server/fixtures/real_query_criteria.json",
+      "sha256": "879b73a67bd6f0980fd432df7c07bedb61b6b40ce7a09fb786b05c2151fd97d8",
+      "bytes": 10377
+    },
+    {
+      "path": "tools/platform_eval_run.py",
+      "sha256": "e44a91c2a1ffc136ff0f2d66bb68a0ab0e89670594ee1411e5e39d6bcd721fc9",
+      "bytes": 27563
+    }
+  ]
+}

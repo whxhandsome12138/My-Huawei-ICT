@@ -225,7 +225,7 @@ F:\deepseek-harness\华为ICT\deliver\video\
 评委在场时不用录，直接讲。但**必须提前 30 分钟**做这三件事：
 
 1. 跑 `启动Nexent.bat`，确认四端口 LISTEN
-2. 跑一次 `mcp_server\selfcheck.py`，17 项断言全过
+2. 跑一次 `mcp_server\selfcheck.py`，30 项断言全过
 3. 在 Nexent 里先发一次双报告请求，把 PDF 生成好、标签页开着——现场生成要等十几秒
 
 断网兜底：PDF 生成在本机完成（Edge 无头打印），不依赖外网；但 Nexent 本身在虚拟机里，虚拟机挂了就没法演示，所以**提前录好一份视频**才是真正的兜底。

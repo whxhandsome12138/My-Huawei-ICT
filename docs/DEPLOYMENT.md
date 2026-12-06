@@ -100,7 +100,7 @@ Get-NetTCPConnection -State Listen | Where-Object LocalPort -in 3300,9700,9702,9
 # 看门狗最近 10 条
 Get-Content "E:\study\3u\ICT\test\My-Huawei-ICT\deploy\windows\watchdog.log" -Tail 10
 
-# 端到端探活（17 项断言）
+# 端到端探活（30 项断言）
 cd E:\study\3u\ICT\test\My-Huawei-ICT\mcp_server
 .\.venv\Scripts\python.exe selfcheck.py --port 9700
 ```

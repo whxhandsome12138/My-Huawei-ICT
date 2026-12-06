@@ -230,6 +230,12 @@ TOOLS = [
 # 技能 -> 使用哪些工具（从 SKILL.md 的 allowed-tools 解析，这里只补语义标签）
 # 能力边界注解：不承载什么、被误用会出什么错。与本体类的 kimore:doesNotCarry /
 # kimore:misuseConsequence 同构，供 search_capabilities / inspect_capability 与质量卡读取。
+LICENSE_TEXT = {
+    "kimore_eval": "MIT（本仓库实现）；数值取自 KIMORE 数据集，再分发已获作者授权（见 NOTICE）。",
+    "capture_mcp": "MIT（本仓库实现）；姿态检测用 MediaPipe Pose Landmarker（Apache-2.0）。",
+    "platform": "MIT（本仓库实现）；模型权重与调用条款见平台模型清单。",
+}
+
 BOUNDARIES = {
     "tool.analyze_image": {
         "does_not_carry": "不承载角度、距离、对称度等任何运动学读数，也不承载诊断与因果判断；只输出画面里可见现象的自然语言描述。",
@@ -404,7 +410,8 @@ def load_features() -> list[dict]:
                 "family": feature_family(fid),
                 "min_reportable_difference": thr.get("min_reportable_difference"),
                 "tags": [feature_family(fid), f["kind"], f["unit"]],
-                "provenance": {"file": "mcp_server/fixtures/real_query_criteria.json", "ontology": "ontology/features.ttl"},
+                "provenance": {"file": "mcp_server/fixtures/real_query_criteria.json", "ontology": "ontology/features.ttl",
+                           "license": "MIT（本体与特征定义为本项目实现）；指标定义引自 Capecci et al. 2019，引用不改变许可。"},
             }
         )
     return out
@@ -473,6 +480,7 @@ def build() -> dict:
             "provenance": {
                 "file": "mcp_server/capabilities.json",
                 "contract": "deliver/handoff/.../contracts/tool_schemas_frozen.json" if t["server"] == "kimore_eval" else "mcp_server/server.py",
+                "license": LICENSE_TEXT.get(t["server"], LICENSE_TEXT["platform"]),
                 **BOUNDARIES.get(t["id"], {}),
             },
         }

@@ -619,7 +619,7 @@ python tools/evolution_log.py verdict EV-0016 --verdict retain --reason "..." \
 | 15 | 子智能体挂载 | `sub_agents` 非空、工具不重叠、主智能体仍直连评估 | `GET /api/agent/call_relationship/3` |
 | 16 | 开场白与示例问题 | 填的每条都能 1 轮内命中、无报错 | 逐条点一遍 |
 
-**回归要求**：`selfcheck.py` 现有 17 项断言全绿；新增断言覆盖 #1–#12（建议 +10 项）。
+**回归要求**：`selfcheck.py` 现有 30 项断言全绿；新增断言覆盖 #1–#12（建议 +10 项）。
 `eval/eval_set_es2.csv` 上的确定性指标（工具命中率、数字一致率、编造率）**不得回退**。
 拆分后额外复核：`docs/MULTITURN.md` 的 5 轮脚本平均轮次 ≤ 1.2、无 `max_steps` 触顶。
 

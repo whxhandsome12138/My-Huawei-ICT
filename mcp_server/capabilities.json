@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0",
-  "generated_at": "2026-12-06T14:59:52+00:00",
+  "generated_at": "2026-12-06T18:09:16+00:00",
   "generator": "tools/gen_capabilities.py",
   "sources": [
     "mcp_server/fixtures/real_query_criteria.json",
@@ -59,7 +59,8 @@
       ],
       "provenance": {
         "file": "mcp_server/capabilities.json",
-        "contract": "deliver/handoff/.../contracts/tool_schemas_frozen.json"
+        "contract": "deliver/handoff/.../contracts/tool_schemas_frozen.json",
+        "license": "MIT（本仓库实现）；数值取自 KIMORE 数据集，再分发已获作者授权（见 NOTICE）。"
       },
       "aliases": [
         "样本",
@@ -117,7 +118,8 @@
       ],
       "provenance": {
         "file": "mcp_server/capabilities.json",
-        "contract": "deliver/handoff/.../contracts/tool_schemas_frozen.json"
+        "contract": "deliver/handoff/.../contracts/tool_schemas_frozen.json",
+        "license": "MIT（本仓库实现）；数值取自 KIMORE 数据集，再分发已获作者授权（见 NOTICE）。"
       },
       "aliases": [
         "评估",
@@ -171,7 +173,8 @@
       ],
       "provenance": {
         "file": "mcp_server/capabilities.json",
-        "contract": "deliver/handoff/.../contracts/tool_schemas_frozen.json"
+        "contract": "deliver/handoff/.../contracts/tool_schemas_frozen.json",
+        "license": "MIT（本仓库实现）；数值取自 KIMORE 数据集，再分发已获作者授权（见 NOTICE）。"
       },
       "aliases": [
         "偏离",
@@ -225,7 +228,8 @@
       ],
       "provenance": {
         "file": "mcp_server/capabilities.json",
-        "contract": "deliver/handoff/.../contracts/tool_schemas_frozen.json"
+        "contract": "deliver/handoff/.../contracts/tool_schemas_frozen.json",
+        "license": "MIT（本仓库实现）；数值取自 KIMORE 数据集，再分发已获作者授权（见 NOTICE）。"
       },
       "aliases": [
         "阈值",
@@ -274,7 +278,8 @@
       ],
       "provenance": {
         "file": "mcp_server/capabilities.json",
-        "contract": "deliver/handoff/.../contracts/tool_schemas_frozen.json"
+        "contract": "deliver/handoff/.../contracts/tool_schemas_frozen.json",
+        "license": "MIT（本仓库实现）；数值取自 KIMORE 数据集，再分发已获作者授权（见 NOTICE）。"
       },
       "aliases": [
         "对比",
@@ -331,7 +336,8 @@
       ],
       "provenance": {
         "file": "mcp_server/capabilities.json",
-        "contract": "mcp_server/server.py"
+        "contract": "mcp_server/server.py",
+        "license": "MIT（本仓库实现）；姿态检测用 MediaPipe Pose Landmarker（Apache-2.0）。"
       },
       "aliases": [
         "视频",
@@ -382,7 +388,8 @@
       ],
       "provenance": {
         "file": "mcp_server/capabilities.json",
-        "contract": "mcp_server/server.py"
+        "contract": "mcp_server/server.py",
+        "license": "MIT（本仓库实现）；姿态检测用 MediaPipe Pose Landmarker（Apache-2.0）。"
       },
       "aliases": [
         "拍照",
@@ -457,7 +464,8 @@
       ],
       "provenance": {
         "file": "mcp_server/capabilities.json",
-        "contract": "mcp_server/server.py"
+        "contract": "mcp_server/server.py",
+        "license": "MIT（本仓库实现）；姿态检测用 MediaPipe Pose Landmarker（Apache-2.0）。"
       },
       "aliases": [
         "报告",
@@ -508,6 +516,7 @@
       "provenance": {
         "file": "mcp_server/capabilities.json",
         "contract": "mcp_server/server.py",
+        "license": "MIT（本仓库实现）；模型权重与调用条款见平台模型清单。",
         "does_not_carry": "不承载角度、距离、对称度等任何运动学读数，也不承载诊断与因果判断；只输出画面里可见现象的自然语言描述。",
         "misuse_consequence": "把描述里的定性形容（有点歪、肩膀不平）当成测量结论写进报告，或据此推算偏离，等于用没有标定与参照的观察替代评估。"
       },
@@ -556,6 +565,7 @@
       "provenance": {
         "file": "mcp_server/capabilities.json",
         "contract": "mcp_server/server.py",
+        "license": "MIT（本仓库实现）；模型权重与调用条款见平台模型清单。",
         "does_not_carry": "不承载次数与节奏的计数结论（计数以 repetition_count 族特征为准），也不承载动作质量评分与帧级证据。",
         "misuse_consequence": "用「大概做了五六次」替代工具给出的重复次数，或把视频描述当帧证据引用，造成报告与读数表互相矛盾。"
       },
@@ -605,6 +615,7 @@
       "provenance": {
         "file": "mcp_server/capabilities.json",
         "contract": "mcp_server/server.py",
+        "license": "MIT（本仓库实现）；模型权重与调用条款见平台模型清单。",
         "does_not_carry": "不承载病史诊断、疼痛量表评分与主诉的医学解释；转写可能有错字与漏词，引用前需与用户确认。",
         "misuse_consequence": "把转写文本当成已确认病史直接写入报告，或从主诉推断病因与预后，越过评估边界。"
       },
@@ -653,7 +664,8 @@
       ],
       "provenance": {
         "file": "mcp_server/capabilities.json",
-        "contract": "mcp_server/server.py"
+        "contract": "mcp_server/server.py",
+        "license": "MIT（本仓库实现）；模型权重与调用条款见平台模型清单。"
       },
       "aliases": [
         "知识库",
@@ -923,7 +935,8 @@
       ],
       "provenance": {
         "file": "mcp_server/fixtures/real_query_criteria.json",
-        "ontology": "ontology/features.ttl"
+        "ontology": "ontology/features.ttl",
+        "license": "MIT（本体与特征定义为本项目实现）；指标定义引自 Capecci et al. 2019，引用不改变许可。"
       },
       "requires": [
         "class.Feature"
@@ -962,7 +975,8 @@
       ],
       "provenance": {
         "file": "mcp_server/fixtures/real_query_criteria.json",
-        "ontology": "ontology/features.ttl"
+        "ontology": "ontology/features.ttl",
+        "license": "MIT（本体与特征定义为本项目实现）；指标定义引自 Capecci et al. 2019，引用不改变许可。"
       },
       "requires": [
         "class.Feature"
@@ -1001,7 +1015,8 @@
       ],
       "provenance": {
         "file": "mcp_server/fixtures/real_query_criteria.json",
-        "ontology": "ontology/features.ttl"
+        "ontology": "ontology/features.ttl",
+        "license": "MIT（本体与特征定义为本项目实现）；指标定义引自 Capecci et al. 2019，引用不改变许可。"
       },
       "requires": [
         "class.Feature"
@@ -1040,7 +1055,8 @@
       ],
       "provenance": {
         "file": "mcp_server/fixtures/real_query_criteria.json",
-        "ontology": "ontology/features.ttl"
+        "ontology": "ontology/features.ttl",
+        "license": "MIT（本体与特征定义为本项目实现）；指标定义引自 Capecci et al. 2019，引用不改变许可。"
       },
       "requires": [
         "class.Feature"
@@ -1080,7 +1096,8 @@
       ],
       "provenance": {
         "file": "mcp_server/fixtures/real_query_criteria.json",
-        "ontology": "ontology/features.ttl"
+        "ontology": "ontology/features.ttl",
+        "license": "MIT（本体与特征定义为本项目实现）；指标定义引自 Capecci et al. 2019，引用不改变许可。"
       },
       "requires": [
         "class.Feature"
@@ -1120,7 +1137,8 @@
       ],
       "provenance": {
         "file": "mcp_server/fixtures/real_query_criteria.json",
-        "ontology": "ontology/features.ttl"
+        "ontology": "ontology/features.ttl",
+        "license": "MIT（本体与特征定义为本项目实现）；指标定义引自 Capecci et al. 2019，引用不改变许可。"
       },
       "requires": [
         "class.Feature"
@@ -1160,7 +1178,8 @@
       ],
       "provenance": {
         "file": "mcp_server/fixtures/real_query_criteria.json",
-        "ontology": "ontology/features.ttl"
+        "ontology": "ontology/features.ttl",
+        "license": "MIT（本体与特征定义为本项目实现）；指标定义引自 Capecci et al. 2019，引用不改变许可。"
       },
       "requires": [
         "class.Feature"
@@ -1200,7 +1219,8 @@
       ],
       "provenance": {
         "file": "mcp_server/fixtures/real_query_criteria.json",
-        "ontology": "ontology/features.ttl"
+        "ontology": "ontology/features.ttl",
+        "license": "MIT（本体与特征定义为本项目实现）；指标定义引自 Capecci et al. 2019，引用不改变许可。"
       },
       "requires": [
         "class.Feature"
@@ -1239,7 +1259,8 @@
       ],
       "provenance": {
         "file": "mcp_server/fixtures/real_query_criteria.json",
-        "ontology": "ontology/features.ttl"
+        "ontology": "ontology/features.ttl",
+        "license": "MIT（本体与特征定义为本项目实现）；指标定义引自 Capecci et al. 2019，引用不改变许可。"
       },
       "requires": [
         "class.Feature"
@@ -1277,7 +1298,8 @@
       ],
       "provenance": {
         "file": "mcp_server/fixtures/real_query_criteria.json",
-        "ontology": "ontology/features.ttl"
+        "ontology": "ontology/features.ttl",
+        "license": "MIT（本体与特征定义为本项目实现）；指标定义引自 Capecci et al. 2019，引用不改变许可。"
       },
       "requires": [
         "class.Feature"
@@ -1315,7 +1337,8 @@
       ],
       "provenance": {
         "file": "mcp_server/fixtures/real_query_criteria.json",
-        "ontology": "ontology/features.ttl"
+        "ontology": "ontology/features.ttl",
+        "license": "MIT（本体与特征定义为本项目实现）；指标定义引自 Capecci et al. 2019，引用不改变许可。"
       },
       "requires": [
         "class.Feature"
@@ -1353,7 +1376,8 @@
       ],
       "provenance": {
         "file": "mcp_server/fixtures/real_query_criteria.json",
-        "ontology": "ontology/features.ttl"
+        "ontology": "ontology/features.ttl",
+        "license": "MIT（本体与特征定义为本项目实现）；指标定义引自 Capecci et al. 2019，引用不改变许可。"
       },
       "requires": [
         "class.Feature"
@@ -1391,7 +1415,8 @@
       ],
       "provenance": {
         "file": "mcp_server/fixtures/real_query_criteria.json",
-        "ontology": "ontology/features.ttl"
+        "ontology": "ontology/features.ttl",
+        "license": "MIT（本体与特征定义为本项目实现）；指标定义引自 Capecci et al. 2019，引用不改变许可。"
       },
       "requires": [
         "class.Feature"
@@ -1429,7 +1454,8 @@
       ],
       "provenance": {
         "file": "mcp_server/fixtures/real_query_criteria.json",
-        "ontology": "ontology/features.ttl"
+        "ontology": "ontology/features.ttl",
+        "license": "MIT（本体与特征定义为本项目实现）；指标定义引自 Capecci et al. 2019，引用不改变许可。"
       },
       "requires": [
         "class.Feature"
@@ -1468,7 +1494,8 @@
       ],
       "provenance": {
         "file": "mcp_server/fixtures/real_query_criteria.json",
-        "ontology": "ontology/features.ttl"
+        "ontology": "ontology/features.ttl",
+        "license": "MIT（本体与特征定义为本项目实现）；指标定义引自 Capecci et al. 2019，引用不改变许可。"
       },
       "requires": [
         "class.Feature"
@@ -1507,7 +1534,8 @@
       ],
       "provenance": {
         "file": "mcp_server/fixtures/real_query_criteria.json",
-        "ontology": "ontology/features.ttl"
+        "ontology": "ontology/features.ttl",
+        "license": "MIT（本体与特征定义为本项目实现）；指标定义引自 Capecci et al. 2019，引用不改变许可。"
       },
       "requires": [
         "class.Feature"
@@ -1546,7 +1574,8 @@
       ],
       "provenance": {
         "file": "mcp_server/fixtures/real_query_criteria.json",
-        "ontology": "ontology/features.ttl"
+        "ontology": "ontology/features.ttl",
+        "license": "MIT（本体与特征定义为本项目实现）；指标定义引自 Capecci et al. 2019，引用不改变许可。"
       },
       "requires": [
         "class.Feature"

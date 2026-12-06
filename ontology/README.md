@@ -101,7 +101,27 @@ kimore:feature_torso_tilt_left_peak
 运行时读它：`mcp_server/ontology_thresholds.py` 用 rdflib 加载 `features.ttl`，`select_reportable()` 过滤但不重排（顺序权威仍在工具侧）。读不到就降级为「全部可报告」并标 `applied=false`，不会整体不可用。
 
 **验证**：`python mcp_server/test_ontology_thresholds.py`（17 条断言）；
-`python mcp_server/selfcheck.py --port 9700`（19 条，含阈值两条）。
+`python mcp_server/selfcheck.py --port 9700`（30 条，含阈值与能力目录断言）。
+
+### 5 个待定阈值的敏感性分析（2026-12-07，供决策，尚未改）
+
+`undefined_pending_review` 有五个：`hand_distance_median`、`hip_distance_median`、`shoulder_distance_median`（相机原始单位）与 `repetition_count_left/right`（走布尔标记）。前三个的现状是「什么都不能当偏离点讲」，这不算错，但也没给出替代口径。
+
+用 67 段回放算了「相对阈值」的可报比例（|差| / 参照中位数），同一份数据支持多种选择，所以**没有自动采纳**：
+
+| 相对阈值 | 手间距 | 髋间距 | 肩间距 |
+|---|---|---|---|
+| 2% | 59/67 (88.1%) | 61/67 (91.0%) | 53/67 (79.1%) |
+| 3% | 52/67 (77.6%) | 53/67 (79.1%) | 48/67 (71.6%) |
+| 5% | 46/67 (68.7%) | 46/67 (68.7%) | 41/67 (61.2%) |
+| 10% | 32/67 (47.8%) | 27/67 (40.3%) | 17/67 (25.4%) |
+| 15% | 19/67 (28.4%) | 12/67 (17.9%) | 7/67 (10.4%) |
+
+中位数差距明显（手间距 9.7%、髋 7.7%、肩 6.2%），**统一百分比等于给三族不同的严格程度**，所以这不是一个纯工程选择。
+
+建议（待治疗师确认）：三族统一取 **5%**（每族约六到七成录制会带一项距离偏离），写成
+`minReportableDifference 0.05` + `thresholdBasis "相对阈值（工程口径，按参照中位数比例；非物理长度，非临床阈值）"`。
+定了之后改 `features.ttl` 三行、重跑 `test_ontology_thresholds.py` 与 `selfcheck.py`，并做一轮 67 例回归——它会改变「哪三项可报」，属于会动分数的改动。
 
 ## 扩展到 Es3–Es5 的三步
 
