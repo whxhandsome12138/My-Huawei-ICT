@@ -544,6 +544,33 @@ reportable(f) = |diff_f| >= MRD_abs[unit(f)]  AND  |diff_f| >= k * IQR_f
 
 验收：`docs/EVALUATION.md` 5.8 节——v54 两轮 2.9672 / 2.9836、满分 62 / 64；文本级统计里居家「差不多」从 30 条降到 7–10 条；合计分数与 v48 差 +0.0067，小于同正文重复测量的噪声带 0.0239，故按等价处理，选 v54 的依据是那两条无依据推断已被文本证据堵住。
 
+### C1　进化闭环：改动门禁、日志与回滚点　【P0-4，2026-12-06 已落地】
+
+改动分九个作用域（`reference` → `context_profile` → `thresholds` → `skill` → `prompt` → `eval_label` → `capabilities` → `ontology` → `deploy`），
+风险越高越靠近系统提示词。每次改动走同一条链：
+
+```bash
+python tools/evolution_log.py snapshot --scope prompt --target agent/system-prompt.md \
+    --note "v72：改什么" --files agent/system-prompt.md --version 71   # 改前建回滚点
+# 改文件 / 改 MCP（重启 9700）/ 上传技能
+# 影子 5–10 例：只比 17 行读数表数字、偏离项集合、结论方向，不跑 LLM Judge
+python tools/platform_eval_run.py --version 72 --limit 67 --out eval/platform_eval_v72.json ...  # 全量
+python tools/evolution_log.py verdict EV-0016 --verdict retain --reason "..." \
+    --evidence sum_before=2.6769 sum_after=2.7169
+```
+
+裁决口径：三项和相对噪声带 **0.0239** 判断（`> +0.0239` retain、`< −0.0239` rollback、带内看 p10 与事实最低分）；
+评测本身坏了（判分器 `invalid JSON` / `Model is unavailable`）记 `inconclusive`，不进证据链。
+
+- 日志：`evolution/evolution_log.jsonl`（15 条：v54→v71 历史 + 自测 + v71 基线快照；`retain/rollback/inconclusive = 13/1/1`）
+- 快照：`evolution/snapshots/EV-0015/`（31 文件 / 197 KB，当前线上 v71）
+- CI 闸门：`python tools/evolution_log.py --check`（schema、id 递增、快照哈希、`rollback` 必须带 `rollback_to`）
+- 方法文档：[`docs/EVOLUTION.md`](EVOLUTION.md)；命令速查：[`evolution/README.md`](../evolution/README.md)
+
+**已证明有效的一次**：v68 采纳平台建议后 2.6888→2.5769，日志里的 `rollback` + `rollback_to=v67` 让线上回到已知最好口径（v69 与 v67 提示词逐字节相同）。
+
+**尚未做**：影子评测脚本化（目前靠人看数字）、疗愈师采纳/驳回回写、67 例并行加速。
+
 ## 四、分工与边界
 
 | 项 | 归属 | 说明 |
@@ -599,6 +626,7 @@ reportable(f) = |diff_f| >= MRD_abs[unit(f)]  AND  |diff_f| >= k * IQR_f
 | **P2（可与 P1 并行）** | B1 采集闭环 + B2 自适应采样 | ④ 的交互分，且演示时最直观 |
 | **P2'（半天，最划算）** | **B6 开场白与示例问题** | 只写文案、不碰代码，却是 ④ 第一眼能看到的东西；但示例 #4/#5/#6 依赖 A5/B1，先填前 3 条 |
 | **P3（有余力）** | B5 子智能体拆分 + B3 设备自适应 + B4 契约细化 | B5 决定 ① 能不能拿满；B3/B4 是加分项，不影响主线 |
+| **已落地（2026-12-06）** | C1 进化闭环（日志 + 回滚点 + CI 闸门）、P0-1 能力目录、P0-2 资产质量卡、P0-3 疗愈师环境画像 | 对应评分项③「算法创新性」与①「可沉淀」；v68 的回退是「可进化不只是能改，还能证明改错了」 |
 
 > 建议 P0 做完先跑一次 67 段回放，把 §5 的 #1–#5 数字发给 C，C 据此更新 `docs/EVALUATION.md` 与配图 `F07_进化影响面`。
 

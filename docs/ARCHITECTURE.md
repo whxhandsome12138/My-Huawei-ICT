@@ -99,6 +99,12 @@ python tools/validate_ontology.py            # good 应 conforms=True，bad 应 
 修正条目是结构化的（原结论 / 治疗师判断 / 数据侧核对 / 建议本体变更 / 影响面 / 下一步），
 所以它可以被 diff、被评审、被回滚——**这是「可进化」和「凭感觉改提示词」的区别**。
 
+这五步现在有工具兜底：改动前 `python tools/evolution_log.py snapshot` 建回滚点，改完把裁决
+（`retain` / `rollback` / `inconclusive`）与证据写进 `evolution/evolution_log.jsonl`。
+v68 是一次公开记录的负结果——平台 `prompt/optimize/from_debug` 的两条建议听着都对，
+全量 67 例净降 0.1119（4.7 倍噪声带），因此回退到 v67 并记 `rollback`。
+两段门（影子 5–10 例 → 全量 67 例）、噪声带 0.0239 与回滚步骤见 [`docs/EVOLUTION.md`](EVOLUTION.md)。
+
 ### ⑤ 采集质检与多模态（`capture_mcp/`）
 
 居家用户手上没有 Kinect 记录，只有手机拍的视频和照片。这一层回答的是

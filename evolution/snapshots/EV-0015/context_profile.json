@@ -1,0 +1,48 @@
+{
+  "profile_version": "1.0",
+  "updated_at": "2026-12-06",
+  "updated_by": "机构管理员（示例画像，请按下表替换为本机构实情）",
+  "institution": {
+    "name": "社区卫生服务中心 · 康复科",
+    "type": "社区康复站",
+    "region": "华东",
+    "note": "无独立影像与三维动作捕捉设备，全部靠手机拍摄 + 云端评估"
+  },
+  "devices": {
+    "capture": ["手机（后置）", "平板"],
+    "mount": "靠墙三脚架或让家属手持，固定高度约 1.2 m",
+    "constraints": ["室内光线一般", "拍摄空间 3 m × 2 m", "无标定物"]
+  },
+  "population": {
+    "primary": ["慢性非特异性腰痛", "腰椎术后恢复期（已过急性期）"],
+    "age_range": "45-70",
+    "excluded": ["急性外伤", "骨折未愈", "严重心肺疾病不能完成侧弯动作"]
+  },
+  "cadence": {
+    "assess_interval_days": 14,
+    "followup_weeks": 4,
+    "note": "两周一次复评，四周一次阶段小结；同一动作、同一机位、同一光线"
+  },
+  "tone": {
+    "audience": "患者与家属",
+    "formality": "口语、短句、不用术语堆砌",
+    "taboo_phrases": ["治愈", "根治", "包好", "保证恢复", "疗效"],
+    "preferred_phrases": ["这次读数", "跟上次比", "可以这样做", "建议找康复师面诊"]
+  },
+  "compliance": {
+    "no_diagnosis": true,
+    "no_treatment_plan": true,
+    "red_flags": [
+      "下肢麻木、无力或大小便功能改变",
+      "夜间痛醒或静息痛加重",
+      "外伤后剧痛、无法负重",
+      "发热伴腰背痛"
+    ],
+    "red_flag_action": "直接建议尽快就医，不给自我康复建议，也不做动作评估"
+  },
+  "knobs": {
+    "report_audience_default": "layperson",
+    "show_raw_table": true,
+    "max_deviations_in_summary": 3
+  }
+}

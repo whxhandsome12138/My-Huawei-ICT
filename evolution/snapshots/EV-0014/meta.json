@@ -1,0 +1,15 @@
+{
+  "id": "EV-0014",
+  "ts": "2026-12-06T23:07:40+08:00",
+  "scope": "prompt",
+  "target": "agent/system-prompt.md",
+  "note": "端到端自测：snapshot→restore",
+  "version_no": 71,
+  "files": [
+    {
+      "path": "agent/system-prompt.md",
+      "sha256": "1dfb880d8af1da0013b80f60f4c7d942f853b79fd35071c1a78aebc5f1776e9e",
+      "bytes": 22347
+    }
+  ]
+}

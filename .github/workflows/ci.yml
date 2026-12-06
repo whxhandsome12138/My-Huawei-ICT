@@ -57,3 +57,5 @@ jobs:
         run: python tools/gen_capabilities.py --check
       - name: Asset quality cards regenerate
         run: python tools/asset_quality_card.py --check
+      - name: Evolution log is valid
+        run: python tools/evolution_log.py --check
