@@ -29,7 +29,7 @@ jobs:
             sleep 1
           done
           cat server.log || true
-      - name: Run 29-point selfcheck
+      - name: Run 30-point selfcheck
         working-directory: mcp_server
         run: python selfcheck.py --port 9100
 

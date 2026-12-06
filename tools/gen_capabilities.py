@@ -228,6 +228,23 @@ TOOLS = [
 ]
 
 # 技能 -> 使用哪些工具（从 SKILL.md 的 allowed-tools 解析，这里只补语义标签）
+# 能力边界注解：不承载什么、被误用会出什么错。与本体类的 kimore:doesNotCarry /
+# kimore:misuseConsequence 同构，供 search_capabilities / inspect_capability 与质量卡读取。
+BOUNDARIES = {
+    "tool.analyze_image": {
+        "does_not_carry": "不承载角度、距离、对称度等任何运动学读数，也不承载诊断与因果判断；只输出画面里可见现象的自然语言描述。",
+        "misuse_consequence": "把描述里的定性形容（有点歪、肩膀不平）当成测量结论写进报告，或据此推算偏离，等于用没有标定与参照的观察替代评估。",
+    },
+    "tool.analyze_video": {
+        "does_not_carry": "不承载次数与节奏的计数结论（计数以 repetition_count 族特征为准），也不承载动作质量评分与帧级证据。",
+        "misuse_consequence": "用「大概做了五六次」替代工具给出的重复次数，或把视频描述当帧证据引用，造成报告与读数表互相矛盾。",
+    },
+    "tool.analyze_audio": {
+        "does_not_carry": "不承载病史诊断、疼痛量表评分与主诉的医学解释；转写可能有错字与漏词，引用前需与用户确认。",
+        "misuse_consequence": "把转写文本当成已确认病史直接写入报告，或从主诉推断病因与预后，越过评估边界。",
+    },
+}
+
 TOOL_TAGS_EXTRA = {
     "tool.assess_exercise": {"provides": ["kinematics_17", "quality_gate", "reference_distribution"], "requires": ["feature_set.Es2"]},
     "tool.query_criteria": {"provides": ["criteria_1_1", "threshold_table"], "requires": ["ontology.feature_set.Es2"]},
@@ -237,9 +254,9 @@ TOOL_TAGS_EXTRA = {
     "tool.check_video_capture": {"provides": ["capture_quality"], "requires": []},
     "tool.check_image_posture": {"provides": ["capture_quality", "posture_2d"], "requires": []},
     "tool.list_samples": {"provides": ["sample_ids"], "requires": []},
-    "tool.analyze_image": {"provides": ["visual_observation"], "requires": []},
-    "tool.analyze_video": {"provides": ["motion_observation"], "requires": []},
-    "tool.analyze_audio": {"provides": ["voice_narrative"], "requires": []},
+    "tool.analyze_image": {"provides": ["visual_observation", "class.Evidence"], "requires": []},
+    "tool.analyze_video": {"provides": ["motion_observation", "class.Evidence"], "requires": []},
+    "tool.analyze_audio": {"provides": ["voice_narrative", "class.Evidence"], "requires": []},
     "tool.knowledge_base_search": {"provides": ["kb_evidence"], "requires": []},
 }
 
@@ -456,6 +473,7 @@ def build() -> dict:
             "provenance": {
                 "file": "mcp_server/capabilities.json",
                 "contract": "deliver/handoff/.../contracts/tool_schemas_frozen.json" if t["server"] == "kimore_eval" else "mcp_server/server.py",
+                **BOUNDARIES.get(t["id"], {}),
             },
         }
         tools.append(entry)
@@ -506,6 +524,9 @@ def build() -> dict:
     edges.append({"from": "skill.S5_override", "to": "skill.S2_assess_explain", "relation": "refines"})
     edges.append({"from": "skill.S6_capture_check", "to": "tool.check_video_capture", "relation": "uses_tool"})
     edges.append({"from": "tool.dual_report", "to": "tool.check_video_capture", "relation": "depends_on"})
+    # 多模态工具的观察结果是报告里的证据条目，故锚定到 Evidence 类
+    for tid in ("tool.analyze_image", "tool.analyze_video", "tool.analyze_audio"):
+        edges.append({"from": tid, "to": "class.Evidence", "relation": "produces_evidence"})
 
     counts = {}
     for c in caps:

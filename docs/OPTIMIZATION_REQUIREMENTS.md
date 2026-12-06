@@ -302,7 +302,7 @@ reportable(f) = |diff_f| >= MRD_abs[unit(f)]  AND  |diff_f| >= k * IQR_f
 | 1005 个 \|Δ\| 中 < 1.0° 的 | 318（中位数 2.956°，10% 分位 0.019°） |
 
 **验收**：`python mcp_server/test_ontology_thresholds.py` → 17/17；
-`python mcp_server/selfcheck.py --port 9700` → **29/29**（新增「阈值来自本体（12 定 / 5 待定）」与「被抑制项单独列出、不混进 deviations」两条）；
+`python mcp_server/selfcheck.py --port 9700` → **30/30**（新增「阈值来自本体（12 定 / 5 待定）」与「被抑制项单独列出、不混进 deviations」两条）；
 `python tools/validate_ontology.py` → `good conforms=True  bad conforms=False  bad violations=13`。
 
 一句话口径：**改本体里一个数，工具讲什么就变了；Python 代码不用动。**

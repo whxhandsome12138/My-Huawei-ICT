@@ -398,6 +398,23 @@ async def run(port: int, out_dir: str, host: str = "127.0.0.1") -> int:
 
             await ck.check("D 能力目录", "12 个本体类都带不承载/误用后果注解", t_class_boundary)
 
+            async def t_multimodal_boundary() -> tuple[bool, str]:
+                """多模态工具（analyze_image / analyze_video / analyze_audio）只做描述、不产读数，
+                边界必须写在目录里，否则模型会拿定性形容当测量结论。"""
+                ids = ["tool.analyze_image", "tool.analyze_video", "tool.analyze_audio"]
+                missing = []
+                for cid in ids:
+                    env = await call("inspect_capability", {"capability_id": cid})
+                    cap = ((env.get("data") or {}).get("capability")) or {}
+                    prov = cap.get("provenance") or {}
+                    if not prov.get("does_not_carry") or not prov.get("misuse_consequence"):
+                        missing.append(cid)
+                    elif "class.Evidence" not in (cap.get("provides") or []):
+                        missing.append(cid + "(未锚定 Evidence)")
+                return not missing, f"3 个多模态工具齐全={not missing} 缺={missing}"
+
+            await ck.check("D 能力目录", "多模态工具带不承载/误用后果注解并锚定 Evidence", t_multimodal_boundary)
+
     passed = sum(1 for r in ck.rows if r["ok"])
     total = len(ck.rows)
     print(f"\n===== {passed}/{total} PASS =====")
