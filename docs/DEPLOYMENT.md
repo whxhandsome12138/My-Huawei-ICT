@@ -272,3 +272,41 @@ Invoke-RestMethod -Method Get -Uri "http://127.0.0.1:3300/api/tool/scan_tool" -H
 
 - 仓库：https://github.com/whxhandsome12138/My-Huawei-ICT
 - 发布：`v1.3.1`（源码 + 智能体配置包 + SHA256）；数据集 `data-v1.0`
+
+## 11. 语音输入（STT）：模型、转发与验收
+
+### 11.1 配了什么
+
+| 项 | 值 |
+|---|---|
+| 模型 | `Qwen3-ASR 实时语音识别`，`model_name = qwen3-asr-flash-realtime`，`model_factory = DashScope-STT` |
+| 槽位 | `STT_ID = 14`（`/api/model/create` 创建后由 `backfill_defaults` 写入） |
+| 凭据 | DashScope API Key（`sk-ws-…`），只存在模型记录里，不写进仓库 |
+
+创建脚本：`repo/tools/add_asr_model.py`（`--provider dashscope`、`--apply`；凭据走环境变量 `DASHSCOPE_API_KEY`）。
+平台接口的三个坑：`/model/healthcheck`、`/model/delete` 的参数走 **query 串**；`/model/backfill_defaults` 要 body `{"display_names": [...]}`；**换型号要先删旧模型再 backfill**，否则 `STT_ID` 仍指旧记录。
+
+### 11.2 为什么要本机 9710 转发
+
+Nexent 后端（guest `192.168.138.128`）到 `dashscope.aliyuncs.com` 的 **wss 出站不通**（同一 key 的 HTTPS 健康检查是通的），表现为语音页一直失败。做法是在宿主机跑一个只做转发的 WebSocket 服务：
+
+```
+python F:\deepseek-harness\华为ICT\repo\deploy\windows\ws_relay.py      # 监听 0.0.0.0:9710
+```
+
+然后把 STT 模型的 `base_url` 改成 `ws://192.168.138.1:9710/api-ws/v1/realtime`（`POST /api/model/update?display_name=…`）。看门狗已经带 `RelayPort`，重启后会自动拉起 `launch_relay.bat`。
+
+### 11.3 验收（`repo/tools/stt_smoke.py`）
+
+```
+set DASHSCOPE_API_KEY=...        # 或直接用模型记录里的 key
+python repo\tools\stt_smoke.py 某段.wav
+```
+
+判据：日志里先出现 `{"status":"ready"}`，再出现 `{"vad":"started"}` 与逐字 `text`，最后一条 `is_final=true`。实测 4 秒中文「第七号受试者左侧躯干倾角偏大。」逐字正确。
+
+**关键实现细节**：每帧必须发 **8192 字节**（等于前端 `ScriptProcessor(4096,1,1)` 的 16 kHz / 16 bit 样本量）。发 640 字节小帧时只会转写出前几个字，看起来像「识别不完整」，其实是后端 VAD/提交节奏不匹配。
+
+### 11.4 已知缺陷：`/voice/connectivity` 恒 503
+
+`POST /api/voice/connectivity {"model_type":"stt"}` 在本版本恒返回 `503 STT service connection failed`，与模型、key、网络无关：该预检在连上游时**没有带 `?model=` 查询参数**，DashScope 直接 `1009 Required parameter "model" missing`。它只影响页面上的「连接检查」提示；真实链路 `/voice/stt/ws` 可用（见 11.3）。

@@ -15,7 +15,8 @@ param(
     [int]$MediaPort = 9703,
     [int]$ForwardPort = 3300,
     [string]$ForwardTarget = '192.168.138.128:3000',
-    [int]$Forward6Port = 3301
+    [int]$Forward6Port = 3301,
+    [int]$RelayPort = 9710
 )
 
 $ErrorActionPreference = 'Continue'
@@ -120,7 +121,7 @@ if ($SkipVm) {
 # ---------- 3. MCP + 采集质检 + 媒体服务 + 3300 转发 ----------
 Log '[3/4] 检查 MCP / 采集质检 / 媒体服务 / 转发…'
 & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $WinDir 'watchdog.ps1') `
-    -McpPort $McpPort -CapturePort $CapturePort -MediaPort $MediaPort -ForwardPort $ForwardPort -Forward6Port $Forward6Port | Out-Null
+    -McpPort $McpPort -CapturePort $CapturePort -MediaPort $MediaPort -ForwardPort $ForwardPort -Forward6Port $Forward6Port -RelayPort $RelayPort | Out-Null
 Start-Sleep -Seconds 3
 $mcpOk  = Test-Port '127.0.0.1' $McpPort
 $capOk  = Test-Port '127.0.0.1' $CapturePort

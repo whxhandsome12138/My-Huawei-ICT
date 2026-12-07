@@ -1,4 +1,4 @@
-# Keep the MCP server, the capture-quality MCP server, the media server and the
+﻿# Keep the MCP server, the capture-quality MCP server, the media server and the
 # 3300 forwarder alive.
 # Registered by install_watchdog.ps1.
 # ASCII only on purpose (PowerShell 5.1 + BOM-less UTF-8 = parse errors).
@@ -22,6 +22,7 @@ param(
     [int]$MediaPort = 9703,
     [int]$ForwardPort = 3300,
     [string]$ForwardTarget = '192.168.138.128:3000',
+    [int]$RelayPort = 9710,
     [int]$Forward6Port = 3301
 )
 
@@ -127,3 +128,4 @@ Ensure $ForwardPort (Join-Path $Here 'launch_forward.bat') 'forward' "--listen-p
 # same IPv4 /15 while the same IPv6 /64 still routes - this is the path a
 # teammate on another machine actually uses.
 Ensure $Forward6Port (Join-Path $Here 'launch_forward.bat') 'forward6' "--listen-host :: --listen-port $Forward6Port" "--listen-host :: --listen-port $Forward6Port --target $ForwardTarget" 
+Ensure $RelayPort (Join-Path $Here 'launch_relay.bat') 'relay' "ws_relay.py" ""
