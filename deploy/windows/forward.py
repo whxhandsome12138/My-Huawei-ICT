@@ -111,6 +111,12 @@ class Server(socketserver.ThreadingTCPServer):
     daemon_threads = True
 
 
+class Server6(Server):
+    """IPv6 监听（校园网 / 同一 /64 内直连，比走 IPv4 的 NAT 段更可靠）。"""
+
+    address_family = socket.AF_INET6
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--listen-host", default="0.0.0.0")
@@ -129,7 +135,8 @@ def main() -> None:
         log("目标未就绪，先把它启动起来再跑本脚本。")
         sys.exit(1)
 
-    with Server((args.listen_host, args.listen_port), Proxy) as srv:
+    srv_cls = Server6 if ":" in args.listen_host else Server
+    with srv_cls((args.listen_host, args.listen_port), Proxy) as srv:
         srv.target = target  # type: ignore[attr-defined]
         print()
         print("  转发已启动")
@@ -138,6 +145,9 @@ def main() -> None:
         print(f"  本机：  http://127.0.0.1:{args.listen_port}/")
         for ip in lan_ips():
             print(f"  对外：  http://{ip}:{args.listen_port}/")
+        if ":" in args.listen_host:
+            print(f"  对外(IPv6)： http://[你的IPv6]:{args.listen_port}/"
+                  "   （本机地址见 ipconfig / Get-NetIPAddress）")
         print("  " + "-" * 50)
         print("  Ctrl+C 停止。别把管理员账号发给外部人员。")
         print()

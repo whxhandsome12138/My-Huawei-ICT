@@ -265,9 +265,42 @@ async def run(port: int, out_dir: str, host: str = "127.0.0.1") -> int:
 
             await ck.check("B 工具", "相对阈值按 |Δ|/参照 判定（5% 挡下 / 30% 留下）", t_relative_threshold)
 
+            async def t_family_quota() -> tuple[bool, str]:
+                # 按族配额选点：长度族在 criteria 顺序里排在角度族之后，没有配额时永远进不了前 3。
+                # Es2-099f0f68b24e82697bc2 的手间距相对差 23.8%（> 18%），启用配额后必须出现在偏离项里。
+                env = await call("assess_exercise", {"sample_id": "Es2-099f0f68b24e82697bc2"})
+                d = env["data"]
+                fids = [x["feature_id"] for x in (d.get("deviations") or [])]
+                rule = d.get("deviation_rule") or {}
+                fams = {("length" if f.startswith(("hand_distance", "shoulder_distance", "hip_distance")) else "angle")
+                        for f in fids}
+                ok = (
+                    len(fids) == 3
+                    and "hand_distance_median" in fids
+                    and fams == {"angle", "length"}
+                    and str(rule.get("selection") or "").startswith("family_quota")
+                    and sum(1 for f in fids if f.startswith(("hand_distance", "shoulder_distance", "hip_distance"))) == 1
+                )
+                return ok, f"devs={fids} selection={rule.get('selection')}"
+
+            await ck.check("B 工具", "按族配额选点（角度 2 + 长度 1，长度族不再被顺序挤掉）", t_family_quota)
+
+            async def t_explain_length_family() -> tuple[bool, str]:
+                # 长度族进入偏离项之后，explain_deviation 必须能给它的证据（此前一律回「证据里没有该特征」）。
+                env = await call("explain_deviation",
+                                 {"sample_id": "Es2-099f0f68b24e82697bc2", "feature_id": "hand_distance_median"})
+                d = env["data"]
+                ev = d.get("evidence") or []
+                ok = bool(ev) and any(x.get("feature_id") == "hand_distance_median" for x in ev)
+                return ok, f"evidence={len(ev)}"
+
+            await ck.check("B 工具", "长度族偏离可被 explain_deviation 解释（不再一律「证据里没有」）",
+                           t_explain_length_family)
+
             async def t_threshold_filtering() -> tuple[bool, str]:
                 # c-0001 的原始场景：左侧峰值 +0.027°、左侧活动范围 +0.239° 差值太小，
                 # 1.0° 阈值下不该再出现在 deviations 里；同时评估响应不吐被抑制项明细。
+                # rule 里允许出现 selection（族配额口径），但阈值数值与被抑制项明细仍不许出现。
                 env = await call("assess_exercise", {"sample_id": FULL})
                 d = env["data"]
                 fids = [x["feature_id"] for x in (d.get("deviations") or [])]
@@ -275,7 +308,7 @@ async def run(port: int, out_dir: str, host: str = "127.0.0.1") -> int:
                 ok = (
                     "torso_tilt_left_peak" not in fids
                     and "torso_tilt_left_range" not in fids
-                    and set(rule) == {"applied", "criteria_version", "source"}
+                    and set(rule) == {"applied", "criteria_version", "source", "selection"}
                     and "suppressed_below_threshold" not in d
                     and len(fids) == 3
                 )

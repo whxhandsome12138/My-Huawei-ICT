@@ -43,6 +43,12 @@ try:  # 以包方式导入（mcp run / 测试）
 except ImportError:  # 以脚本方式启动（python server.py）
     import ontology_thresholds as ot
 
+
+try:  # 选点策略与 server 共用一份实现，离线脚本（platform_eval_run.py）也 import 它
+    from .selection import LENGTH_FAMILY, describe_quota, deviation_family, family_quota, select_deviations  # noqa: F401
+except ImportError:  # 以脚本方式启动（launch_mcp.bat 就是 python server.py）
+    from selection import LENGTH_FAMILY, describe_quota, deviation_family, family_quota, select_deviations  # noqa: F401
+
 SAMPLE_RE = re.compile(r"^Es[1-5]-[0-9a-f]{20}$")
 EXERCISE_RE = re.compile(r"^Es[0-9]+$")
 
@@ -167,6 +173,8 @@ def _digest(text: str) -> str:
     return hashlib.sha1(text.encode("utf-8")).hexdigest()[:16]
 
 
+
+
 def bulk_assess(row: dict, mode: str = "kinematics") -> dict:
     env = serve(
         "real_assess_success.json",
@@ -256,7 +264,7 @@ def bulk_assess(row: dict, mode: str = "kinematics") -> dict:
     limit = row.get("deviations_returned_by_tool") or 3
     # 阈值来自本体（ontology/features.ttl 的 kimore:minReportableDifference），
     # 顺序仍是工具口径（criteria 顺序）——阈值只决定「够不够格讲」，不重排。
-    kept, suppressed = ot.select_reportable(raw_devs, limit=limit)
+    kept, suppressed = select_deviations(raw_devs, limit=limit)
     threshold_table = ot.load()
     deviations = []
     for dev in kept:
@@ -284,6 +292,8 @@ def bulk_assess(row: dict, mode: str = "kinematics") -> dict:
         "applied": threshold_table.applied,
         "criteria_version": threshold_table.criteria_version,
         "source": threshold_table.source,
+        # 选点口径：族配额生效时说明「每组最多几项」，避免模型以为偏离项一定是同一类特征
+        "selection": describe_quota(),
     }
 
     prov = env.setdefault("provenance", {})
@@ -319,7 +329,9 @@ def bulk_explain(row: dict, feature_id: str | None = None) -> dict:
         key=lambda dev: order.get(dev.get("feature_id"), 10 ** 6),
     )
     limit = row.get("deviations_returned_by_tool") or 3
-    kept, suppressed = ot.select_reportable(raw_devs, limit=limit)
+    # 与 assess_exercise 同一套选点（含族配额），否则会出现「报告里有手间距偏离、
+    # explain 却说证据里没有」的自相矛盾。
+    kept, suppressed = select_deviations(raw_devs, limit=limit)
     threshold_table = ot.load()
     evidence = []
     for dev in kept:
@@ -357,6 +369,7 @@ def bulk_explain(row: dict, feature_id: str | None = None) -> dict:
         "applied": threshold_table.applied,
         "criteria_version": threshold_table.criteria_version,
         "source": threshold_table.source,
+        "selection": describe_quota(),
     }
     env.setdefault("warnings", []).append(
         "【回放模式】本响应回放自 B 内核对该 sample_id 的真实输出（ground_truth_67 的对应行）。"

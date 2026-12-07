@@ -93,8 +93,67 @@ def fetch_cases(api: Api, eval_id: int) -> list[dict]:
     return cases
 
 
+KEEP_RECENT_SETS = 3
+
+
+def _referenced_set_ids() -> set[int]:
+    """仓库里 eval/*.json 引用到的集合 id —— 删集合时不能碰这些。"""
+    keep: set[int] = set()
+    for f in (ROOT / "eval").glob("*.json"):
+        try:
+            j = json.loads(f.read_text(encoding="utf-8"))
+        except Exception:
+            continue
+        if not isinstance(j, dict):
+            continue
+        for k in ("evaluation_set_id", "evaluation_set_ids"):
+            v = j.get(k)
+            items = v if isinstance(v, list) else [v]
+            for it in items:
+                if isinstance(it, dict):
+                    it = it.get("set_id")
+                if str(it).isdigit():
+                    keep.add(int(it))
+    return keep
+
+
+def cleanup_sets(api: Api) -> int:
+    """配额满时清理「最老且未被 eval/*.json 引用」的集合，返回删掉的数量。"""
+    st, body = safe_call(api, "GET", "/api/evaluation-sets?limit=200")
+    sets = body if isinstance(body, list) else ((body or {}).get("data") or [])
+    if not isinstance(sets, list) or not sets:
+        return 0
+    ordered = sorted(sets, key=lambda s: s.get("evaluation_set_id") or 0)
+    keep = _referenced_set_ids() | {s.get("evaluation_set_id") for s in ordered[-KEEP_RECENT_SETS:]}
+    deleted = 0
+    for s in ordered:
+        sid = s.get("evaluation_set_id")
+        if not sid or sid in keep:
+            continue
+        st, _ = safe_call(api, "DELETE", f"/api/evaluation-sets/{sid}")
+        if st in (200, 204):
+            deleted += 1
+        if len(ordered) - deleted <= 45:
+            break
+    print(f"      [quota] 清理旧集合 {deleted} 个（保留引用中 + 最近 {KEEP_RECENT_SETS} 个）", flush=True)
+    return deleted
+
+
+def safe_call(api: Api, method: str, path: str, body=None):
+    """token 只有 2 小时；401 就重新登录一次再重试（否则轮询会把 401 当成「还没进度」一直空转）。"""
+    st, payload = api.call(method, path, body)
+    if st == 401:
+        print("      [auth] token 过期，重新登录", flush=True)
+        api.signin()
+        st, payload = api.call(method, path, body)
+    return st, payload
+
+
 def create_set(api: Api, name: str, rows: list[dict]) -> int:
-    st, body = api.call("POST", "/api/evaluation-sets", {"name": name, "description": f"分片评测（{len(rows)} 段）"})
+    st, body = safe_call(api, "POST", "/api/evaluation-sets", {"name": name, "description": f"分片评测（{len(rows)} 段）"})
+    if st == 429 or "limit reached" in str(body):
+        cleanup_sets(api)
+        st, body = safe_call(api, "POST", "/api/evaluation-sets", {"name": name, "description": f"分片评测（{len(rows)} 段）"})
     data = (body or {}).get("data") or {}
     set_id = data.get("evaluation_set_id") or data.get("id")
     if not set_id:
@@ -102,7 +161,7 @@ def create_set(api: Api, name: str, rows: list[dict]) -> int:
     ok = 0
     for row in rows:
         case = {"inputs": {"query": f"评估样本 {row['sample_id']}"}, "label": {"answer": expected_answer(row)}}
-        st, body = api.call("POST", f"/api/evaluation-sets/{set_id}/cases", case)
+        st, body = safe_call(api, "POST", f"/api/evaluation-sets/{set_id}/cases", case)
         if st in (200, 201):
             ok += 1
     if ok != len(rows):
@@ -120,7 +179,8 @@ def run_wave(api: Api, rows: list[dict], k: int, evaluator_ids: list[int], args,
 
     eval_ids = []
     for i, (set_id, part) in enumerate(zip(set_ids, shards)):
-        st, body = api.call(
+        st, body = safe_call(
+            api,
             "POST",
             "/api/agent-evaluations",
             {
@@ -142,7 +202,7 @@ def run_wave(api: Api, rows: list[dict], k: int, evaluator_ids: list[int], args,
     while True:
         states = []
         for eid in eval_ids:
-            st, body = api.call("GET", f"/api/agent-evaluations/{eid}")
+            st, body = safe_call(api, "GET", f"/api/agent-evaluations/{eid}")
             d = (body or {}).get("data") or {}
             states.append((d.get("status"), d.get("progress_done") or 0, d.get("progress_total") or 0))
         done = sum(s[1] for s in states)

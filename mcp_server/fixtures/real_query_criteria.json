@@ -272,7 +272,7 @@
     "reference_distribution": {
       "aggregation": "per_subject_median_then_cross_subject_distribution",
       "description_zh": "先对同一受试者的多段录制取中位数（避免重复录制加权），再在这些受试者之间取分布；响应里的参照中位数就是这组数值的中位数。",
-      "pool": "数据集内 72 名受试者 / 76 段录制（含重复录制，按受试者聚合）",
+      "pool": "数据集内 72 名受试者 / 76 段录制（含重复录制，按受试者聚合）；本次评估的参照池要排除受试者本人，因此人数以 assess_exercise 返回的 reference.n_subjects 为准",
       "scope_note": "数据集内相对描述，不是临床常模；同一受试者的其他录制不计入其自身的参照池。",
       "source": "B 侧交付文档 data_notes.md 第 5 条（有重复录制，按受试者聚合时统一取中位）"
     }

@@ -10,7 +10,7 @@
 
 ```powershell
 python -m mcp_server.server --port 9700        # 启动
-python -m mcp_server.selfcheck --port 9700     # 自测：30 项断言（A 发现 / B 工具 / C 失败 / D 能力目录）
+python -m mcp_server.selfcheck --port 9700     # 自测：33 项断言（A 发现 / B 工具 / C 失败 / D 能力目录）
 python tools/gen_capabilities.py               # 重新生成 capabilities.json 与 docs/capability-graph.md
 ```
 
@@ -42,6 +42,17 @@ python tools/gen_capabilities.py               # 重新生成 capabilities.json 
 | `skills/S*/SKILL.md` + `references/*.md` | 6 个技能、11 份参考文档 |
 
 目录规模：12 个工具 / 6 个技能 / 17 个特征 / 12 个类，94 条边（技能→工具、特征→类、工具→特征）。关系图见 `docs/capability-graph.md`（Mermaid，自动生成）。
+
+## 偏离点按族配额选取
+
+实现在 `selection.py`（纯标准库，不依赖 FastMCP），`server.py` 与离线脚本
+`tools/platform_eval_run.py` 都 import 它——参考答案必须跟工具用同一套选点规则。
+
+`select_deviations()` 先用 `ontology_thresholds.select_reportable()` 过滤到达标项，再按族配额取：
+角度族最多 2 项、长度族最多 1 项（`LYF_FAMILY_QUOTA=angle:2,length:1`，设 `off` 关闭），
+超额项按 criteria 顺序回填剩余槽位。响应里 `deviation_rule.selection` 写明实际生效口径
+（`family_quota:angle<=2,length<=1` 或 `criteria_order`）。长度族用相对幅度阈值
+（手 18% / 髋 14.5% / 肩 13%），单位是相机原始长度单位，不是度。
 
 ## 阈值接入运行时
 

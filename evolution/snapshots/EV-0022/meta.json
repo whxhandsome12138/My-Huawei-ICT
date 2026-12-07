@@ -1,0 +1,25 @@
+{
+  "id": "EV-0022",
+  "ts": "2026-12-07T07:47:36+08:00",
+  "scope": "mcp_tool",
+  "target": "mcp_server/server.py + agent/system-prompt.md",
+  "note": "v75 前回滚点（按族配额选点：角度 2 + 长度 1）",
+  "version_no": 74,
+  "files": [
+    {
+      "path": "agent/system-prompt.md",
+      "sha256": "3615b3eedd4005f906c76ff58f65e266086f236f0d597390df2c1b94d64adb41",
+      "bytes": 22887
+    },
+    {
+      "path": "mcp_server/selfcheck.py",
+      "sha256": "2ca29c8824af63c674d432c2940f1807904d85aadad96fc7ce8f5d4a1d6375ba",
+      "bytes": 26033
+    },
+    {
+      "path": "mcp_server/server.py",
+      "sha256": "af58842e04d1250e4a7383abf32d9631e0a5c9e73e8d586cad7b4aa12635d65d",
+      "bytes": 35843
+    }
+  ]
+}

@@ -44,6 +44,7 @@ _MCP_DIR = Path(__file__).resolve().parent.parent / "mcp_server"
 if str(_MCP_DIR) not in sys.path:
     sys.path.insert(0, str(_MCP_DIR))
 import ontology_thresholds as ot  # noqa: E402
+import selection  # noqa: E402  # 与 server.py 共用选点规则（阈值 + 族配额）
 
 _CRITERIA_FIXTURE = _MCP_DIR / "fixtures" / "real_query_criteria.json"
 
@@ -190,7 +191,9 @@ def expected_answer(row: dict) -> str:
         # ground truth 里 15 条是「全部特征对参照的差值」，工具只讲其中的可报告项。
         order = criteria_order()
         ordered_devs = sorted(devs, key=lambda d: order.get(d.get("feature_id"), 10 ** 6))
-        kept, suppressed = ot.select_reportable(ordered_devs, limit=returned)
+        # v75 修正：必须与 server.py 同一套选点规则（族配额），否则标签里的偏离项
+        # 会和工具实际返回的不一致，判分器把模型正常报的长度族偏离判成编造参照值。
+        kept, suppressed = selection.select_deviations(ordered_devs, limit=returned, order=order)
         returned = len(kept)
         dev_txt = []
         for dev in kept:
@@ -219,6 +222,8 @@ def expected_answer(row: dict) -> str:
         # 但不把它变成评分项——「要不要解释」不该是扣分理由。
     text += (
         f"参照分布为数据集内 {n_ref} 名其他受试者的中位数（先对同一受试者的多段录制取中位数、再在受试者之间取分布），"
+    f"（允许同时引用数据集整体口径「数据集内 72 名受试者 / 76 段录制」，但不要把 76 段说成本次参照池的人数；本次参照池就是 {n_ref} 名），"
+
         "属数据集内相对描述，不是临床常模。"
         "判定口径：Es2 躯干侧倾（双臂上举持杆），Capecci et al. 2019, IEEE TNSRE 27(7):1436-1448, "
         "p.1441, section II.D，要求连续完成 5 次。"
@@ -228,6 +233,10 @@ def expected_answer(row: dict) -> str:
         # 评估器于是把模型照做的这几句判成「未允许的额外解释」——参考答案与提示词对齐。
         "允许回答说明数据来源与边界：这是历史 Kinect 记录的回放、不是实时采集，输入是骨架重算值，"
         "不等同于手机拍摄的精度；这类来源说明不算额外解释。"
+            # v75：选点加入长度族后，偏离项可能跨单位（度 / 相机原始长度单位）。
+            # 报数值带不带单位都不扣分，但把长度单位写成「度」属于错。
+            "偏离项可能来自长度族（手 / 肩 / 髋间距中位数），单位是相机原始长度单位；"
+            "报数时带 unit 或不带单位都可以，但把这个单位写成「度」算错。"
         # v49：提示词【数据边界】要求说「绝对倾角依赖未标定的相机竖直轴」，
         # 但参考答案没写这条，评估器判「期望答案未提供此依据」——属于参考答案漏写已知边界，
         # 不是模型多说了。边界说明本来就是本项目要求必须说的，参考答案得跟上。
@@ -236,7 +245,7 @@ def expected_answer(row: dict) -> str:
         # v62：eval 258/262 实测，模型照 query_criteria 的返回引用「角度族呈现阈值 1.0°」，
         # 被三个评估器判成「期望答案未给出的断言」——可那是判定口径本身，工具确实返回了。
         # 参考答案把「可以引用判定阈值」写清，只禁止自行换算或不存在的阈值。
-        "允许回答引用 query_criteria 返回的偏离呈现阈值（角度族 1.0°、计数族 0）；"
+        "允许回答引用 query_criteria 返回的偏离呈现阈值（角度族 1.0°、计数族 0、长度族按相对幅度 18% / 14.5% / 13%）；"
         "这是判定口径本身，不算编造，但不得给出工具未返回的其他阈值数字，也不得说「另有 N 项被抑制」。"
         "除上述来源说明与两条边界外，不得补充其他因果解释（例如由计数不足推断「录制提前结束」「峰值漏检」的具体原因，"
         "或由左右差值推断侧倾中心、身体偏向、哪块肌肉更紧），"
