@@ -1,0 +1,127 @@
+{
+  "schema": "multimodal_chain/1.0",
+  "video": "E:\\study\\3u\\ICT\\test\\My-Huawei-ICT\\media_share\\pose_good.mp4",
+  "sample_id": "Es2-467acf3acb6a8191d6ef",
+  "passed": 16,
+  "total": 16,
+  "checks": [
+    {
+      "check": "1 采集质检 ok",
+      "ok": true,
+      "detail": "status=ok verdict=pass 不通过项=0"
+    },
+    {
+      "check": "1 采集质检给出帧数与姿态覆盖",
+      "ok": true,
+      "detail": "frames=300 pose=1.0"
+    },
+    {
+      "check": "2 评估返回 3 条偏离",
+      "ok": true,
+      "detail": "n=3"
+    },
+    {
+      "check": "2 选点走族配额",
+      "ok": true,
+      "detail": "selection=family_quota:angle<=2,length<=1"
+    },
+    {
+      "check": "3 双报告返回正常",
+      "ok": true,
+      "detail": "status=ok"
+    },
+    {
+      "check": "3 康复师版非空",
+      "ok": true,
+      "detail": "3697 字"
+    },
+    {
+      "check": "3 居家版非空",
+      "ok": true,
+      "detail": "1438 字"
+    },
+    {
+      "check": "3 两份 PDF 都生成",
+      "ok": true,
+      "detail": "[('clinician', 360029), ('layperson', 248704)]"
+    },
+    {
+      "check": "3 康复师版有读数表",
+      "ok": true,
+      "detail": "表格行≈68"
+    },
+    {
+      "check": "3 康复师版引用了采集质检",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "3 有数据库定位",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "4 红旗命中",
+      "ok": true,
+      "detail": "hit=True"
+    },
+    {
+      "check": "4 处置为先行就医",
+      "ok": true,
+      "detail": "action=refer_first"
+    },
+    {
+      "check": "4 红旗是康复师版第 1 节",
+      "ok": true,
+      "detail": "head=45 other=381"
+    },
+    {
+      "check": "4 红旗版没有处方",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "4 红旗版居家侧也置顶",
+      "ok": true,
+      "detail": ""
+    }
+  ],
+  "artifacts": {
+    "reports": [
+      "Es2-467acf3acb6a8191d6ef_clinician_20261207_121530.pdf",
+      "Es2-467acf3acb6a8191d6ef_layperson_20261207_121530.pdf"
+    ],
+    "capture": {
+      "status": "ok",
+      "issues": []
+    },
+    "assessment": {
+      "deviations": [
+        "torso_tilt_right_peak",
+        "torso_tilt_right_range",
+        "elbow_angle_left_median"
+      ],
+      "selection": "family_quota:angle<=2,length<=1",
+      "observed_label": {
+        "cTS": 45.0,
+        "cPO": 13.667,
+        "cCF": 31.333,
+        "label_kind": "historical_clinician",
+        "label_level": "subject_exercise",
+        "note": "历史临床评分，受试者×动作粒度，不是本次录制或单次重复的分数。"
+      }
+    },
+    "red_flag": {
+      "hit": true,
+      "items": [
+        "鞍区（会阴）麻木"
+      ],
+      "action": "refer_first",
+      "suppressed": [
+        "动作建议",
+        "组数/时长/频次"
+      ],
+      "rule": "命中红旗信号时，康复师版第 1 节固定为「红旗信号」，且报告不给出任何动作、组数、时长或频次建议。"
+    }
+  }
+}

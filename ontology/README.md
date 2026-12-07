@@ -94,14 +94,14 @@ kimore:feature_torso_tilt_left_peak
 
 三个约定：
 
-1. **只给角度族定阈值**（12 个 `degree` 特征）。`source_length_unit` 是相机原始单位，换算成厘米依赖拍摄距离，编一个数就是伪精度；`count` 的判定该看 `repetition_completed_expected`，不该看差值。
+1. **按单位族分别定口径**：角度族（12 个 `degree` 特征）用绝对阈值 1.0°；长度族（3 个 `source_length_unit`）改用相对幅度 18% / 14.5% / 13%；计次族（2 个 `count`）没有数值阈值，状态写成 `defined_by_boolean`、模式 `thresholdMode "boolean"`，由 `repetition.*.completed_expected` 布尔标记判定（与要求次数硬比会误判）。
 2. **没定就显式写 `undefined_pending_review`**，把「还没定」变成可校验的事实。`shapes.ttl` 第 9 节强制 `degree` 特征必须 `defined`，所以漏填会被校验拦下。
 3. **语义写清楚：这是呈现阈值，不是临床阈值**。小于 1.0° 不等于没有差异，只表示这个数据集的分辨率不足以支撑把它当偏离点讲。
 
 运行时读它：`mcp_server/ontology_thresholds.py` 用 rdflib 加载 `features.ttl`，`select_reportable()` 过滤但不重排（顺序权威仍在工具侧）。读不到就降级为「全部可报告」并标 `applied=false`，不会整体不可用。
 
-**验证**：`python mcp_server/test_ontology_thresholds.py`（23 条断言）；
-`python mcp_server/selfcheck.py --port 9700`（31 条，含阈值、相对幅度与能力目录断言）。
+**验证**：`python mcp_server/test_ontology_thresholds.py`（24 条断言）；
+`python mcp_server/selfcheck.py --port 9700`（33 条，含阈值、相对幅度、布尔判定与能力目录断言）。
 
 ### 距离族三特征改成相对阈值（2026-12-07 已实施，criteria_version 1.2）
 
@@ -116,13 +116,13 @@ kimore:feature_torso_tilt_left_peak
 | 肩间距中位数 | 13% | Expert 组 p90 = 13.3%，下取整 | 10/67 |
 
 本体里写成 `kimore:minReportableDifference 18.0 ; kimore:thresholdMode "relative_percent"`，
-`thresholdMode` 是新增注解属性（`sh:in ( "absolute" "relative_percent" )`，且 `relative_percent` 只允许出现在 `source_length_unit` / `ratio` 上，由 shapes 卡住）。运行时由 `mcp_server/ontology_thresholds.py` 解释：绝对模式比 `|difference|`，相对模式比 `|difference| / |reference_value| * 100`。
+`thresholdMode` 是新增注解属性（`sh:in ( "absolute" "relative_percent" "boolean" )`；`relative_percent` 只允许出现在 `source_length_unit` / `ratio` 上，`boolean` 只允许出现在 `count` 上，都由 shapes 卡住）。运行时由 `mcp_server/ontology_thresholds.py` 解释：绝对模式比 `|difference|`，相对模式比 `|difference| / |reference_value| * 100`。
 
 为什么不用统一 5%：5% 只有 46/67、41/67 会带一项距离偏离（68.7% / 61.2%），已经低于 Expert 组自身的中位相对幅度（髋 5.9%、肩 6.5%）——等于把健康参照人群的正常波动判成偏离。按特征取 p90 后，三族都落在「约五分之一到四分之一的录制会讲到」这个量级。
 
 **实施后必须知道的一件事（实测）**：这个改动对 `assess_exercise` 的输出**没有任何可见变化**。`select_reportable()` 按 criteria 顺序取前 3 项，而 67 段里每一段都有至少 5 项角度特征的 \|Δ\| ≥ 1.0°，距离族在 criteria 顺序里排在角度族之后，因此**永远不会进入前 3**。67 段回放实测：改前改后都是「每段 3 项偏离、全部来自角度族」。所以这次改动解决的是**口径完整性问题**（阈值表不再有 3 个悬空项，`query_criteria` 与 `explain_deviation` 能给出有依据的说法），不是报告内容变化。若要让距离族真正进入报告，改的不是阈值而是**选点规则**（例如按族配额），那才是会动分数的改动。
 
-`repetition_count_left/right` 仍是 `undefined_pending_review`——它们的判据是布尔 `completed_expected`，不存在「差值幅度」，留在待定是准确的。
+`repetition_count_left/right` 现在也收口了（2026-12-07）：状态 `defined_by_boolean` + `thresholdMode "boolean"`，依据写成「由 `repetition.*.completed_expected` 布尔标记判定（不设数值阈值）」——它们的判据是布尔，不存在「差值幅度」，所以仍然没有数值阈值，但**不再挂在待评审上**（`undefined_features` = 0）。布尔模式下 `Threshold.enforced` 为假、`select_reportable` 直接以 `judged_by_boolean_flag` 挡下（这两个特征本来就不参与偏离计算），不改变任何报告内容。
 
 ## 扩展到 Es3–Es5 的三步
 

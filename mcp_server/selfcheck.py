@@ -233,14 +233,17 @@ async def run(port: int, out_dir: str, host: str = "127.0.0.1") -> int:
                         "shoulder_distance_median": 13.0,
                         "hip_distance_median": 14.5,
                     }
-                    and len(rule.get("undefined_features") or []) == 2
+                    and (rule.get("undefined_features") or []) == []
+                    and (rule.get("boolean_features") or [])
+                    == ["repetition_count_left", "repetition_count_right"]
                 )
                 return ok, (
                     f"applied={rule.get('applied')} ver={rule.get('criteria_version')} "
-                    f"abs={len(abs_thr)} rel={len(rel_thr)} pending={len(rule.get('undefined_features') or [])}"
+                    f"abs={len(abs_thr)} rel={len(rel_thr)} boolean={len(rule.get('boolean_features') or [])} "
+                    f"pending={len(rule.get('undefined_features') or [])}"
                 )
 
-            await ck.check("B 工具", "阈值来自本体 features.ttl（12 绝对 / 3 相对 / 2 待定）", t_threshold_rule)
+            await ck.check("B 工具", "阈值来自本体 features.ttl（12 绝对 / 3 相对 / 2 布尔 / 0 待定）", t_threshold_rule)
 
             async def t_relative_threshold() -> tuple[bool, str]:
                 # 相对幅度阈值：同一特征只用 |Δ|/|参照| 判定。

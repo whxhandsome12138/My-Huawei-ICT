@@ -1,7 +1,7 @@
 {
   "schema": "install_receipt/1.0",
-  "generated_at": "2026-12-07T11:59:07+0800",
-  "elapsed_sec": 15.4,
+  "generated_at": "2026-12-07T12:15:12+0800",
+  "elapsed_sec": 10.0,
   "host": "DESKTOP-7P6D7IB",
   "levels": {
     "installation": "passed",

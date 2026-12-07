@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0",
-  "generated_at": "2026-12-06T23:30:28+00:00",
+  "generated_at": "2026-12-07T04:12:15+00:00",
   "generator": "tools/gen_capabilities.py",
   "sources": [
     "mcp_server/fixtures/real_query_criteria.json",

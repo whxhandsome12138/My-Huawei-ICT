@@ -309,8 +309,8 @@ kimore:FeatureThresholdShape a sh:NodeShape ;
         sh:path kimore:thresholdStatus ;
         sh:minCount 1 ;
         sh:maxCount 1 ;
-        sh:in ( "defined" "undefined_pending_review" ) ;
-        sh:message "每个特征都必须显式声明 thresholdStatus：defined 或 undefined_pending_review。留空等于「忘了定」，不允许。"@zh
+        sh:in ( "defined" "undefined_pending_review" "defined_by_boolean" ) ;
+        sh:message "每个特征都必须显式声明 thresholdStatus：defined（有数值阈值）、defined_by_boolean（由布尔标记判定，无数值阈值）或 undefined_pending_review（待评审）。留空等于「忘了定」，不允许。"@zh
     ] ;
     sh:property [
         sh:path kimore:minReportableDifference ;
@@ -321,8 +321,8 @@ kimore:FeatureThresholdShape a sh:NodeShape ;
     sh:property [
         sh:path kimore:thresholdMode ;
         sh:maxCount 1 ;
-        sh:in ( "absolute" "relative_percent" ) ;
-        sh:message "thresholdMode 只能是 absolute 或 relative_percent（留空等同 absolute）。"@zh
+        sh:in ( "absolute" "relative_percent" "boolean" ) ;
+        sh:message "thresholdMode 只能是 absolute、relative_percent 或 boolean（留空等同 absolute）。"@zh
     ] ;
     sh:sparql [
         a sh:SPARQLConstraint ;
@@ -333,6 +333,18 @@ kimore:FeatureThresholdShape a sh:NodeShape ;
                 $this kimore:thresholdMode "relative_percent" .
                 $this kimore:unit ?unit .
                 FILTER (?unit != "source_length_unit" && ?unit != "ratio")
+            }
+        """
+    ] ;
+    sh:sparql [
+        a sh:SPARQLConstraint ;
+        sh:message "声明 boolean 的特征单位必须是 count：布尔判定只对「做了几次」这类离散计数成立。"@zh ;
+        sh:select """
+            SELECT $this ?unit
+            WHERE {
+                $this kimore:thresholdMode "boolean" .
+                $this kimore:unit ?unit .
+                FILTER (?unit != "count")
             }
         """
     ] ;
@@ -357,8 +369,22 @@ kimore:FeatureThresholdShape a sh:NodeShape ;
                 sh:maxCount 0
             ]
         ]
+        [
+            sh:property [
+                sh:path kimore:thresholdStatus ;
+                sh:hasValue "defined_by_boolean"
+            ] ;
+            sh:property [
+                sh:path kimore:thresholdMode ;
+                sh:hasValue "boolean"
+            ] ;
+            sh:property [
+                sh:path kimore:minReportableDifference ;
+                sh:maxCount 0
+            ]
+        ]
     ) ;
-    sh:message "阈值状态与阈值本身必须一致：defined 要有数值，undefined_pending_review 不许有数值。"@zh ;
+    sh:message "阈值状态与阈值本身必须一致：defined 要有数值、defined_by_boolean 要有 thresholdMode \"boolean\" 且无数值、undefined_pending_review 不许有数值。"@zh ;
     sh:sparql [
         a sh:SPARQLConstraint ;
         sh:message "角度类特征（unit=degree）必须给出 minReportableDifference：这是本项目唯一有治疗师修正依据的单位族。"@zh ;

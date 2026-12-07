@@ -51,8 +51,12 @@ def main() -> int:
     degree = [f for f in table.features.values() if f.unit == "degree"]
     check("角度族 12 个全部定阈值", len(degree) == 12 and all(f.min_delta == 1.0 for f in degree),
           f"degree={len(degree)} values={sorted({f.min_delta for f in degree})}")
-    pending = [f for f in table.features.values() if f.min_delta is None]
-    check("其余 2 个显式待定（不是漏填）", len(pending) == 2 and all(f.status == ot.PENDING for f in pending),
+    boolean = [f for f in table.features.values() if (f.mode or "absolute") == "boolean"]
+    pending = [f for f in table.features.values() if f.min_delta is None and (f.mode or "absolute") != "boolean"]
+    check("计次 2 个由布尔标记判定（无数值阈值，不是漏填）",
+          len(boolean) == 2 and all(f.status == ot.BY_BOOLEAN for f in boolean),
+          f"boolean={[f.feature_id for f in boolean]} status={[f.status for f in boolean]}")
+    check("没有留下待评审的阈值（undefined_pending_review = 0）", len(pending) == 0,
           f"pending={[f.feature_id for f in pending]}")
 
     # 2. 过滤：0.027° 必须被挡下（c-0001 的原始场景）

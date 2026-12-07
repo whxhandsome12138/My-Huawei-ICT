@@ -1,7 +1,7 @@
 # 本体与 SHACL 约束校验报告
 
-数据图：`ontology.ttl`（321 三元组）+ `features.ttl`（322 三元组）+ `examples_good.ttl`
-约束图：`shapes.ttl`（248 三元组）
+数据图：`ontology.ttl`（321 三元组）+ `features.ttl`（324 三元组）+ `examples_good.ttl`
+约束图：`shapes.ttl`（267 三元组）
 
 ## 一、期望
 
@@ -36,10 +36,10 @@ Constraint Violation in MinCountConstraintComponent (http://www.w3.org/ns/shacl#
 	Message: 特征必须能追到作者脚本的具体行号，例如 feat_extract_Ex2.m:26。
 Constraint Violation in MinCountConstraintComponent (http://www.w3.org/ns/shacl#MinCountConstraintComponent):
 	Severity: sh:Violation
-	Source Shape: [ sh:in ( Literal("defined") Literal("undefined_pending_review") ) ; sh:maxCount Literal("1", datatype=xsd:integer) ; sh:message Literal("每个特征都必须显式声明 thresholdStatus：defined 或 undefined_pending_review。留空等于「忘了定」，不允许。", lang=zh) ; sh:minCount Literal("1", datatype=xsd:integer) ; sh:path kimore:thresholdStatus ]
+	Source Shape: [ sh:in ( Literal("defined") Literal("undefined_pending_review") Literal("defined_by_boolean") ) ; sh:maxCount Literal("1", datatype=xsd:integer) ; sh:message Literal("每个特征都必须显式声明 thresholdStatus：defined（有数值阈值）、defined_by_boolean（由布尔标记判定，无数值阈值）或 undefined_pending_review（待评审）。留空等于「忘了定」，不允许。", lang=zh) ; sh:minCount Literal("1", datatype=xsd:integer) ; sh:path kimore:thresholdStatus ]
 	Focus Node: kimore:feature_no_source
 	Result Path: kimore:thresholdStatus
-	Message: 每个特征都必须显式声明 thresholdStatus：defined 或 undefined_pending_review。留空等于「忘了定」，不允许。
+	Message: 每个特征都必须显式声明 thresholdStatus：defined（有数值阈值）、defined_by_boolean（由布尔标记判定，无数值阈值）或 undefined_pending_review（待评审）。留空等于「忘了定」，不允许。
 Constraint Violation in MinCountConstraintComponent (http://www.w3.org/ns/shacl#MinCountConstraintComponent):
 	Severity: sh:Violation
 	Source Shape: [ sh:message Literal("方案必须显式声明至少三条不提供的结论（诊断 / 疗效 / 处方 等）。", lang=zh) ; sh:minCount Literal("3", datatype=xsd:integer) ; sh:path kimore:notProvided ]
@@ -57,13 +57,13 @@ Constraint Violation in OrConstraintComponent (http://www.w3.org/ns/shacl#OrCons
 	Source Shape: kimore:FeatureThresholdShape
 	Focus Node: kimore:feature_no_source
 	Value Node: kimore:feature_no_source
-	Message: 阈值状态与阈值本身必须一致：defined 要有数值，undefined_pending_review 不许有数值。
+	Message: 阈值状态与阈值本身必须一致：defined 要有数值、defined_by_boolean 要有 thresholdMode "boolean" 且无数值、undefined_pending_review 不许有数值。
 Constraint Violation in OrConstraintComponent (http://www.w3.org/ns/shacl#OrConstraintComponent):
 	Severity: sh:Violation
 	Source Shape: kimore:FeatureThresholdShape
 	Focus Node: kimore:feature_threshold_missing
 	Value Node: kimore:feature_threshold_missing
-	Message: 阈值状态与阈值本身必须一致：defined 要有数值，undefined_pending_review 不许有数值。
+	Message: 阈值状态与阈值本身必须一致：defined 要有数值、defined_by_boolean 要有 thresholdMode "boolean" 且无数值、undefined_pending_review 不许有数值。
 Constraint Violation in SPARQLConstraintComponent (http://www.w3.org/ns/shacl#SPARQLConstraintComponent):
 	Severity: sh:Violation
 	Source Shape: kimore:AssessmentShape
@@ -129,11 +129,5 @@ Constraint Violation in SPARQLConstraintComponent (http://www.w3.org/ns/shacl#SP
             SELECT $this ?unit
             WHERE {
                 $this kimore:unit ?unit .
-                $this kimore:verticalReferenceIndependent false .
-                FILTER (?unit = "degree")
-                FILTER NOT EXISTS { $this kimore:hasSignConvention ?s }
-            }
-        ") ]
-	Message: 角度类特征若依赖相机竖直轴，必须绑定符号约定，否则不得进入解释文案。
-Constraint Vio
+                $this kimore:verticalReferen
 ```

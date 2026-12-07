@@ -593,6 +593,22 @@ python tools/evolution_log.py verdict EV-0016 --verdict retain --reason "..." \
 
 **验收**：`docs/RETRIEVAL.md` 的 7 条问题 top-3 6/7；智能体侧按需检索（能给数值的问题直接走 MCP，只有「怎么判断/能不能」这类口径问题才查库）。
 
+### C4　五个待定阈值的收口：3 个相对 + 2 个布尔　【P1-⑦，2026-12-07 已落地】
+
+`features.ttl` 曾有 5 个 `undefined_pending_review`，业务上表现为「这几个特征永远进不了偏离点、也答不出阈值」。现在收口：
+
+| 特征族 | 结果 | 状态与依据 |
+| :-- | :-- | :-- |
+| 角度 12 项 | 绝对 1.0°（2026-11-24 起） | `defined`，源自治疗师修正 c-0001 |
+| 长度 3 项（手/髋/肩间距） | 相对 18% / 14.5% / 13% | `defined` + `thresholdMode "relative_percent"`，取 Expert 组 p90 下取整 |
+| 计次 2 项（左右重复次数） | **没有数值阈值** | `defined_by_boolean` + `thresholdMode "boolean"`，由 `completed_expected` 布尔标记判定 |
+
+计次族为什么不给数：计数受预热/收尾动作与片段切分影响，与要求次数（5 次）硬比会把「做了 3 次且系统只切到 3 个峰」判成不合格；KIMORE 的判据本来就是布尔。**「没有阈值」和「还没定」是两件事**——现在它是显式的 `defined_by_boolean`，`rule_summary` 里 `undefined_features` 为 0、`boolean_features` 列出这两个特征，SHACL 也卡住（boolean 只允许出现在 `count` 上，且不许同时给数值）。
+
+对报告的影响：零。这两个特征本来就不参与偏离计算（`deviation_eligible=false`），收口解决的是「口径表里不再有悬空项」，让 `query_criteria` 与答辩口径能一次说清。
+
+**验证**：`python mcp_server/test_ontology_thresholds.py` 24/24；`python mcp_server/selfcheck.py --port 9700` 33/33；`python tools/validate_ontology.py` → bad violations 13。
+
 ## 四、分工与边界
 
 | 项 | 归属 | 说明 |
@@ -648,7 +664,7 @@ python tools/evolution_log.py verdict EV-0016 --verdict retain --reason "..." \
 | **P2（可与 P1 并行）** | B1 采集闭环 + B2 自适应采样 | ④ 的交互分，且演示时最直观 |
 | **P2'（半天，最划算）** | **B6 开场白与示例问题** | 只写文案、不碰代码，却是 ④ 第一眼能看到的东西；但示例 #4/#5/#6 依赖 A5/B1，先填前 3 条 |
 | **P3（有余力）** | B5 子智能体拆分 + B3 设备自适应 + B4 契约细化 | B5 决定 ① 能不能拿满；B3/B4 是加分项，不影响主线 |
-| **已落地（2026-12-06/07）** | C1 进化闭环（日志 + 回滚点 + CI 闸门）、C2 评测吞吐（快筛/分片/重试波）、C3 知识库口径同步、P0-1 能力目录、P0-2 资产质量卡、P0-3 疗愈师环境画像、P0-5 分层评测、P0-6 评测加速、P1-⑨⑩⑪（知识库真用 / guardrail + 红旗硬门 / 安装回执四级验证） | 对应评分项③「算法创新性」与①「可沉淀」；v68 的回退是「可进化不只是能改，还能证明改错了」 |
+| **已落地（2026-12-06/07）** | C1 进化闭环、C2 评测吞吐、C3 知识库口径同步、C4 五个待定阈值收口（3 相对 + 2 布尔）、P0-1 能力目录、P0-2 资产质量卡、P0-3 疗愈师环境画像、P0-5 分层评测、P0-6 评测加速、P1-⑦⑧⑨⑩⑪（阈值收口 / 多模态串链 / 知识库真用 / guardrail + 红旗硬门 / 安装回执四级验证） | 对应评分项③「算法创新性」与①「可沉淀」；v68 的回退是「可进化不只是能改，还能证明改错了」 |
 
 > 建议 P0 做完先跑一次 67 段回放，把 §5 的 #1–#5 数字发给 C，C 据此更新 `docs/EVALUATION.md` 与配图 `F07_进化影响面`。
 

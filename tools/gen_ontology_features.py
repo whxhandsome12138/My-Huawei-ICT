@@ -69,7 +69,7 @@ METADATA = {
     "repetition_count_left": ("derived_engineering", "60", "count",
         ["ShoulderLeft", "HipLeft"], "sign_left_positive", True,
         "MATLAB findpeaks 与 scipy find_peaks 在平台段不等价，v1 只用于『是否完成 5 次』二值判断。"),
-    "repetition_count_right": ("derived_engineering", "41", "count",
+    "repetition_count_right": ("derived_engineering", "60", "count",
         ["ShoulderRight", "HipRight"], "sign_right_positive", True,
         "同上，右侧。"),
     "torso_tilt_left_excursion_up": ("derived_engineering", "60,61,62", "max-of-diff",
@@ -110,6 +110,8 @@ TEMPLATE = '''kimore:feature_{fid} a owl:NamedIndividual, kimore:Feature ;
 #     （Expert，n=14）的 p90 下取整：手 18% / 髋 14.5% / 肩 13%。依据与敏感性见
 #     ontology/README.md 的「距离族阈值标定」一节；
 #   - count 类由 repetition_completed_expected 这个布尔标记判定，不需要差值阈值。
+BY_BOOLEAN = "defined_by_boolean"
+
 THRESHOLDS = {
     "torso_tilt_left_peak": (1.0, "defined", "c-0001 治疗师修正：+0.027° 不应作为偏离点；角度单位族统一取 1.0°"),
     "torso_tilt_right_peak": (1.0, "defined", "c-0001 角度单位族统一取 1.0°（修正针对左侧峰值，同一测量口径沿用到右侧）"),
@@ -126,14 +128,16 @@ THRESHOLDS = {
     "hand_distance_median": (18.0, "defined", "相对幅度阈值：Expert 组 |Δ|/参照 的 p90 = 18.1%，下取整；67 例命中 19%"),
     "shoulder_distance_median": (13.0, "defined", "相对幅度阈值：Expert 组 p90 = 13.3%，下取整；67 例命中 15%"),
     "hip_distance_median": (14.5, "defined", "相对幅度阈值：Expert 组 p90 = 14.6%，下取整；67 例命中 24%"),
-    "repetition_count_left": (None, "undefined_pending_review", "由 repetition_completed_expected 布尔标记判定，不用差值阈值"),
-    "repetition_count_right": (None, "undefined_pending_review", "由 repetition_completed_expected 布尔标记判定，不用差值阈值"),
+    "repetition_count_left": (None, BY_BOOLEAN, "由 repetition.repetition_count_left.completed_expected 布尔标记判定（不设数值阈值）：计数受预热/收尾动作与片段切分影响，与要求次数硬比会误判。"),
+    "repetition_count_right": (None, BY_BOOLEAN, "由 repetition.repetition_count_right.completed_expected 布尔标记判定（不设数值阈值）：同左侧口径。"),
 }
 
 # 评分口径版本：口径一改（比如阈值从「无」变成 1.0°）就要升版本，运行时会把它写进响应。
 
 # 只用绝对值阈值判断不合适的单位族，改判相对幅度（|Δ| / |参照值| * 100）。
 THRESHOLD_MODE = {
+    "repetition_count_left": "boolean",
+    "repetition_count_right": "boolean",
     "hand_distance_median": "relative_percent",
     "shoulder_distance_median": "relative_percent",
     "hip_distance_median": "relative_percent",

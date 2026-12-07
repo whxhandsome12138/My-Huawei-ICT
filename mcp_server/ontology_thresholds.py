@@ -39,12 +39,13 @@ KIMORE = "https://kimore.liaoyuyoufang.example/ontology#"
 
 DEFINED = "defined"
 PENDING = "undefined_pending_review"
+BY_BOOLEAN = "defined_by_boolean"
 
 # 单位族的兜底说明：响应里要能回答「为什么这个特征没有阈值」
 UNIT_FAMILY_NOTE = {
     "degree": "角度族的呈现阈值为 1.0°（源自修正条目 c-0001）。",
     "source_length_unit": "长度族按相对幅度判定：手间距 18%、髋间距 14.5%、肩间距 13%（取健康专家组 |Δ|/参照 的 p90 下取整）；这三个数只决定「值不值得单独讲」，不是临床阈值。",
-    "count": "计次类由 repetition_completed_expected 布尔标记判定，不用差值阈值。",
+    "count": "计次类没有数值阈值（thresholdStatus = defined_by_boolean，thresholdMode = boolean）：由 repetition.repetition_count_*.completed_expected 布尔标记判定，与要求次数硬比会误判。",
 }
 
 _DEFAULT_CANDIDATES = (
@@ -64,7 +65,7 @@ class Threshold:
 
     @property
     def enforced(self) -> bool:
-        return self.min_delta is not None
+        return self.min_delta is not None and (self.mode or "absolute") != "boolean"
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -210,6 +211,10 @@ def _is_relative(item: Threshold, ) -> bool:
     return (item.mode or "absolute") == "relative_percent"
 
 
+def _is_boolean(item: Threshold) -> bool:
+    return (item.mode or "absolute") == "boolean"
+
+
 def select_reportable(
     deviations: Sequence[dict[str, Any]],
     *,
@@ -231,6 +236,10 @@ def select_reportable(
         fid = item.get("feature_id")
         threshold = active.threshold_of(fid) if active.applied else None
         rule = active.get(fid) if active.applied else None
+        if rule is not None and _is_boolean(rule):
+            suppressed.append({**item, "threshold": None, "threshold_mode": "boolean",
+                               "suppressed_reason": "judged_by_boolean_flag"})
+            continue
         if threshold is not None and rule is not None and _is_relative(rule):
             rel = _relative_delta(item)
             if rel is not None and rel < threshold:
@@ -259,7 +268,8 @@ def rule_summary(table: ThresholdTable | None = None) -> dict[str, Any]:
     return {
         "rule": (
             "abs(observed - reference) >= minReportableDifference；"
-            "thresholdMode = relative_percent 的特征改用 |observed - reference| / |reference| * 100 >= minReportableDifference"
+            "thresholdMode = relative_percent 的特征改用 |observed - reference| / |reference| * 100 >= minReportableDifference；"
+            "thresholdMode = boolean 的特征没有数值阈值，由布尔标记判定"
         ),
         "threshold_modes": modes,
         "source": "ontology/features.ttl",
@@ -267,8 +277,12 @@ def rule_summary(table: ThresholdTable | None = None) -> dict[str, Any]:
         "applied": active.applied,
         "error": active.error,
         "thresholds": thresholds,
+        "boolean_features": sorted(
+            fid for fid, item in active.features.items() if _is_boolean(item)
+        ),
         "undefined_features": sorted(
-            fid for fid, item in active.features.items() if item.min_delta is None
+            fid for fid, item in active.features.items()
+            if item.min_delta is None and not _is_boolean(item)
         ),
         "semantics": (
             "呈现阈值：它决定什么差值值得单独拎出来讲，不表示小于该值就没有差异，"
@@ -288,7 +302,11 @@ def annotate(items: Iterable[dict[str, Any]], table: ThresholdTable | None = Non
         threshold = active.threshold_of(fid) if active.applied else None
         rule = active.get(fid) if active.applied else None
         item["min_reportable_difference"] = threshold
-        if threshold is None:
+        if rule is not None and _is_boolean(rule):
+            item["threshold_mode"] = "boolean"
+            item["reportable"] = False
+            item["reportable_reason"] = "judged_by_boolean_flag"
+        elif threshold is None:
             item["reportable"] = True
         elif rule is not None and _is_relative(rule):
             rel = _relative_delta(item)
