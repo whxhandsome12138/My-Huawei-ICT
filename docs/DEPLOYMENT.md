@@ -365,3 +365,58 @@ python tools\make_tls_cert.py --ip 10.1.2.3   # 追加地址（可重复）
 | 证书提示「名称不匹配」 | 访问的 IP 不在 SAN 里 —— 用 `make_tls_cert.py --ip <该地址>` 重签 |
 | 页面能开、话筒仍是红叉 | 系统层拦截：站点权限设为「允许」、Windows 隐私设置打开「让桌面应用访问你的麦克风」 |
 | `tls.log` 有「TLS 握手失败」 | 多数是客户端不信任证书就断开，属正常噪声 |
+
+## 13. 一键启停（启动Nexent.bat / 停止Nexent.bat）
+
+桌面两个 bat 只是壳，真正干活的是部署目录 `test\My-Huawei-ICT\deploy\windows\` 里的
+`start_all.ps1` / `stop_all.ps1`；两个 bat 会把 `%*` 原样转给 ps1，所以参数写在 bat 后面即可。
+
+### 13.1 两个 bat 分别做什么
+
+| | 启动Nexent.bat | 停止Nexent.bat |
+|---|---|---|
+| 虚拟机 | 没开就开机，等 3000 就绪 | 正常关机（90 s 超时后强关） |
+| 本机服务 | 缺什么补什么（已在跑的不动） | 全部停掉 |
+| 看门狗 | 安装并启用 | 先停用（否则 5 分钟内又被拉起来） |
+| 浏览器 | 自动打开（`-NoBrowser` 可关） | — |
+
+常用参数：`启动Nexent.bat -SkipVm`（虚拟机自己开）、`启动Nexent.bat -NoBrowser`、
+`停止Nexent.bat -KeepVm`（只停本机服务，虚拟机留着）。
+
+### 13.2 端口表（一键启停后应当全部 LISTEN）
+
+| 端口 | 用途 | 进程 |
+|---|---|---|
+| 3000 | Nexent 前端/后端（虚拟机内） | guest 上的 nexent-web |
+| **3300** | Nexent 的 IPv4 转发（对队友/浏览器） | `forward.py` |
+| **3301** | Nexent 的 IPv6 转发（校园网同 /64 时更可靠） | `forward.py --ipv6` |
+| **3443** | HTTPS 入口（浏览器麦克风需要安全上下文） | `tls_proxy.py` |
+| 9700 | 评估 MCP（SSE） | `mcp_server/server.py` |
+| 9702 | 采集质检 MCP（SSE） | `capture_mcp/server.py` |
+| 9703 | 媒体/报告服务 | `tools/media_server.py` |
+| 9710 | 语音中转（后端 → DashScope wss） | `ws_relay.py` |
+
+### 13.3 三个踩过的坑（改这几份脚本前先读）
+
+1. **IPv6 转发必须用独立 bat + 独立日志**。`launch_forward.bat` 里 `>> forward.log` 在 3300
+   已经占用该文件时会直接失败，整条命令随之静默不启动（退出码仍是 0，看起来像「没报错但没起来」）。
+   所以 IPv6 走 `launch_forward6.bat`，日志写 `forward6.log`，且监听用 `--ipv6` 而不是把
+   `::` 写进命令行（cmd 会把 `::` 当标签处理，参数会丢）。
+2. **PowerShell 的 `TcpClient` 默认是 IPv4 地址族**，`ConnectAsync('::1', 3301)` 直接抛
+   「地址族不匹配」。`start_all.ps1` 的 `Test-Port` 现在按 host 里有没有 `:` 选地址族。
+3. **ps1 必须带 UTF-8 BOM 且用 CRLF**。用工具重写 ps1 时若丢了 BOM，Windows PowerShell 5.1
+   会按 ANSI 读中文，语法检查会冒出几十个错误（`Parser::ParseFile` 能提前发现）。
+
+### 13.4 验证方式
+
+```powershell
+# 全部端口
+foreach ($p in 9700,9702,9703,3300,3301,3443,9710) {
+  $c = Get-NetTCPConnection -State Listen -LocalPort $p -ErrorAction SilentlyContinue
+  "{0,-5} : {1}" -f $p, $(if ($c) { "LISTEN" } else { "DOWN" })
+}
+curl.exe -s -o NUL -w "%{http_code}`n" -k https://127.0.0.1:3443/zh   # 200
+curl.exe -s -o NUL -w "%{http_code}`n" "http://[::1]:3301/zh"          # 200
+```
+
+2026-12-07 实测：停止后 7 个端口全部 DOWN；启动后全部 LISTEN，3443/3300/3301 三个入口都返回 200。

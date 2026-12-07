@@ -120,6 +120,8 @@ class Server6(Server):
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--listen-host", default="0.0.0.0")
+    ap.add_argument("--ipv6", action="store_true",
+                    help="listen on :: instead of 0.0.0.0 (same port name space)")
     ap.add_argument("--listen-port", type=int, default=3300)
     ap.add_argument("--target", default="192.168.138.128:3000", help="host:port")
     ap.add_argument("--check", action="store_true", help="只探测目标，不启动监听")
@@ -135,8 +137,9 @@ def main() -> None:
         log("目标未就绪，先把它启动起来再跑本脚本。")
         sys.exit(1)
 
-    srv_cls = Server6 if ":" in args.listen_host else Server
-    with srv_cls((args.listen_host, args.listen_port), Proxy) as srv:
+    listen_host = "::" if (args.ipv6 and args.listen_host == "0.0.0.0") else args.listen_host
+    srv_cls = Server6 if ":" in listen_host else Server
+    with srv_cls((listen_host, args.listen_port), Proxy) as srv:
         srv.target = target  # type: ignore[attr-defined]
         print()
         print("  转发已启动")
@@ -145,7 +148,7 @@ def main() -> None:
         print(f"  本机：  http://127.0.0.1:{args.listen_port}/")
         for ip in lan_ips():
             print(f"  对外：  http://{ip}:{args.listen_port}/")
-        if ":" in args.listen_host:
+        if ":" in listen_host:
             print(f"  对外(IPv6)： http://[你的IPv6]:{args.listen_port}/"
                   "   （本机地址见 ipconfig / Get-NetIPAddress）")
         print("  " + "-" * 50)

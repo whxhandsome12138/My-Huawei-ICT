@@ -53,7 +53,11 @@ function Log([string]$msg, [string]$color = 'Gray') {
 
 function Test-Port([string]$host_, [int]$port) {
     try {
-        $c = New-Object Net.Sockets.TcpClient
+        # TcpClient() defaults to the IPv4 address family and then refuses to
+        # connect to an IPv6 literal ("address family mismatch"), so pick the
+        # family from the host string: '::1' keeps a fresh check working.
+        $fam = if ($host_ -match ':') { [System.Net.Sockets.AddressFamily]::InterNetworkV6 } else { [System.Net.Sockets.AddressFamily]::InterNetwork }
+        $c = New-Object Net.Sockets.TcpClient($fam)
         $t = $c.ConnectAsync($host_, $port)
         if ($t.Wait(1500) -and $c.Connected) { $c.Close(); return $true }
         $c.Close()
@@ -172,15 +176,15 @@ if ($tlsOk) {
     }
 }
 
-if (Test-Port '127.0.0.1' $Forward6Port) {
+if (Test-Port '::1' $Forward6Port) {
     Log ("      IPv6 转发 {0} 已在监听" -f $Forward6Port) 'Green'
 } else {
-    $bat6 = Join-Path $WinDir 'launch_forward.bat'
+    $bat6 = Join-Path $WinDir 'launch_forward6.bat'
     if (Test-Path $bat6) {
         Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{
-            CommandLine = "cmd.exe /c `"$bat6`" --listen-host :: --listen-port $Forward6Port --target $ForwardTarget"
+            CommandLine = "cmd.exe /c `"$bat6`" $Forward6Port $ForwardTarget"
         } | Out-Null
-        if (Wait-Port '127.0.0.1' $Forward6Port 20 'forward6') {
+        if (Wait-Port '::1' $Forward6Port 20 'forward6') {
             Log ("      IPv6 转发 {0} 已启动" -f $Forward6Port) 'Green'
         } else {
             Log ("      [警告] IPv6 转发 {0} 没起来" -f $Forward6Port) 'Yellow'
@@ -196,7 +200,8 @@ Log '------------------------------------------------' 'Cyan'
 Log ("  Nexent      : http://{0}:{1}" -f $Guest, $GuestPort) 'White'
 Log ("  Nexent 转发 : http://127.0.0.1:{0}" -f $ForwardPort) 'White'
 $v6 = Get-NetIPAddress -AddressFamily IPv6 -ErrorAction SilentlyContinue |
-      Where-Object { $_.IPAddress -notmatch '^(fe80|::1)' -and $_.SuffixOrigin -ne 'Random' } |
+      Where-Object { $_.IPAddress -notmatch '^(fe80|::1|fdfd|fec0|fd[0-9a-f]{2}:)' -and $_.SuffixOrigin -ne 'Random' } |
+      Sort-Object @{ Expression = { if ($_.IPAddress -match '^(2001|240[0-9a-f]):') { 0 } else { 1 } } } |
       Select-Object -ExpandProperty IPAddress -First 1
 if ($v6) {
     Log ("  Nexent IPv6 : http://[{0}]:{1}" -f $v6, $Forward6Port) 'White'

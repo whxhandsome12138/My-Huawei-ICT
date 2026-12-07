@@ -128,6 +128,6 @@ Ensure $ForwardPort (Join-Path $Here 'launch_forward.bat') 'forward' "--listen-p
 # Same box, IPv6 listener (:3301). Campus Wi-Fi often isolates clients inside the
 # same IPv4 /15 while the same IPv6 /64 still routes - this is the path a
 # teammate on another machine actually uses.
-Ensure $Forward6Port (Join-Path $Here 'launch_forward.bat') 'forward6' "--listen-host :: --listen-port $Forward6Port" "--listen-host :: --listen-port $Forward6Port --target $ForwardTarget" 
+Ensure $Forward6Port (Join-Path $Here 'launch_forward6.bat') 'launch_forward6' "$Forward6Port" "$Forward6Port $ForwardTarget" 
 Ensure $RelayPort (Join-Path $Here 'launch_relay.bat') 'relay' "ws_relay.py" ""
 Ensure $TlsPort     (Join-Path $Here 'launch_tls.bat')     'tls    ' "tls_proxy.py" "--listen-port $TlsPort"
