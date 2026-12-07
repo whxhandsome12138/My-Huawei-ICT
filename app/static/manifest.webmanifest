@@ -1,0 +1,16 @@
+{
+  "name": "聊愈有方 · 动作评估与随访",
+  "short_name": "聊愈有方",
+  "description": "对话式动作评估、素材质检、随访时间线与报告",
+  "lang": "zh-CN",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#fafaf8",
+  "theme_color": "#fafaf8",
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}

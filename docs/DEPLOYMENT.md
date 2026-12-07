@@ -315,6 +315,38 @@ python repo\tools\stt_smoke.py 某段.wav
 
 **关键实现细节**：每帧必须发 **8192 字节**（等于前端 `ScriptProcessor(4096,1,1)` 的 16 kHz / 16 bit 样本量）。发 640 字节小帧时只会转写出前几个字，看起来像「识别不完整」，其实是后端 VAD/提交节奏不匹配。
 
+### 11.5 话筒按不动：不是模型问题，是「安全上下文」
+
+浏览器只在**安全上下文**里提供 `navigator.mediaDevices`：`https://`、`http://localhost`、
+`http://127.0.0.1` 算，`http://192.168.138.128:3000` 这类裸 IP 不算。实测对照（同一台机、同一个 Chrome）：
+
+| 入口 | `isSecureContext` | `navigator.mediaDevices` | 话筒 |
+| --- | --- | --- | --- |
+| `http://192.168.138.128:3000/zh/newchat` | false | undefined | 点了没反应，控制台也无报错 |
+| `https://127.0.0.1:3443/zh/newchat` | true | 存在 | 正常录音、出字 |
+
+所以语音入口只能是 **`https://127.0.0.1:3443/zh/newchat`**（3443 是 `tls_proxy.py`，
+转发到 guest 的 3000）。证书由 `tools\make_tls_cert.py` 生成，把 `deploy\tls\server.cer`
+装进「当前用户 → 受信任的根证书颁发机构」后 Chrome 不再拦：
+
+```powershell
+certutil -user -addstore Root repo\deploy\tls\server.cer
+```
+
+双击 `E:\study\3u\ICT\语音版.bat` 会直接用这个地址开 Chrome。
+
+完整的语音路径（3443 实测走通，2026-12-07）：
+
+1. 打开 `https://127.0.0.1:3443/zh/newchat`，登录；
+2. 点「聊愈有方 · 动作评估」卡片，页面原地切进会话（地址栏不变），输入框旁出现话筒；
+3. 点话筒、说话、再点一次停止，识别结果逐字上屏。
+
+同一条路径在 `http://192.168.138.128:3000/zh/newchat` 上，第 2 步之后**没有话筒**——
+不是前端 bug，是浏览器不给非安全上下文 `navigator.mediaDevices`。
+
+验收脚本：`python repo\tools\voice_e2e.py --url https://127.0.0.1:3443/zh --trust-cert`
+（假麦克风 + 真音频文件，点话筒后检查输入框是否出现识别文字）。
+
 ### 11.4 已知缺陷：`/voice/connectivity` 恒 503
 
 `POST /api/voice/connectivity {"model_type":"stt"}` 在本版本恒返回 `503 STT service connection failed`，与模型、key、网络无关：该预检在连上游时**没有带 `?model=` 查询参数**，DashScope 直接 `1009 Required parameter "model" missing`。它只影响页面上的「连接检查」提示；真实链路 `/voice/stt/ws` 可用（见 11.3）。

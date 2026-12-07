@@ -1,0 +1,98 @@
+# 最小 App（PWA）：把智能体接到手机上
+
+这一份是「聊愈有方」的第一版客户端。它不是把 Nexent 页面塞进 WebView，而是**自建一个薄后端 + 一个可安装的网页应用**：后端拿北向 Key 去调智能体，前端只跟后端说话。
+
+## 1. 为什么中间要有一层
+
+```
+手机 / 桌面浏览器（PWA，9740）
+        │  同源 HTTP + SSE
+        ▼
+app/server.py（本机薄后端，9740）
+        │  POST /nb/v1/chat/run   +  X-Api-Key
+        ▼
+Nexent 北向（3300 → guest 3000）
+        │  MCP（SSE）
+        ▼
+kimore_eval MCP 9700 / capture_quality MCP 9702
+```
+
+- **Key 不进前端。** 北向 Key 一旦写进 `app.js`，任何人打开页面就能拿走，等于把整个租户的智能体额度交出去。后端持 Key，前端只认「我这个后端」。
+- **同源就不需要 CORS，也不需要给浏览器装证书例外。** 前端与接口同一个 `origin`，SSE 直接 `fetch` 流式读。
+- **报告与账本都在本机。** 后端直接读 `media_share/reports/` 与 `mcp_server/data/history.db`，不绕 MCP，快且不占智能体轮次。
+
+## 2. 接口
+
+| 方法 | 路径 | 作用 | 备注 |
+| --- | --- | --- | --- |
+| GET | `/api/health` | 自检 | 返回 agent 名、北向地址、Key 是否就位、报告数、账本条数 |
+| POST | `/api/chat` | 对话（SSE） | 入参 `{query, subject_id}`；出参流 `meta` / `tool` / `delta` / `done` / `error` |
+| POST | `/api/upload?name=` | 上传素材 | 原始字节直传；30 MB 上限；后缀白名单；落 `media_share/uploads/` |
+| GET | `/api/reports?limit=` | 报告列表 | `pdf` / `markdown`，带大小与时间 |
+| GET | `/api/report?name=` | 下载报告 | 只允许 `reports/` 下的 `pdf`/`md`，越界一律 404 |
+| GET | `/api/history?subject_id=&weeks=` | 随访时间线 | 复用 `mcp_server/history.py`，只算同动作相邻两次的差值 |
+| GET | `/api/due` | 到期清单 | 复用 `followup_scheduler.build`，返回 `interval_days` 与 `counts` |
+| GET | `/` `/app.js` `/styles.css` `/manifest.webmanifest` `/sw.js` `/icons/*` | 静态资源 | 含 PWA 安装所需 manifest 与 service worker |
+
+SSE 事件约定（前端只依赖这五种）：
+
+| event | data | 用途 |
+| --- | --- | --- |
+| `meta` | `{agent, at}` | 开流，前端清屏并显示「正在调用」 |
+| `tool` | `{name, status, ms}` | 画工具调用轨迹 |
+| `delta` | 明文片段 | 追加正文 |
+| `done` | `{elapsed_s, chars, tools[]}` | 收流，`tools` 用于核对「有没有真调工具」 |
+| `error` | `{message}` | 失败原因，前端原样显示，不吞 |
+
+## 3. 四个屏
+
+| 屏 | 做什么 | 依赖接口 |
+| --- | --- | --- |
+| 对话 | 输入一句话 → 流式看回答 + 工具轨迹；可填受试者编号把这次评估记进账本 | `POST /api/chat` |
+| 素材 | 选本地视频上传 → 「让智能体质检」 | `POST /api/upload` → `POST /api/chat`（把落盘路径原样写进提问） |
+| 随访 | 按受试者编号查时间线；看谁到期 | `GET /api/history`、`GET /api/due` |
+| 报告 | 列本机报告，点开下载 | `GET /api/reports`、`GET /api/report` |
+
+上传后前端只拿到服务器本地路径（如 `E:\...\media_share\uploads\20261207_232521_0f43e2.mp4`）。质检时必须把这个路径写进提问——智能体的媒体工具读的是**服务器本地文件**，不是浏览器的文件对象。
+
+## 4. 启动
+
+```powershell
+# 前台调试
+C:\Python313\python.exe repo\app\server.py --port 9740
+
+# 正式：与其它服务一起常驻（看门狗第 9 条）
+E:\study\3u\ICT\启动Nexent.bat
+```
+
+- 端口：`9740`（可用 `--port` 或环境变量 `LYF_APP_PORT` 覆盖）。
+- 北向：`LYF_NEXENT_BASE`（默认 `http://127.0.0.1:3300`）、`LYF_AGENT_ID`（默认 `yaoheng_assess`）。
+- Key：`LYF_NEXENT_API_KEY`，未设时依次读 `%TEMP%\nexent_api_key.txt`、`repo\secrets\nexent_api_key.txt`。
+- 账本：`LYF_HISTORY_DB` 可指向另一份 `history.db`，默认 `mcp_server/data/history.db`。
+- 对话留痕：每次 `/api/chat` 往 `app/data/chat_log.jsonl` 追加一行（问题摘要、工具名、耗时、字数），**不落正文**。
+
+## 5. 验收记录（2026-12-07，本机）
+
+| 项 | 结果 |
+| --- | --- |
+| `/api/health`（部署副本） | `reports 609`、`ledger_records 3`、`key_present true` |
+| `/api/chat` 流式 | 200，54.5 s，237 个事件，工具轨迹 `search_memory → assess_exercise → query_criteria` |
+| `/api/upload` | 201，落盘并返回 `kind: video` |
+| `/api/history?subject_id=sc-probe` | 2 条记录，17 项差值，`median_interval_days 1` |
+| `/api/due` | `interval_days 14`，`counts.total 2`，`ok 2` |
+| `/api/report?name=...pdf` | 200，`application/pdf`，148,718 B |
+| 越界路径 | `../mcp_server/server.py` → 404 |
+| 静态资源 | `/`、`/app.js`、`/manifest.webmanifest`、`/sw.js`、`/icons/icon-192.png` 全 200 |
+
+## 6. 上线前必须补的四件事
+
+1. **真域名 + 真证书。** 现在走 `http://127.0.0.1:9740`，手机上访问要么局域网 IP（非安全上下文，浏览器会禁麦克风），要么 3443 的 HTTPS 入口。要让人真用，得有一个域名指向这台机，证书换成受信任的（Let's Encrypt 或校内 CA）。
+2. **上传限流与配额。** 目前只有 30 MB 上限，没有按人限速；公开前至少加「每 IP 每分钟 N 次」和「磁盘剩余低于 X GB 拒绝」。
+3. **报告鉴权。** `/api/report` 现在只挡路径穿越，不验身份——同一局域网的人猜到文件名就能下。真要上线，给报告加一次性 token 或登录态。
+4. **语音替代方案。** 浏览器自带的语音输入依赖安全上下文；在纯 HTTP 下要换成「先录音上传 → 服务端调 STT（9710 ws 中转 → `qwen-audio-3.1-realtime-plus`）」。
+
+## 7. 不做什么
+
+- 不做账号体系：这一版是「一台机器、一个团队」的内部工具，受试者只用去标识编号（`sub-xxx`）。
+- 不做离线评估：service worker 只缓存壳（`/`、`/app.js`、`/styles.css`），对话与报告必须联网——缓存一份旧报告比没有报告更危险。
+- 不在前端算任何指标：所有数值都来自工具返回，前端只负责显示。

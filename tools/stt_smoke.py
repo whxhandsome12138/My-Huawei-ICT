@@ -1,4 +1,4 @@
-"""语音识别链路冒烟：本机 WAV -> Nexent 后端 /voice/stt/ws -> DashScope。
+r"""语音识别链路冒烟：本机 WAV -> Nexent 后端 /voice/stt/ws -> DashScope。
 
 用法：python repo\tools\stt_smoke.py [音频.wav]
 要求：后端 STT 模型已配置（Qwen3-ASR realtime），且本机 9710 转发在跑。
@@ -6,7 +6,7 @@
       用小帧（640 B）只会转写出前几个字。
 """
 import os
-﻿import asyncio, json, wave, time
+import asyncio, json, sys, wave, time
 import numpy as np
 import websockets
 KEY = os.environ.get("DASHSCOPE_API_KEY", "")

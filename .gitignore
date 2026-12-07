@@ -75,3 +75,6 @@ agent/dist/_icon_40px_preview.png
 eval/platform_eval_*_detail.json
 # 自签证书与私钥（用 tools/make_tls_cert.py 现场生成，不进仓库）
 deploy/tls/
+
+# App 运行留痕（问题摘要与工具轨迹只在本地，不入库）
+app/data/

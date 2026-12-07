@@ -1,0 +1,322 @@
+/* 聊愈有方 · 最小 App 壳
+ * 只依赖浏览器原生能力：fetch 流式读取、FormData、localStorage。
+ * 不做任何数字计算——数字必须来自后端/智能体返回。
+ */
+(function () {
+  "use strict";
+
+  var $ = function (id) { return document.getElementById(id); };
+  var state = {
+    subject: localStorage.getItem("lyf.subject") || "",
+    uploading: null,
+    controller: null,
+    tools: [],
+  };
+
+  // ------------------------------------------------------------ 小工具
+
+  function toast(msg) {
+    var el = $("toast");
+    el.textContent = msg;
+    el.classList.add("on");
+    clearTimeout(el._t);
+    el._t = setTimeout(function () { el.classList.remove("on"); }, 2200);
+  }
+
+  function esc(s) {
+    return String(s == null ? "" : s)
+      .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function mdToHtml(text) {
+    // 极简渲染：标题、列表、粗体、换行；不做 HTML 透传。
+    var lines = esc(text).split("\n");
+    var out = [];
+    var inUl = false;
+    function closeList() { if (inUl) { out.push("</ul>"); inUl = false; } }
+    lines.forEach(function (line) {
+      var t = line.trim();
+      if (!t) { closeList(); return; }
+      var h = t.match(/^(#{1,4})\s+(.*)$/);
+      if (h) {
+        closeList();
+        out.push("<p><strong>" + h[2] + "</strong></p>");
+        return;
+      }
+      var li = t.match(/^[-*]\s+(.*)$/);
+      if (li) {
+        if (!inUl) { out.push("<ul>"); inUl = true; }
+        out.push("<li>" + li[1].replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>") + "</li>");
+        return;
+      }
+      closeList();
+      out.push("<p>" + t.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>") + "</p>");
+    });
+    closeList();
+    return out.join("");
+  }
+
+  function setTab(name) {
+    document.querySelectorAll("nav button").forEach(function (b) {
+      b.classList.toggle("on", b.dataset.tab === name);
+    });
+    document.querySelectorAll("section").forEach(function (s) {
+      s.classList.toggle("on", s.id === "tab-" + name);
+    });
+    if (name === "reports") loadReports();
+    if (name === "followup") { loadDue(); }
+  }
+
+  // ------------------------------------------------------------ 健康与受试者
+
+  function loadHealth() {
+    fetch("/api/health").then(function (r) { return r.json(); }).then(function (d) {
+      $("health").textContent = (d.key_present ? "已连上" : "缺 API Key") +
+        " · 报告 " + d.reports + " 份 · 账本 " + d.ledger_records + " 条";
+    }).catch(function () { $("health").textContent = "后端未启动"; });
+  }
+
+  function initSubject() {
+    var s = $("subject");
+    s.value = state.subject;
+    s.addEventListener("change", function () {
+      state.subject = s.value.trim();
+      localStorage.setItem("lyf.subject", state.subject);
+      if (state.subject) $("histSubject").value = state.subject;
+    });
+    if (state.subject) $("histSubject").value = state.subject;
+  }
+
+  // ------------------------------------------------------------ 对话（SSE）
+
+  function parseEvent(raw) {
+    var ev = "message", data = "";
+    raw.split("\n").forEach(function (line) {
+      if (line.indexOf("event:") === 0) ev = line.slice(6).trim();
+      else if (line.indexOf("data:") === 0) data += line.slice(5).trim();
+    });
+    if (!data) return null;
+    try { return { event: ev, data: JSON.parse(data) }; } catch (e) { return null; }
+  }
+
+  function renderTools() {
+    var box = $("tools");
+    if (!state.tools.length) {
+      box.innerHTML = '<span class="hint">还没有调用工具</span>';
+      return;
+    }
+    box.innerHTML = state.tools.map(function (t) {
+      return '<span class="pill">' + esc(t) + "</span>";
+    }).join("");
+  }
+
+  function send() {
+    var q = $("query").value.trim();
+    if (!q) { toast("先写一句要问的"); return; }
+    if (state.controller) { toast("上一次还没结束"); return; }
+
+    state.tools = [];
+    renderTools();
+    $("answer").innerHTML = '<span class="empty">思考中…</span>';
+    $("send").disabled = true;
+    $("stop").disabled = false;
+    var ctrl = new AbortController();
+    state.controller = ctrl;
+    var answer = "";
+
+    fetch("/api/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ query: q, subject_id: state.subject || null }),
+      signal: ctrl.signal,
+    }).then(function (resp) {
+      if (!resp.ok) {
+        return resp.json().then(function (d) { throw new Error(d.message || resp.status); });
+      }
+      var reader = resp.body.getReader();
+      var decoder = new TextDecoder("utf-8");
+      var buf = "";
+      function pump() {
+        return reader.read().then(function (r) {
+          if (r.done) return;
+          buf += decoder.decode(r.value, { stream: true });
+          var idx;
+          while ((idx = buf.indexOf("\n\n")) >= 0) {
+            var raw = buf.slice(0, idx);
+            buf = buf.slice(idx + 2);
+            var msg = parseEvent(raw);
+            if (!msg) continue;
+            if (msg.event === "tool") {
+              state.tools.push(msg.data.name);
+              renderTools();
+            } else if (msg.event === "delta") {
+              answer += msg.data.text;
+              $("answer").innerHTML = mdToHtml(answer);
+            } else if (msg.event === "done") {
+              $("chat-hint").textContent = "完成 · " + (msg.data.elapsed_s || "?") + " 秒 · " +
+                (msg.data.chars || 0) + " 字 · 工具 " + ((msg.data.tools || []).length) + " 次";
+              if (!(msg.data.tools || []).length) {
+                $("chat-hint").textContent += "（没调工具，数字不可信）";
+              }
+            } else if (msg.event === "error") {
+              $("answer").innerHTML = '<p style="color:#b91c1c">出错：' + esc(msg.data.message) + "</p>";
+            }
+          }
+          return pump();
+        });
+      }
+      return pump();
+    }).catch(function (err) {
+      if (err.name === "AbortError") {
+        $("answer").innerHTML += '<p class="hint">已中断。</p>';
+      } else {
+        $("answer").innerHTML = '<p style="color:#b91c1c">出错：' + esc(err.message) + "</p>";
+      }
+    }).finally(function () {
+      state.controller = null;
+      $("send").disabled = false;
+      $("stop").disabled = true;
+    });
+  }
+
+  // ------------------------------------------------------------ 上传
+
+  function upload() {
+    var f = $("file").files[0];
+    if (!f) { toast("先选一个文件"); return; }
+    if (f.size > 30 * 1024 * 1024) { toast("超过 30 MB，先压一下"); return; }
+    $("upload").disabled = true;
+    fetch("/api/upload?name=" + encodeURIComponent(f.name), {
+      method: "POST",
+      body: f,
+    }).then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
+      .then(function (res) {
+        if (!res.ok) throw new Error(res.d.message || "上传失败");
+        state.uploading = res.d;
+        var pre = $("uploaded");
+        pre.style.display = "block";
+        pre.textContent = res.d.path + "\n" + res.d.bytes + " 字节 · " + res.d.kind;
+        $("check").disabled = false;
+        toast("已上传，可以质检了");
+      })
+      .catch(function (e) { toast(e.message); })
+      .finally(function () { $("upload").disabled = false; });
+  }
+
+  function checkMedia() {
+    if (!state.uploading) { toast("先上传"); return; }
+    state.uploading.kind === "video";
+    $("query").value = "请对这段素材做采集质检：" + state.uploading.path +
+      "\n如果提出重拍建议，要说清具体哪一项不达标、阈值是多少。";
+    setTab("chat");
+    send();
+  }
+
+  // ------------------------------------------------------------ 随访
+
+  function loadDue() {
+    fetch("/api/due").then(function (r) { return r.json(); }).then(function (d) {
+      var box = $("due");
+      if (!d.available) { box.innerHTML = '<span class="empty">' + esc(d.hint || "暂无") + "</span>"; return; }
+      if (!d.items.length) {
+        box.innerHTML = '<span class="empty">没有需要复评的人（间隔 ' + esc(d.interval_days) + " 天）。</span>";
+        return;
+      }
+      var rows = d.items.map(function (it) {
+        return "<tr><td>" + esc(it.subject_id) + "</td><td class=\"status-" + esc(it.status) + "\">" +
+          esc(labelOf(it.status)) + "</td><td>" + esc(it.due_on || "—") + "</td><td>" +
+          esc(it.days_left == null ? "—" : it.days_left + " 天") + "</td><td>" +
+          esc(it.n_records) + "</td></tr>";
+      }).join("");
+      box.innerHTML = '<div class="hint">' + esc(d.needs_attention) + " 人待复评</div>" +
+        "<table><thead><tr><th>编号</th><th>状态</th><th>到期日</th><th>剩余</th><th>记录</th></tr></thead><tbody>" +
+        rows + "</tbody></table>";
+    }).catch(function () { $("due").innerHTML = '<span class="empty">读取失败</span>'; });
+  }
+
+  function labelOf(s) {
+    return { overdue: "已过期", due_today: "今天到期", due_soon: "三天内", ok: "未到期" }[s] || s;
+  }
+
+  function loadHistory() {
+    var subject = $("histSubject").value.trim();
+    if (!subject) { toast("先填编号"); return; }
+    var weeks = $("histWeeks").value;
+    fetch("/api/history?subject_id=" + encodeURIComponent(subject) + "&weeks=" + weeks)
+      .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
+      .then(function (res) {
+        var box = $("history");
+        if (!res.ok) { box.innerHTML = '<span class="empty">' + esc(res.d.message) + "</span>"; return; }
+        var d = res.d;
+        if (!d.records || !d.records.length) {
+          box.innerHTML = '<span class="empty">这个编号在账本里没有记录。</span>';
+          return;
+        }
+        var rows = d.records.map(function (r) {
+          return "<tr><td>" + esc(r.recorded_on || "—") + "</td><td>" + esc(r.exercise_id || "—") +
+            "</td><td>" + esc((r.deviations || []).map(function (x) { return x.feature_id; }).join("、") || "—") +
+            "</td><td>" + esc(r.n_frames == null ? "—" : r.n_frames) + "</td></tr>";
+        }).join("");
+        var changes = (d.changes || []).map(function (c) {
+          return "<tr><td>" + esc(c.feature_id) + "</td><td>" + esc(fmt(c.before)) + "</td><td>" +
+            esc(fmt(c.after)) + "</td><td>" + esc(fmt(c.delta)) + "</td></tr>";
+        }).join("");
+        var warn = (d.warnings || []).map(function (w) { return '<div class="hint">· ' + esc(w) + "</div>"; }).join("");
+        box.innerHTML = warn +
+          "<table><thead><tr><th>日期</th><th>动作</th><th>偏离项</th><th>帧数</th></tr></thead><tbody>" +
+          rows + "</tbody></table>" +
+          (changes ? "<h2 style=\"margin-top:14px\">相邻两次的变化</h2><table><thead><tr><th>特征</th><th>前</th><th>后</th><th>差值</th></tr></thead><tbody>" +
+            changes + "</tbody></table>" : '<div class="hint">只有一次记录，暂时没有可比的两点。</div>') +
+          '<div class="hint">只列数值差，不判断好转或恶化。</div>';
+      })
+      .catch(function () { $("history").innerHTML = '<span class="empty">读取失败</span>'; });
+  }
+
+  function fmt(v) {
+    if (v == null) return "—";
+    return typeof v === "number" ? (Math.round(v * 1000) / 1000).toString() : String(v);
+  }
+
+  // ------------------------------------------------------------ 报告
+
+  function loadReports() {
+    fetch("/api/reports?limit=60").then(function (r) { return r.json(); }).then(function (d) {
+      var box = $("reports");
+      if (!d.items.length) { box.innerHTML = '<span class="empty">还没有报告。</span>'; return; }
+      box.innerHTML = "<table><thead><tr><th>文件</th><th>类型</th><th>大小</th><th>时间</th></tr></thead><tbody>" +
+        d.items.map(function (it) {
+          return "<tr><td><a href=\"/api/report?name=" + encodeURIComponent(it.name) +
+            "\" target=\"_blank\" rel=\"noopener\">" + esc(it.name) + "</a></td><td>" + esc(it.kind) +
+            "</td><td>" + Math.round(it.bytes / 1024) + " KB</td><td>" + esc(it.mtime) + "</td></tr>";
+        }).join("") + "</tbody></table>";
+    }).catch(function () { $("reports").innerHTML = '<span class="empty">读取失败</span>'; });
+  }
+
+  // ------------------------------------------------------------ 启动
+
+  document.querySelectorAll("nav button").forEach(function (b) {
+    b.addEventListener("click", function () { setTab(b.dataset.tab); });
+  });
+  document.querySelectorAll(".pill.quick").forEach(function (p) {
+    p.addEventListener("click", function () { $("query").value = p.textContent.trim(); });
+  });
+
+  $("send").addEventListener("click", send);
+  $("stop").addEventListener("click", function () {
+    if (state.controller) state.controller.abort();
+  });
+  $("upload").addEventListener("click", upload);
+  $("check").addEventListener("click", checkMedia);
+  $("loadHist").addEventListener("click", loadHistory);
+  $("reloadReports").addEventListener("click", loadReports);
+
+  initSubject();
+  loadHealth();
+  loadDue();
+  loadReports();
+
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.register("/sw.js").catch(function () { /* 壳离线缓存失败不阻塞 */ });
+  }
+})();

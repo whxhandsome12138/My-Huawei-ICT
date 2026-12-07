@@ -18,7 +18,8 @@ param(
     [int]$Forward6Port = 3301,
     [int]$TlsPort = 3443,
     [int]$RelayPort = 9710,
-    [int]$ReviewPort = 9720
+    [int]$ReviewPort = 9720,
+    [int]$AppPort = 9740
 )
 
 $ErrorActionPreference = 'Continue'
@@ -127,7 +128,7 @@ if ($SkipVm) {
 # ---------- 3. MCP + 采集质检 + 媒体服务 + 3300 转发 ----------
 Log '[3/4] 检查 MCP / 采集质检 / 媒体服务 / 转发…'
 & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $WinDir 'watchdog.ps1') `
-    -McpPort $McpPort -CapturePort $CapturePort -MediaPort $MediaPort -ForwardPort $ForwardPort -Forward6Port $Forward6Port -RelayPort $RelayPort -TlsPort $TlsPort -ReviewPort $ReviewPort | Out-Null
+    -McpPort $McpPort -CapturePort $CapturePort -MediaPort $MediaPort -ForwardPort $ForwardPort -Forward6Port $Forward6Port -RelayPort $RelayPort -TlsPort $TlsPort -ReviewPort $ReviewPort -AppPort $AppPort | Out-Null
 Start-Sleep -Seconds 3
 $mcpOk  = Test-Port '127.0.0.1' $McpPort
 $capOk  = Test-Port '127.0.0.1' $CapturePort
@@ -229,7 +230,26 @@ if ($v6) {
 Log ("  MCP (SSE)   : http://127.0.0.1:{0}/sse" -f $McpPort) 'White'
 Log ("  采集质检SSE : http://127.0.0.1:{0}/sse" -f $CapturePort) 'White'
 Log ("  媒体服务    : http://127.0.0.1:{0}/" -f $MediaPort) 'White'
+# 4e 最小 App（9740）：PWA 壳 + 北向转发 + 上传 + 账本 + 报告
+$batApp = Join-Path $Here 'launch_app.bat'
+if (Test-Port '127.0.0.1' $AppPort) {
+    Log ("      App {0} 已在监听" -f $AppPort) 'Green'
+} elseif (Test-Path $batApp) {
+    Log ("      启动 App {0} ..." -f $AppPort) 'Gray'
+    $r = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{
+        CommandLine = "cmd.exe /c `"$batApp`" --port $AppPort"
+    }
+    if (Wait-Port '127.0.0.1' $AppPort 20 'app') {
+        Log ("      App {0} 已启动" -f $AppPort) 'Green'
+    } else {
+        Log ("      [警告] App {0} 没起来（看 app\data\app.log）" -f $AppPort) 'Yellow'
+    }
+} else {
+    Log '      [跳过] 没有 launch_app.bat' 'Yellow'
+}
+
 Log ("  复核页      : http://127.0.0.1:{0}/" -f $ReviewPort) 'White'
+Log ("  App         : http://127.0.0.1:{0}/" -f $AppPort) 'White'
 if (Test-Port '127.0.0.1' $TlsPort) {
     Log ("  >>> 语音版  : https://127.0.0.1:{0}/zh" -f $TlsPort) 'Green'
     # 队友用哪条：Radmin(26.*) > 校园网(100.*) > 其它内网 > VMware 网段

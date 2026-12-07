@@ -14,6 +14,7 @@ param(
     [int]$TlsPort = 3443,
     [int]$RelayPort = 9710,
     [int]$ReviewPort = 9720,
+    [int]$AppPort = 9740,
     [switch]$KeepVm
 )
 
@@ -67,6 +68,7 @@ Stop-Listener $ForwardPort '3300 转发'
 Stop-Listener $Forward6Port '3301 IPv6 转发'
 Stop-Listener $TlsPort '3443 HTTPS 入口'
 Stop-Listener $ReviewPort '9720 康复师复核'
+Stop-Listener $AppPort '9740 最小 App'
 Stop-Listener $RelayPort '9710 语音中转'
 Stop-Listener $CapturePort '采集质检'
 Stop-Listener $MediaPort   '媒体服务'

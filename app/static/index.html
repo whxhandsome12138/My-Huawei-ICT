@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#fafaf8">
+<meta name="description" content="聊愈有方 · 动作评估与随访（最小 App 壳）">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icons/icon-192.png">
+<link rel="apple-touch-icon" href="/icons/icon-192.png">
+<link rel="stylesheet" href="/styles.css">
+<title>聊愈有方</title>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <h1>聊愈有方</h1>
+    <span id="health">连接中…</span>
+  </div>
+  <div class="subject-bar">
+    <input id="subject" type="text" inputmode="latin" autocomplete="off" spellcheck="false"
+           placeholder="受试者编号，如 sub-C03（只存编号，不存姓名）">
+  </div>
+  <nav>
+    <button class="on" data-tab="chat">对话</button>
+    <button data-tab="media">素材</button>
+    <button data-tab="followup">随访</button>
+    <button data-tab="reports">报告</button>
+  </nav>
+</header>
+
+<main>
+  <!-- 对话 -->
+  <section id="tab-chat" class="on">
+    <div class="card">
+      <h2>直接问</h2>
+      <textarea id="query" placeholder="例：Es2-467acf3acb6a8191d6ef 这次偏离在哪？参照分布多少人？"></textarea>
+      <div class="row" style="margin-top:10px">
+        <button class="primary" id="send">开始评估</button>
+        <button class="ghost" id="stop" disabled>中断</button>
+        <span class="hint" id="chat-hint">一次完整评估约 40–70 秒</span>
+      </div>
+      <div class="hint">快捷问题：
+        <span class="pill quick">我上次评估是两周前，帮我看看这几次有没有变化</span>
+        <span class="pill quick">把这次的偏离项和参照分布讲清楚，数值带单位</span>
+        <span class="pill quick">这次采集的素材合格吗？不合格要重拍什么</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>过程</h2>
+      <div class="tools" id="tools"><span class="hint">还没有调用工具</span></div>
+    </div>
+
+    <div class="card">
+      <h2>回答</h2>
+      <div class="answer" id="answer"><span class="empty">回答会出现在这里。</span></div>
+    </div>
+  </section>
+
+  <!-- 素材 -->
+  <section id="tab-media">
+    <div class="card">
+      <h2>上传素材（先质检，再评估）</h2>
+      <input id="file" type="file" accept="video/*,image/*">
+      <div class="row" style="margin-top:10px">
+        <button class="primary" id="upload">上传</button>
+        <button class="ghost" id="check" disabled>让智能体质检</button>
+      </div>
+      <div class="hint">限制：视频 12 秒左右、720p、mp4；照片竖构图、全身、光线均匀。单文件 30 MB 以内。</div>
+      <pre class="path" id="uploaded" style="display:none"></pre>
+    </div>
+    <div class="card">
+      <h2>规则</h2>
+      <div class="hint">
+        质检门槛与平台一致：<br>
+        · 画面里要有人（关键点覆盖 ≥5%），否则直接不合格；<br>
+        · 姿态覆盖 ≥95% 合格、85–95% 提醒、&lt;85% 不合格；<br>
+        · 模糊帧 ≤30% 合格、30–45% 提醒、&gt;45% 不合格；<br>
+        · 关键点出画 &gt;2% 才算裁切；亮度 60–200；抖动 0.05/0.12。
+      </div>
+    </div>
+  </section>
+
+  <!-- 随访 -->
+  <section id="tab-followup">
+    <div class="card">
+      <h2>该复评的人</h2>
+      <div id="due"><span class="empty">加载中…</span></div>
+    </div>
+    <div class="card">
+      <h2>这条时间线</h2>
+      <div class="row" style="margin-bottom:10px">
+        <input id="histSubject" type="text" placeholder="受试者编号" style="flex:1;min-width:0">
+        <select id="histWeeks" style="width:110px">
+          <option value="4">4 周</option>
+          <option value="12" selected>12 周</option>
+          <option value="52">52 周</option>
+        </select>
+        <button class="ghost" id="loadHist">查询</button>
+      </div>
+      <div id="history"><span class="empty">输入编号后查询。</span></div>
+    </div>
+  </section>
+
+  <!-- 报告 -->
+  <section id="tab-reports">
+    <div class="card">
+      <h2>报告</h2>
+      <div class="row" style="margin-bottom:8px">
+        <button class="ghost" id="reloadReports">刷新</button>
+        <span class="hint">康复师版 / 居家版各有 PDF 与 Markdown</span>
+      </div>
+      <div class="file-list" id="reports"><span class="empty">加载中…</span></div>
+    </div>
+  </section>
+</main>
+
+<footer>示例壳：只做「能跑通的一条线」，不含账号体系与离线缓存策略。</footer>
+<div class="toast" id="toast"></div>
+
+<script src="/app.js"></script>
+</body>
+</html>
