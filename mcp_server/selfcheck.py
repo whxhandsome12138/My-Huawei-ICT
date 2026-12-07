@@ -44,6 +44,8 @@ EXPECTED_TOOLS = {
     "list_samples",
     "search_capabilities",
     "inspect_capability",
+    "record_assessment",
+    "subject_history",
 }
 EXPECTED_PROPS = {
     "assess_exercise": {"sample_id", "mode", "include_candidates"},
@@ -53,6 +55,8 @@ EXPECTED_PROPS = {
     "list_samples": {"exercise_id", "limit"},
     "search_capabilities": {"query", "kind", "limit"},
     "inspect_capability": {"capability_id"},
+    "record_assessment": {"subject_id", "sample_id", "recorded_on", "note"},
+    "subject_history": {"subject_id", "weeks", "exercise_id"},
 }
 
 CheckFn = Callable[[], Awaitable[tuple[bool, str]]]
@@ -474,11 +478,11 @@ async def run(port: int, out_dir: str, host: str = "127.0.0.1") -> int:
             async def t_catalog_counts() -> tuple[bool, str]:
                 env = await call("search_capabilities", {"query": "评估"})
                 counts = (env.get("data") or {}).get("catalog_counts") or {}
-                expect = {"tool": 12, "skill": 6, "feature": 17, "class": 12}
+                expect = {"tool": 14, "skill": 6, "feature": 17, "class": 12}
                 ok = all(counts.get(k) == v for k, v in expect.items())
                 return ok, f"counts={counts}"
 
-            await ck.check("D 能力目录", "目录规模 = 12 工具 / 6 技能 / 17 特征 / 12 类", t_catalog_counts)
+            await ck.check("D 能力目录", "目录规模 = 14 工具 / 6 技能 / 17 特征 / 12 类", t_catalog_counts)
 
             async def t_class_boundary() -> tuple[bool, str]:
                 """本体类必须带「不承载 / 误用后果」两条注解，否则质量卡的风险披露会退回 1 分。"""
@@ -513,6 +517,54 @@ async def run(port: int, out_dir: str, host: str = "127.0.0.1") -> int:
                 return not missing, f"3 个多模态工具齐全={not missing} 缺={missing}"
 
             await ck.check("D 能力目录", "多模态工具带不承载/误用后果注解并锚定 Evidence", t_multimodal_boundary)
+
+            # ------------------------------------------------------------------
+            # E 随访账本：能存、能取、能拒（去标识是硬校验，不是提示语）
+            # ------------------------------------------------------------------
+            subject = "sc-probe"
+            today = time.strftime("%Y-%m-%d")
+            yesterday = time.strftime("%Y-%m-%d", time.localtime(time.time() - 86400))
+
+            async def t_ledger_roundtrip() -> tuple[bool, str]:
+                first = await call("record_assessment", {"subject_id": subject, "sample_id": FULL, "recorded_on": yesterday})
+                d1 = first.get("data") or {}
+                second = await call("record_assessment", {"subject_id": subject, "sample_id": SECOND, "recorded_on": today})
+                d2 = second.get("data") or {}
+                hist = await call("subject_history", {"subject_id": subject, "weeks": 12})
+                h = hist.get("data") or {}
+                ok = (
+                    first["status"] == "ok"
+                    and second["status"] == "ok"
+                    and d2.get("records_for_subject") == 2
+                    and h.get("n_records") == 2
+                    and len(h.get("changes") or []) > 0
+                )
+                return ok, f"records={h.get('n_records')} changes={len(h.get('changes') or [])}"
+
+            await ck.check("E 随访账本", "记录两次后可取回时间线与跨次差值", t_ledger_roundtrip)
+
+            async def t_ledger_idempotent() -> tuple[bool, str]:
+                env = await call("record_assessment", {"subject_id": subject, "sample_id": FULL, "recorded_on": yesterday})
+                d = env.get("data") or {}
+                ok = d.get("created") is False and d.get("replaced") is True and d.get("records_for_subject") == 2
+                return ok, f"created={d.get('created')} replaced={d.get('replaced')} n={d.get('records_for_subject')}"
+
+            await ck.check("E 随访账本", "同一 sample_id 重复记录是覆盖而非新增", t_ledger_idempotent)
+
+            async def t_ledger_deid() -> tuple[bool, str]:
+                env = await call("record_assessment", {"subject_id": "zhangsan@example.com", "sample_id": FULL})
+                e = env.get("error") or {}
+                ok = e.get("code") == "INVALID_ARGUMENT" and "邮箱" in (e.get("message") or "")
+                return ok, f"code={e.get('code')}"
+
+            await ck.check("E 随访账本", "邮箱形态的 subject_id 被拒（去标识硬校验）", t_ledger_deid)
+
+            async def t_ledger_unknown_sample() -> tuple[bool, str]:
+                env = await call("record_assessment", {"subject_id": subject, "sample_id": "Es2-00000000000000000000"})
+                e = env.get("error") or {}
+                return e.get("code") == "SAMPLE_NOT_FOUND", f"code={e.get('code')}"
+
+            await ck.check("E 随访账本", "未知 sample_id → SAMPLE_NOT_FOUND", t_ledger_unknown_sample)
 
     passed = sum(1 for r in ck.rows if r["ok"])
     total = len(ck.rows)

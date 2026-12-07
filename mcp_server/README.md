@@ -2,7 +2,7 @@
 
 ## 这是什么
 
-与 B 的 `exercise-assessment-kimore` **接口一致**的 MCP 服务：5 个冻结工具走 KIMORE 67 段真实回放，另加 2 个只读的**能力目录**工具。默认 SSE 端口 9700（本机开发另可用 9100/9110）。
+与 B 的 `exercise-assessment-kimore` **接口一致**的 MCP 服务：5 个冻结工具走 KIMORE 67 段真实回放，另加 2 个只读的**能力目录**工具与 2 个**随访账本**工具（共 9 个 MCP 工具）。默认 SSE 端口 9700（本机开发另可用 9100/9110）。
 
 存在的理由只有一个：**把「等网络通」变成「改一个 endpoint」**。
 
@@ -10,13 +10,13 @@
 
 ```powershell
 python -m mcp_server.server --port 9700        # 启动
-python -m mcp_server.selfcheck --port 9700     # 自测：34 项断言（A 发现 / B 工具 / C 失败 / D 能力目录）
+python -m mcp_server.selfcheck --port 9700     # 自测：38 项断言（A 发现 / B 工具 / C 失败 / D 能力目录 / E 随访账本）
 python tools/gen_capabilities.py               # 重新生成 capabilities.json 与 docs/capability-graph.md
 ```
 
 端点：SSE `http://0.0.0.0:9700/sse`；Streamable HTTP `http://0.0.0.0:9700/mcp`。
 
-## 七个工具
+## 九个工具
 
 | 工具 | 说明 |
 | :-- | :-- |
@@ -27,12 +27,14 @@ python tools/gen_capabilities.py               # 重新生成 capabilities.json 
 | `plan_session` | 多段记录的对比与随访计划 |
 | `search_capabilities` | 按关键词检索本智能体可用的能力：工具、技能、17 个特征、本体类 |
 | `inspect_capability` | 一项能力的完整卡片：入参、产出、依赖与提供、错误码、关联本体类与上下游 |
+| `record_assessment` | 把一条评估记进随访账本（去标识编号 + 日期），同一 `sample_id` 幂等覆盖 |
+| `subject_history` | 取某人的时间线（默认 12 周）：逐对相邻记录的特征差值、间隔天数、可比性提示 |
 
-后两个是**只读的自我描述**，不产出任何病例数值：问「你们能检查视频质量吗」「随访是怎么做的」时，智能体先检索再回答，查不到就直说没有，而不是用通用医学知识编。
+中间两个是**只读的自我描述**，不产出任何病例数值：问「你们能检查视频质量吗」「随访是怎么做的」时，智能体先检索再回答，查不到就直说没有，而不是用通用医学知识编。
 
 ## 能力目录
 
-`capabilities.json`（约 59 KB）由 `tools/gen_capabilities.py` 从四处来源生成，**不要手改**：
+`capabilities.json`（约 74 KB，14 个工具）由 `tools/gen_capabilities.py` 从四处来源生成，**不要手改**：
 
 | 来源 | 贡献 |
 | :-- | :-- |
@@ -41,7 +43,31 @@ python tools/gen_capabilities.py               # 重新生成 capabilities.json 
 | `ontology/ontology.ttl` | 12 个本体类 |
 | `skills/S*/SKILL.md` + `references/*.md` | 6 个技能、11 份参考文档 |
 
-目录规模：12 个工具 / 6 个技能 / 17 个特征 / 12 个类，94 条边（技能→工具、特征→类、工具→特征）。关系图见 `docs/capability-graph.md`（Mermaid，自动生成）。
+目录规模：14 个工具 / 6 个技能 / 17 个特征 / 12 个类，100 条边（技能→工具、特征→类、工具→特征）。关系图见 `docs/capability-graph.md`（Mermaid，自动生成）。
+
+## 随访账本（`record_assessment` / `subject_history`）
+
+单次评估只回答「这一次怎么样」。随访需要时间线，所以服务里带一个**本地 SQLite 账本**，
+只存去标识编号，不存量表分，也不判断「有没有进步」：
+
+```python
+record_assessment(subject_id="sub-007", sample_id="Es2-467acf3acb6a8191d6ef", recorded_on="2026-11-30", note="首评")
+record_assessment(subject_id="sub-007", sample_id="Es2-fbab3ba3e46a4ea94233", recorded_on="2026-12-07")
+subject_history(subject_id="sub-007", weeks=12)
+```
+
+`subject_history` 返回逐对相邻记录的 `changes[]`（`feature_id / before / after / delta / movement_direction`）、
+`interval_days`、`median_interval_days`、`comparability`（只比同动作）和 `warnings`
+（无记录 / 只有一条 / 跨动作 / 有效率低于 0.8）。**默认不算「进步/退步」**：3° 与 0.03 在不同特征上
+意义不同，是否算改善由治疗师判断，本服务只给数值差。
+
+边界（写在 `capabilities.json` 的 `does_not_carry` 里，也由 selfcheck 守着）：
+
+- 不存姓名、手机号、邮箱、病历号；`subject_id` 只接受 `sub-007` 这类 2–32 位编号，
+  邮箱与 11 位以上纯数字直接被拒（`INVALID_ARGUMENT`）。
+- 不存 cTS / cPO / cCF 量表分，也不写「疗效」结论。
+- 同一 `sample_id` 重复记录是幂等覆盖（`created=false, replaced=true`），不会把同一段录制算两次。
+- 存储位置 `mcp_server/data/history.db`，可用环境变量 `LYF_HISTORY_DB` 改到别处；不上传云端。
 
 ## 只读候选视图（`assess_exercise(include_candidates=true)`）
 

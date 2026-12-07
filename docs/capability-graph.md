@@ -17,6 +17,8 @@ graph LR
     tool_analyze_video["analyze_video"]
     tool_analyze_audio["analyze_audio"]
     tool_knowledge_base_search["knowledge_base_search"]
+    tool_record_assessment["record_assessment"]
+    tool_subject_history["subject_history"]
   end
   subgraph skills
     skill_S1_intake(["S1_intake"])
@@ -53,6 +55,9 @@ graph LR
   skill_S5_override --> skill_S2_assess_explain
   skill_S6_capture_check --> tool_check_video_capture
   tool_dual_report --> tool_check_video_capture
+  tool_record_assessment --> tool_assess_exercise
+  tool_subject_history --> tool_record_assessment
+  skill_S4_followup --> tool_subject_history
 ```
 
 特征（feature.*）由 `tool.assess_exercise` / `tool.query_criteria` / `tool.explain_deviation` 暴露，全部 `instance_of class.Feature`；逐条清单见 `mcp_server/capabilities.json`。

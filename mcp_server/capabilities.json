@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0",
-  "generated_at": "2026-12-07T05:47:06+00:00",
+  "generated_at": "2026-12-07T12:22:46+00:00",
   "generator": "tools/gen_capabilities.py",
   "sources": [
     "mcp_server/fixtures/real_query_criteria.json",
@@ -10,7 +10,7 @@
     "skills/*/references/*.md"
   ],
   "counts": {
-    "tool": 12,
+    "tool": 14,
     "skill": 6,
     "feature": 17,
     "class": 12
@@ -679,6 +679,139 @@
         "文献",
         "查资料",
         "依据"
+      ]
+    },
+    {
+      "id": "tool.record_assessment",
+      "kind": "tool",
+      "name": "record_assessment",
+      "title": "随访记账（写入时间线）",
+      "summary": "把一次评估按去标识编号（sub-007）写进本地随访账本，供以后比较。同一 sample_id 重复记录是覆盖。不存临床量表分。",
+      "server": "kimore_eval",
+      "endpoint": "http://127.0.0.1:9700/sse",
+      "port": 9700,
+      "inputs": [
+        {
+          "name": "subject_id",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "sample_id",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "recorded_on",
+          "type": "string",
+          "required": false
+        },
+        {
+          "name": "note",
+          "type": "string",
+          "required": false
+        }
+      ],
+      "outputs": [
+        "created",
+        "replaced",
+        "records_for_subject",
+        "deviations[]",
+        "storage"
+      ],
+      "error_codes": [
+        "INVALID_ARGUMENT",
+        "SAMPLE_NOT_FOUND"
+      ],
+      "requires": [
+        "kinematics_17"
+      ],
+      "provides": [
+        "followup_ledger"
+      ],
+      "tags": [
+        "followup",
+        "ledger",
+        "write"
+      ],
+      "provenance": {
+        "file": "mcp_server/capabilities.json",
+        "contract": "deliver/handoff/.../contracts/tool_schemas_frozen.json",
+        "license": "MIT（本仓库实现）；数值取自 KIMORE 数据集，再分发已获作者授权（见 NOTICE）。",
+        "does_not_carry": "不承载受试者身份信息，也不承载临床量表分（cTS / cPO / cCF）；只存去标识编号、本次运动学读数与偏离项。",
+        "misuse_consequence": "把姓名、手机号或量表分写进账本，或把它当成病历系统使用，越过数据边界与隐私要求。"
+      },
+      "aliases": [
+        "存档",
+        "存一下",
+        "记账",
+        "建档",
+        "随访记录",
+        "记下来"
+      ]
+    },
+    {
+      "id": "tool.subject_history",
+      "kind": "tool",
+      "name": "subject_history",
+      "title": "随访时间线（取回历次记录）",
+      "summary": "按去标识编号取回历次记录、同特征跨次数值差与间隔天数。只给数值变化，不做「好转 / 恶化」判断。",
+      "server": "kimore_eval",
+      "endpoint": "http://127.0.0.1:9700/sse",
+      "port": 9700,
+      "inputs": [
+        {
+          "name": "subject_id",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "weeks",
+          "type": "integer",
+          "required": false
+        },
+        {
+          "name": "exercise_id",
+          "type": "string",
+          "required": false
+        }
+      ],
+      "outputs": [
+        "records[]",
+        "changes[]",
+        "interval_days",
+        "comparability",
+        "warnings[]"
+      ],
+      "error_codes": [
+        "INVALID_ARGUMENT"
+      ],
+      "requires": [
+        "followup_ledger"
+      ],
+      "provides": [
+        "longitudinal_comparison"
+      ],
+      "tags": [
+        "followup",
+        "ledger",
+        "read"
+      ],
+      "provenance": {
+        "file": "mcp_server/capabilities.json",
+        "contract": "deliver/handoff/.../contracts/tool_schemas_frozen.json",
+        "license": "MIT（本仓库实现）；数值取自 KIMORE 数据集，再分发已获作者授权（见 NOTICE）。",
+        "does_not_carry": "不承载疗效判断：数值差只说明测量值变了，不说明好转、恶化或治疗有效。",
+        "misuse_consequence": "把「夹角变大 2°」说成「康复有进步」，或据此调整训练计划，把描述性差异当临床结论。"
+      },
+      "aliases": [
+        "随访",
+        "时间线",
+        "历史",
+        "上次",
+        "之前几次",
+        "变化趋势",
+        "档案"
       ]
     },
     {
@@ -2350,6 +2483,21 @@
       "from": "tool.dual_report",
       "to": "tool.check_video_capture",
       "relation": "depends_on"
+    },
+    {
+      "from": "tool.record_assessment",
+      "to": "tool.assess_exercise",
+      "relation": "depends_on"
+    },
+    {
+      "from": "tool.subject_history",
+      "to": "tool.record_assessment",
+      "relation": "depends_on"
+    },
+    {
+      "from": "skill.S4_followup",
+      "to": "tool.subject_history",
+      "relation": "uses_tool"
     },
     {
       "from": "tool.analyze_image",

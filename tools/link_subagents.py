@@ -73,7 +73,7 @@ def main() -> int:
 
     # B5 表：主智能体只留评估主线 + 能力目录 10 个工具、3 个 Skill；其余下放给子智能体
     # P0-1 v70：加 48 search_capabilities / 49 inspect_capability（租户工具池里的新行）
-    MAIN_TOOLS = [40, 41, 42, 43, 48, 49, 19, 3, 5, 2]   # list/assess/explain/criteria/search/inspect/kb/analyze_*
+    MAIN_TOOLS = [40, 41, 42, 43, 48, 49, 50, 51, 19, 3, 5, 2]   # + 随访记账/时间线（50 record_assessment / 51 subject_history）
     MAIN_SKILLS = [12, 24, 22]                       # assess-and-explain / intake / override
     pool = api("/tool/list")
     pool_ids = {t["tool_id"] for t in (pool if isinstance(pool, list) else pool.get("data") or []) if t.get("tool_id")}

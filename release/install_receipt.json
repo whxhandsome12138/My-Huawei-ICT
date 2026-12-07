@@ -1,7 +1,7 @@
 {
   "schema": "install_receipt/1.0",
-  "generated_at": "2026-12-07T20:07:57+0800",
-  "elapsed_sec": 15.6,
+  "generated_at": "2026-12-07T20:32:15+0800",
+  "elapsed_sec": 20.4,
   "host": "DESKTOP-7P6D7IB",
   "levels": {
     "installation": "passed",
@@ -19,7 +19,7 @@
       "level": "installation",
       "check": "能力目录 capabilities.json",
       "status": "passed",
-      "detail": "{'tool': 12, 'skill': 6, 'feature': 17, 'class': 12} edges=97"
+      "detail": "{'tool': 14, 'skill': 6, 'feature': 17, 'class': 12} edges=100"
     },
     {
       "level": "installation",
@@ -59,15 +59,15 @@
     },
     {
       "level": "activation",
-      "check": "MCP 自检（9700，34 项断言）",
+      "check": "MCP 自检（9700，38 项断言）",
       "status": "passed",
-      "detail": "34/34 PASS"
+      "detail": "38/38 PASS"
     },
     {
       "level": "activation",
       "check": "平台侧 guardrail 已打开，且含红旗兜底规则",
       "status": "passed",
-      "detail": "v77 enabled=True，规则 8 条，红旗相关 1 条"
+      "detail": "v78 enabled=True，规则 8 条，红旗相关 1 条"
     },
     {
       "level": "startup",

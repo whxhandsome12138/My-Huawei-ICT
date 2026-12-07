@@ -18,7 +18,7 @@
 | `eval_label` | `tools/platform_eval_run.py` 的 `expected_answer()` | 下次评测即生效 | 是（改的是判分口径本身） |
 | `capabilities` | `mcp_server/capabilities.json` | MCP 重启 | 否（跑 `--check` + selfcheck） |
 | `ontology` | `ontology/*.ttl` | SHACL 校验 + 质量卡 | 否（结构校验） |
-| `deploy` | 启动脚本、watchdog、端口 | 重启进程 | 否（自检 34 项） |
+| `deploy` | 启动脚本、watchdog、端口 | 重启进程 | 否（自检 38 项） |
 
 提示词为什么排最高：v66 里「读数表前 3 项即偏离项」这一句，被 60/67 条回答照抄成事实错误。自然语言系统提示词是全局逐字放大；`references` 是按需读取，改错的爆炸半径小一个量级。这也是为什么疗愈师画像走 `references/local-context.md` 而不是提示词。
 

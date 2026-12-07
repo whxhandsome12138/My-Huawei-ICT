@@ -90,12 +90,12 @@ def level_installation() -> list[Check]:
     try:
         cap = json.loads(_read(ROOT / "mcp_server" / "capabilities.json"))
         counts = cap.get("counts") or {}
-        want = {"tool": 12, "skill": 6, "feature": 17, "class": 12}
+        want = {"tool": 14, "skill": 6, "feature": 17, "class": 12}
         edges = len(cap.get("edges") or [])
-        if counts == want and edges >= 97:
+        if counts == want and edges >= 100:
             c.ok(f"{counts} edges={edges}")
         else:
-            c.bad(f"counts={counts} edges={edges}（期望 {want} 且 edges>=97）")
+            c.bad(f"counts={counts} edges={edges}（期望 {want} 且 edges>=100）")
     except Exception as exc:  # noqa: BLE001
         c.bad(f"读不出来：{exc}")
     out.append(c)
@@ -155,7 +155,7 @@ def level_installation() -> list[Check]:
 def level_activation() -> list[Check]:
     out: list[Check] = []
 
-    c = Check("activation", "MCP 自检（9700，34 项断言）")
+    c = Check("activation", "MCP 自检（9700，38 项断言）")
     code, log = _run([sys.executable, str(ROOT / "mcp_server" / "selfcheck.py"), "--port", "9700"], timeout=180)
     m = re.search(r"(\d+)/(\d+) PASS", log or "")
     if code == 0 and m and m.group(1) == m.group(2):

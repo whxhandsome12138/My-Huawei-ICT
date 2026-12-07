@@ -100,7 +100,7 @@ Get-NetTCPConnection -State Listen | Where-Object LocalPort -in 3300,9700,9702,9
 # 看门狗最近 10 条
 Get-Content "E:\study\3u\ICT\test\My-Huawei-ICT\deploy\windows\watchdog.log" -Tail 10
 
-# 端到端探活（34 项断言）
+# 端到端探活（38 项断言）
 cd E:\study\3u\ICT\test\My-Huawei-ICT\mcp_server
 .\.venv\Scripts\python.exe selfcheck.py --port 9700
 ```
@@ -496,3 +496,52 @@ python tools\northbound_client.py --usage
 外部业务系统真正接进来（比如随访 App、门店平板），以及给外部调用方看的使用看板。
 目前做到的是「通道可用 + 使用可计数 + 有示例客户端」，
 下一步是拿一个真实客户端（哪怕是 20 行的脚本或一个网页）接一次，把截图留作证据。
+
+## 15. 随访账本（`record_assessment` / `subject_history`）
+
+### 15.1 它解决什么问题
+
+单次评估只回答「这一次怎么样」。真实使用里治疗师一定会问「比上次好转了吗」，
+而「上次」需要一个能跨会话保存的时间线。账本就是那条时间线：**只存去标识编号与数值，不存量表分、不下结论**。
+
+### 15.2 存在哪、存了什么
+
+| 项 | 值 |
+| :-- | :-- |
+| 位置 | `mcp_server/data/history.db`（SQLite） |
+| 覆盖 | 环境变量 `LYF_HISTORY_DB` 指定别的路径 |
+| 表 | `assessments(id, subject_id, sample_id UNIQUE, exercise_id, recorded_on, n_frames, valid_frame_ratio, deviations_json, observed_json, note, report_url, created_at)` |
+| 索引 | `idx_assessments_subject(subject_id, recorded_on)` |
+| 不存 | 姓名、手机号、邮箱、病历号、cTS / cPO / cCF、任何「疗效」文字 |
+
+去标识是**硬校验**，不是口头约定：`subject_id` 必须是 2–32 位 `[A-Za-z0-9_.-]`，
+含邮箱（`@`）或 11 位以上纯数字直接 `INVALID_ARGUMENT`。
+
+### 15.3 两个工具
+
+| 工具 | 入参 | 返回要点 |
+| :-- | :-- | :-- |
+| `record_assessment` | `subject_id`、`sample_id`、`recorded_on`（可省，默认今天）、`note` | `created` / `replaced` / `records_for_subject`、本次偏离项、`storage{kind:"local_sqlite", deidentified:true}` |
+| `subject_history` | `subject_id`、`weeks`（默认 12）、`exercise_id`（可选） | 逐对相邻记录的 `changes[]`、`interval_days`、`median_interval_days`、`comparability`、`warnings`、`next_step` |
+
+两个工具的响应都带 `provenance.replay.mode = "local_ledger"`，与回放工具的 `exact` / `derived` 区分开。
+
+### 15.4 为什么默认不算「进步」
+
+`changes[].movement_direction` 只有 `increased` / `decreased`，没有 `better` / `worse`：
+同一个 +2° 在左右侧、在不同特征上含义相反。是否算改善要结合动作条件、采集质量与临床判断，
+服务只给数值差；这一条也写进了 `capabilities.json` 的 `misuse_consequence` 与 selfcheck 的 E 段断言。
+
+### 15.5 验收与清理
+
+```powershell
+python mcp_server/selfcheck.py --port 9700   # 38/38，E 段 4 条是账本
+python tools/install_receipt.py              # 四级回执
+
+# 清空（原型阶段按需）
+Remove-Item mcp_server/data/history.db -ErrorAction SilentlyContinue
+```
+
+验收要看的四件事：① 同一 `sample_id` 再记一次是 `created=false, replaced=true`，不重复计数；
+② 邮箱被拒；③ 未知 `sample_id` 返回 `SAMPLE_NOT_FOUND`；④ `subject_history` 的 `changes` 只比同一动作。
+

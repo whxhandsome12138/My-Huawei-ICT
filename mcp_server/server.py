@@ -32,6 +32,7 @@ import os
 import re
 import sys
 import uuid
+from pathlib import Path
 from difflib import SequenceMatcher
 from typing import Annotated, Any, Literal
 
@@ -48,6 +49,11 @@ try:  # 选点策略与 server 共用一份实现，离线脚本（platform_eval
     from .selection import LENGTH_FAMILY, describe_quota, deviation_family, family_quota, select_deviations  # noqa: F401
 except ImportError:  # 以脚本方式启动（launch_mcp.bat 就是 python server.py）
     from selection import LENGTH_FAMILY, describe_quota, deviation_family, family_quota, select_deviations  # noqa: F401
+
+try:  # 随访账本（本地 SQLite，只存去标识编号）
+    from . import history as ledger
+except ImportError:  # 以脚本方式启动
+    import history as ledger
 
 SAMPLE_RE = re.compile(r"^Es[1-5]-[0-9a-f]{20}$")
 EXERCISE_RE = re.compile(r"^Es[0-9]+$")
@@ -621,6 +627,147 @@ def plan_session(sample_ids: Annotated[list[str], Field(min_length=1, max_length
 
 
 # ---------------------------------------------------------------------------
+# 随访账本（P1）：把「这一次怎么样」变成「这个人这几周怎么样」
+# 存储只在本机 mcp_server/data/history.db；subject_id 必须是去标识编号（sub-007），
+# 邮箱与手机号直接被拒。不存 cTS/cPO/cCF——那是受试者×动作的历史临床评分，
+# 不是本次录制的分数，混进时间线会被读成「这周进步了 3 分」。
+# ---------------------------------------------------------------------------
+LEDGER_DB = os.environ.get("LYF_HISTORY_DB") or ""
+
+
+def ledger_envelope(data: dict, status: str = "ok", warnings: list[str] | None = None) -> dict:
+    """与其余工具同构的信封；provenance 说明数据来自本地账本，不经过评估服务。"""
+    return {
+        "schema_version": SCHEMA_VERSION,
+        "request_id": str(uuid.uuid4()),
+        "status": status,
+        "data": data,
+        "warnings": warnings or [],
+        "error": None,
+        "provenance": {
+            "replay": {
+                "mode": "local_ledger",
+                "fixture": "mcp_server/data/history.db",
+                "coverage": "exact",
+                "note": "记录由本服务写入本地随访账本；读数来自同一评估流水线（ground_truth_67 回放）。",
+            }
+        },
+    }
+
+
+def _ledger_path():
+    return Path(LEDGER_DB) if LEDGER_DB else None
+
+
+@mcp.tool(
+    name="record_assessment",
+    description="把一次评估写进随访账本：按去标识编号（sub-007）存档，供以后比较。同一 sample_id 重复记录是覆盖而不是新增。",
+)
+def record_assessment(
+    subject_id: str,
+    sample_id: str,
+    recorded_on: str | None = None,
+    note: str | None = None,
+) -> dict:
+    sid = (sample_id or "").strip()
+    if not SAMPLE_RE.match(sid):
+        return business_error(
+            "INVALID_ARGUMENT",
+            "sample_id 必须形如 Es2- 加 20 位十六进制（例如 Es2-467acf3acb6a8191d6ef）。",
+            False,
+            "real_error_invalid_argument.json",
+        )
+    row = bulk_rows().get(sid)
+    if row is None:
+        return serve("real_error_sample_not_found.json")
+
+    assessed = bulk_assess(row)
+    data = assessed.get("data") or {}
+    observed: dict[str, float] = {}
+    for item in data.get("features") or []:
+        value = item.get("value")
+        if isinstance(value, (int, float)):
+            observed[item["feature_id"]] = value
+    deviations = [
+        {key: dev.get(key) for key in ("feature_id", "unit", "observed", "reference_value", "difference", "direction")}
+        for dev in data.get("deviations") or []
+    ]
+    quality = data.get("quality") or {}
+
+    try:
+        info = ledger.record(
+            subject_id,
+            sid,
+            exercise_id="Es2",
+            deviations=deviations,
+            observed=observed,
+            n_frames=quality.get("n_frames"),
+            valid_frame_ratio=quality.get("valid_frame_ratio"),
+            recorded_on=recorded_on,
+            note=note,
+            path=_ledger_path(),
+        )
+    except ledger.HistoryError as exc:
+        return business_error(exc.code, exc.message, False, "real_error_invalid_argument.json")
+
+    recorded = ledger.latest(info["subject_id"], path=_ledger_path()) or {}
+    warnings: list[str] = []
+    if quality.get("status") not in (None, "pass", "unknown"):
+        warnings.append(
+            "这段录制的采集质量是 {}，读数稳定性会下降；时间线里保留它，但比较时请说明。".format(quality.get("status"))
+        )
+    if info["records_for_subject"] == 1:
+        warnings.append("这是该受试者的第一条记录；再记录一次之后才能算变化。")
+
+    return ledger_envelope(
+        {
+            "subject_id": info["subject_id"],
+            "sample_id": sid,
+            "created": info["created"],
+            "replaced": info["replaced"],
+            "records_for_subject": info["records_for_subject"],
+            "exercise_id": "Es2",
+            "recorded_on": recorded.get("recorded_on"),
+            "n_frames": recorded.get("n_frames"),
+            "valid_frame_ratio": recorded.get("valid_frame_ratio"),
+            "n_observed_features": len(observed),
+            "deviations": deviations,
+            "storage": {
+                "kind": "local_sqlite",
+                "path": "mcp_server/data/history.db",
+                "deidentified": True,
+                "rule": "只接受字母/数字/下划线/点/短横线组成的去标识编号；不接受邮箱与手机号。",
+            },
+        },
+        warnings=warnings,
+    )
+
+
+@mcp.tool(
+    name="subject_history",
+    description="按去标识编号取回随访时间线：历次记录、同特征跨次的数值差、以及可比性提醒。不做进步/退步判断。",
+)
+def subject_history(
+    subject_id: str,
+    weeks: int = 12,
+    exercise_id: str | None = None,
+) -> dict:
+    try:
+        info = ledger.history(
+            subject_id,
+            weeks=weeks,
+            exercise_id=exercise_id,
+            path=_ledger_path(),
+        )
+    except ledger.HistoryError as exc:
+        return business_error(exc.code, exc.message, False, "real_error_invalid_argument.json")
+
+    if info["n_records"] >= 2:
+        info["next_step"] = "要把这几次放在一起比，可把 records 里的 sample_id 传给 plan_session（1–5 条）。"
+    return ledger_envelope(info)
+
+
+# ---------------------------------------------------------------------------
 # 能力目录（P0-1）
 # 把「有哪些工具/技能/特征/本体类、彼此怎么连」变成可检索的资产：
 # 数据来自 tools/gen_capabilities.py 生成的 capabilities.json（每一项都能追到仓库文件）。
@@ -792,7 +939,7 @@ def search_capabilities(
     warnings = []
     if not top:
         warnings.append(
-            "没有检索到匹配的能力：本智能体只有 12 个工具 / 6 个技能 / Es2 的 17 项运动学特征。"
+            "没有检索到匹配的能力：本智能体只有 14 个工具 / 6 个技能 / Es2 的 17 项运动学特征。"
             "换一个关键词再试；如果确实没有对应能力（例如疼痛量表、处方），就直接说明做不到，"
             "不要用通用医学知识替代。"
         )

@@ -38,7 +38,7 @@
 | `search_capabilities` | 检索本智能体有什么能力 | 只读自我描述，不产出病例数值 |
 | `inspect_capability` | 一项能力的完整卡片 | 入参、产出、依赖、错误码、关联本体类 |
 
-后两个由 `tools/gen_capabilities.py` 从 `query_criteria` 的 17 个特征、`ontology/features.ttl`、`ontology/ontology.ttl` 与 6 个 `SKILL.md` 生成 `mcp_server/capabilities.json`（12 工具 / 6 技能 / 17 特征 / 12 类、94 条边），关系图 `docs/capability-graph.md` 同源自动生成。**能力问题先检索再回答，目录里没有的直说没有**——这是「不拿通用医学知识替代」的工程落点。
+后两个由 `tools/gen_capabilities.py` 从 `query_criteria` 的 17 个特征、`ontology/features.ttl`、`ontology/ontology.ttl` 与 6 个 `SKILL.md` 生成 `mcp_server/capabilities.json`（14 工具 / 6 技能 / 17 特征 / 12 类、100 条边），关系图 `docs/capability-graph.md` 同源自动生成。**能力问题先检索再回答，目录里没有的直说没有**——这是「不拿通用医学知识替代」的工程落点。
 
 统一信封：
 

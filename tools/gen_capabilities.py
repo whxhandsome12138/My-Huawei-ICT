@@ -8,7 +8,7 @@
 * ontology/features.ttl                          -> 特征的中文标签、聚合方式、最小报告差、所属族
 * ontology/ontology.ttl                          -> 本体类清单（12 类）
 * skills/*/SKILL.md + skills/*/references/*.md    -> 6 个技能的能力边界与随附参考文件
-* 本文件 TOOLS 常量表                             -> 12 个工具的接口事实（名字、服务、端口、入参、错误码）
+* 本文件 TOOLS 常量表                             -> 14 个工具的接口事实（名字、服务、端口、入参、错误码）
 
 输出
 ----
@@ -227,6 +227,41 @@ TOOLS = [
         "error_codes": ["NO_KNOWLEDGE_BASE"],
         "tags": ["retrieval", "unused"],
     },
+    {
+        "id": "tool.record_assessment",
+        "name": "record_assessment",
+        "title": "随访记账（写入时间线）",
+        "server": "kimore_eval",
+        "endpoint": "http://127.0.0.1:9700/sse",
+        "port": 9700,
+        "summary": "把一次评估按去标识编号（sub-007）写进本地随访账本，供以后比较。同一 sample_id 重复记录是覆盖。不存临床量表分。",
+        "inputs": [
+            {"name": "subject_id", "type": "string", "required": True},
+            {"name": "sample_id", "type": "string", "required": True},
+            {"name": "recorded_on", "type": "string", "required": False},
+            {"name": "note", "type": "string", "required": False},
+        ],
+        "outputs": ["created", "replaced", "records_for_subject", "deviations[]", "storage"],
+        "error_codes": ["INVALID_ARGUMENT", "SAMPLE_NOT_FOUND"],
+        "tags": ["followup", "ledger", "write"],
+    },
+    {
+        "id": "tool.subject_history",
+        "name": "subject_history",
+        "title": "随访时间线（取回历次记录）",
+        "server": "kimore_eval",
+        "endpoint": "http://127.0.0.1:9700/sse",
+        "port": 9700,
+        "summary": "按去标识编号取回历次记录、同特征跨次数值差与间隔天数。只给数值变化，不做「好转 / 恶化」判断。",
+        "inputs": [
+            {"name": "subject_id", "type": "string", "required": True},
+            {"name": "weeks", "type": "integer", "required": False},
+            {"name": "exercise_id", "type": "string", "required": False},
+        ],
+        "outputs": ["records[]", "changes[]", "interval_days", "comparability", "warnings[]"],
+        "error_codes": ["INVALID_ARGUMENT"],
+        "tags": ["followup", "ledger", "read"],
+    },
 ]
 
 # 技能 -> 使用哪些工具（从 SKILL.md 的 allowed-tools 解析，这里只补语义标签）
@@ -251,6 +286,14 @@ BOUNDARIES = {
         "does_not_carry": "不承载病史诊断、疼痛量表评分与主诉的医学解释；转写可能有错字与漏词，引用前需与用户确认。",
         "misuse_consequence": "把转写文本当成已确认病史直接写入报告，或从主诉推断病因与预后，越过评估边界。",
     },
+    "tool.record_assessment": {
+        "does_not_carry": "不承载受试者身份信息，也不承载临床量表分（cTS / cPO / cCF）；只存去标识编号、本次运动学读数与偏离项。",
+        "misuse_consequence": "把姓名、手机号或量表分写进账本，或把它当成病历系统使用，越过数据边界与隐私要求。",
+    },
+    "tool.subject_history": {
+        "does_not_carry": "不承载疗效判断：数值差只说明测量值变了，不说明好转、恶化或治疗有效。",
+        "misuse_consequence": "把「夹角变大 2°」说成「康复有进步」，或据此调整训练计划，把描述性差异当临床结论。",
+    },
 }
 
 TOOL_TAGS_EXTRA = {
@@ -266,6 +309,8 @@ TOOL_TAGS_EXTRA = {
     "tool.analyze_video": {"provides": ["motion_observation", "class.Evidence"], "requires": []},
     "tool.analyze_audio": {"provides": ["voice_narrative", "class.Evidence"], "requires": []},
     "tool.knowledge_base_search": {"provides": ["kb_evidence"], "requires": []},
+    "tool.record_assessment": {"provides": ["followup_ledger"], "requires": ["kinematics_17"]},
+    "tool.subject_history": {"provides": ["longitudinal_comparison"], "requires": ["followup_ledger"]},
 }
 
 FEATURE_FAMILY = [
@@ -293,6 +338,8 @@ ALIASES = {
     "tool.analyze_video": ["视频", "动作过程", "做了几次"],
     "tool.analyze_audio": ["语音", "说话", "自述", "录音", "主诉"],
     "tool.knowledge_base_search": ["知识库", "文献", "查资料", "依据"],
+    "tool.record_assessment": ["存档", "存一下", "记账", "建档", "随访记录", "记下来"],
+    "tool.subject_history": ["随访", "时间线", "历史", "上次", "之前几次", "变化趋势", "档案"],
     "skill.S1_intake": ["接待", "开场", "主诉", "想评估什么", "选哪段"],
     "skill.S2_assess_explain": ["评估", "解释", "偏离", "怎么算"],
     "skill.S3_plan_compare": ["对比", "比较", "多次", "并排"],
@@ -544,6 +591,9 @@ def build() -> dict:
     edges.append({"from": "skill.S5_override", "to": "skill.S2_assess_explain", "relation": "refines"})
     edges.append({"from": "skill.S6_capture_check", "to": "tool.check_video_capture", "relation": "uses_tool"})
     edges.append({"from": "tool.dual_report", "to": "tool.check_video_capture", "relation": "depends_on"})
+    edges.append({"from": "tool.record_assessment", "to": "tool.assess_exercise", "relation": "depends_on"})
+    edges.append({"from": "tool.subject_history", "to": "tool.record_assessment", "relation": "depends_on"})
+    edges.append({"from": "skill.S4_followup", "to": "tool.subject_history", "relation": "uses_tool"})
     # 多模态工具的观察结果是报告里的证据条目，故锚定到 Evidence 类
     for tid in ("tool.analyze_image", "tool.analyze_video", "tool.analyze_audio"):
         edges.append({"from": tid, "to": "class.Evidence", "relation": "produces_evidence"})
