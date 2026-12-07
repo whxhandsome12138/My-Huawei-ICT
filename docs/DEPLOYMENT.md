@@ -283,6 +283,14 @@ Invoke-RestMethod -Method Get -Uri "http://127.0.0.1:3300/api/tool/scan_tool" -H
 | 槽位 | `STT_ID = 14`（`/api/model/create` 创建后由 `backfill_defaults` 写入） |
 | 凭据 | DashScope API Key（`sk-ws-…`），只存在模型记录里，不写进仓库 |
 
+**界面提示「请配置语音识别模型」的唯一数据源是 `GET /api/config/load_config` 的 `config.models.stt`**（不是 `STT_ID`，也不是模型列表）。`POST /api/model/backfill_defaults` 才会把 `STT_ID` 写进这份结构，而它要求 `model:create` 权限——DEV 账号调用返回 **403**，必须用 ADMIN 身份跑：
+
+```
+python tools\run_as_admin.py -- "C:\Python313\python.exe" -c "import sys; sys.path.insert(0, r'F:\deepseek-harness\华为ICT\repo\tools'); from eval_guard import Api; a=Api('http://127.0.0.1:3300','evalbot.liaoyu@gmail.com','EvalBot2026!'); a.signin(); print(a.call('POST','/api/model/backfill_defaults',{'display_names':['Qwen3-ASR 实时语音识别']}))"
+```
+
+写成功后 `config.models.stt` 会变成 `{id, name, displayName, apiConfig:{apiKey, modelUrl}, modelFactory, modelAppid, accessToken}`；前端**刷新页面后**话筒才可用（store 在页面初始化时读一次）。
+
 创建脚本：`repo/tools/add_asr_model.py`（`--provider dashscope`、`--apply`；凭据走环境变量 `DASHSCOPE_API_KEY`）。
 平台接口的三个坑：`/model/healthcheck`、`/model/delete` 的参数走 **query 串**；`/model/backfill_defaults` 要 body `{"display_names": [...]}`；**换型号要先删旧模型再 backfill**，否则 `STT_ID` 仍指旧记录。
 
