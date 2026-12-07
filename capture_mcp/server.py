@@ -396,6 +396,13 @@ def _emit_pdfs(report: dict, sample_id: str) -> tuple[dict, list[str]]:
         block = report[key]
         name = f"{tag}_{suffix}_{stamp}.pdf"
         dest = REPORT_DIR / name
+        # 同时落一份 markdown：康复师复核页、后续抽查与「报告里到底写了什么」
+        # 都需要不依赖 PDF 渲染的原文（PDF 只是排版结果）。
+        md_name = name[:-4] + ".md"
+        try:
+            (REPORT_DIR / md_name).write_text(block["markdown"], encoding="utf-8")
+        except Exception:  # noqa: BLE001 — 落盘失败不该让整份报告失败
+            md_name = None
         try:
             info = pc.md_to_pdf(
                 block["markdown"], dest, title=title, subtitle=sub,
@@ -405,6 +412,7 @@ def _emit_pdfs(report: dict, sample_id: str) -> tuple[dict, list[str]]:
             out["files"].append({
                 "kind": key,
                 "name": name,
+                "md_name": md_name,
                 "bytes": info["bytes"],
                 "url": f"{MEDIA_BASE_URL}/reports/{name}",
                 "elapsed_ms": info["elapsed_ms"],

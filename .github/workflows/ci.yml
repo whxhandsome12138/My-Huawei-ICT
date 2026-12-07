@@ -61,5 +61,7 @@ jobs:
         run: python tools/evolution_log.py --check
       - name: Stratified eval report up to date
         run: python tools/eval_strata.py --check
+      - name: Therapist feedback log is valid
+        run: python tools/feedback_digest.py --check
       - name: Committed eval reports are sound
         run: python tools/eval_guard.py check eval/platform_eval_v70.json eval/platform_eval_v72.json

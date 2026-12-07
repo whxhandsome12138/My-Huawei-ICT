@@ -228,9 +228,21 @@ v72 是「改了一个不需要改的东西」，v75 是「改了需要改的东
 - **慢**：67 例约 1.9 小时，一轮改动的最短反馈周期是半天。
 - **判分器会坏**：今天 3 次 `Judge model returned invalid JSON`，必须剔除，不能算成模型答错。
 - **影子评测还没脚本化**：「数字是否一致」目前靠人看，下一步做成 `tools/shadow_diff.py`。
-- **疗愈师反馈未闭环**：`references/local-context.md` 是单向输出，采纳/驳回还没回写成数据。
+- **疗愈师反馈只到「记账」，还没到「自动提补丁」**：`tools/therapist_review.py`（9720）已把
+  采纳/驳回写进 `evolution/therapist_feedback.jsonl`，`tools/feedback_digest.py` 按原因聚类并
+  指出该改哪一层（见 `docs/therapist_feedback.md`）；但「从一条驳回直接生成候选补丁」仍需人工
+  写 `propose_patch`，前后对比也还没自动化。
+- **只有 Es2 一个动作**：67 段全在 Es2，跨动作的推广只能靠本体与论文，不能靠样本。
 
 ## 9. 与 SageMed Harness 的差别
+
+## 反馈从哪来（2026-12-07 起有第二个来源）
+
+1. **评测里的退步样本**：`eval_guard.py compare` 列出的「最差 5 例」就是候选坏例。
+2. **康复师的驳回**：9720 复核页的 `reject` + 原因，写进 `evolution/therapist_feedback.jsonl`。
+   它比评测更接近真实业务口径——评测集只有 67 段 Es2，而康复师会直接指「这句话我不认」。
+
+两条路径的处理方式相同：先 `snapshot`，再按「原因 → 作用域」表选题，最后走两段门。
 
 SageMed 的 `metaharness` 让 agent 按任务检索→组合→安装→运行→按反馈迭代，并保留版本与修改依据——这一点我们直接借鉴（`snapshot` + `evolution_log.jsonl` 就是它的「修改依据」）。
 

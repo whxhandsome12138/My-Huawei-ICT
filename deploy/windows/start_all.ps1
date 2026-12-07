@@ -17,7 +17,8 @@ param(
     [string]$ForwardTarget = '192.168.138.128:3000',
     [int]$Forward6Port = 3301,
     [int]$TlsPort = 3443,
-    [int]$RelayPort = 9710
+    [int]$RelayPort = 9710,
+    [int]$ReviewPort = 9720
 )
 
 $ErrorActionPreference = 'Continue'
@@ -93,7 +94,7 @@ $task = Get-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue
 if (-not $task) {
     Log '[1/4] 注册看门狗任务…'
     & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $WinDir 'install_watchdog.ps1') `
-        -ScriptPath (Join-Path $WinDir 'watchdog.ps1') -McpPort $McpPort -CapturePort $CapturePort `
+        -ScriptPath (Join-Path $WinDir 'watchdog.ps1') -McpPort $McpPort -CapturePort $CapturePort -ReviewPort $ReviewPort `
         -MediaPort $MediaPort -ForwardPort $ForwardPort -ForwardTarget $ForwardTarget | Out-Null
 } else {
     if ($task.State -eq 'Disabled') {
@@ -126,7 +127,7 @@ if ($SkipVm) {
 # ---------- 3. MCP + 采集质检 + 媒体服务 + 3300 转发 ----------
 Log '[3/4] 检查 MCP / 采集质检 / 媒体服务 / 转发…'
 & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $WinDir 'watchdog.ps1') `
-    -McpPort $McpPort -CapturePort $CapturePort -MediaPort $MediaPort -ForwardPort $ForwardPort -Forward6Port $Forward6Port -RelayPort $RelayPort -TlsPort $TlsPort | Out-Null
+    -McpPort $McpPort -CapturePort $CapturePort -MediaPort $MediaPort -ForwardPort $ForwardPort -Forward6Port $Forward6Port -RelayPort $RelayPort -TlsPort $TlsPort -ReviewPort $ReviewPort | Out-Null
 Start-Sleep -Seconds 3
 $mcpOk  = Test-Port '127.0.0.1' $McpPort
 $capOk  = Test-Port '127.0.0.1' $CapturePort
@@ -176,6 +177,25 @@ if ($tlsOk) {
     }
 }
 
+# 4d 康复师复核页（9720）：一屏看报告、一键采纳/驳回，反馈直接进进化日志
+if (Test-Port '127.0.0.1' $ReviewPort) {
+    Log ("      复核页 {0} 已在监听" -f $ReviewPort) 'Green'
+} else {
+    $batReview = Join-Path $WinDir 'launch_review.bat'
+    if (Test-Path $batReview) {
+        Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{
+            CommandLine = "cmd.exe /c `"$batReview`" --port $ReviewPort"
+        } | Out-Null
+        if (Wait-Port '127.0.0.1' $ReviewPort 20 'review') {
+            Log ("      复核页 {0} 已启动" -f $ReviewPort) 'Green'
+        } else {
+            Log ("      [警告] 复核页 {0} 没起来" -f $ReviewPort) 'Yellow'
+        }
+    } else {
+        Log '      [跳过] launch_review.bat 不存在' 'Yellow'
+    }
+}
+
 if (Test-Port '::1' $Forward6Port) {
     Log ("      IPv6 转发 {0} 已在监听" -f $Forward6Port) 'Green'
 } else {
@@ -209,6 +229,7 @@ if ($v6) {
 Log ("  MCP (SSE)   : http://127.0.0.1:{0}/sse" -f $McpPort) 'White'
 Log ("  采集质检SSE : http://127.0.0.1:{0}/sse" -f $CapturePort) 'White'
 Log ("  媒体服务    : http://127.0.0.1:{0}/" -f $MediaPort) 'White'
+Log ("  复核页      : http://127.0.0.1:{0}/" -f $ReviewPort) 'White'
 if (Test-Port '127.0.0.1' $TlsPort) {
     Log ("  >>> 语音版  : https://127.0.0.1:{0}/zh" -f $TlsPort) 'Green'
     # 队友用哪条：Radmin(26.*) > 校园网(100.*) > 其它内网 > VMware 网段

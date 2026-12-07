@@ -395,6 +395,7 @@ python tools\make_tls_cert.py --ip 10.1.2.3   # 追加地址（可重复）
 | 9702 | 采集质检 MCP（SSE） | `capture_mcp/server.py` |
 | 9703 | 媒体/报告服务 | `tools/media_server.py` |
 | 9710 | 语音中转（后端 → DashScope wss） | `ws_relay.py` |
+| **9720** | 康复师复核页（看报告、采纳/驳回） | `tools/therapist_review.py` |
 
 ### 13.3 三个踩过的坑（改这几份脚本前先读）
 
@@ -545,3 +546,70 @@ Remove-Item mcp_server/data/history.db -ErrorAction SilentlyContinue
 验收要看的四件事：① 同一 `sample_id` 再记一次是 `created=false, replaced=true`，不重复计数；
 ② 邮箱被拒；③ 未知 `sample_id` 返回 `SAMPLE_NOT_FOUND`；④ `subject_history` 的 `changes` 只比同一动作。
 
+
+## 16. 康复师复核页（9720）：把「专家意见」变成可记账的数据
+
+### 16.1 它解决什么
+
+报告发出去之后，康复师到底认不认、哪里不认，原来只存在于聊天记录里，进不了进化闭环。
+这一页把「看报告」和「给裁决」放在同一屏，裁决写进 `evolution/therapist_feedback.jsonl`，
+再由 `tools/feedback_digest.py` 汇总成「改哪一层的线索」。
+
+### 16.2 一屏三列
+
+| 位置 | 内容 | 说明 |
+|---|---|---|
+| 左列 | 报告列表（最近 60 份） | 按修改时间倒序，显示样本编号 / 版本 / 时间 / 是否已裁决 |
+| 中列 | 报告原文（markdown 原样式） | 直接读 `media_share/reports/*.md`，不经过渲染服务 |
+| 右列 | 裁决面板 | 「采纳」一键；「驳回」必须选原因或写一句 |
+
+地址：`http://127.0.0.1:9720/`（本机）；队友用 `http://<本机内网地址>:9720/`。
+
+### 16.3 反馈字段
+
+```json
+{"ts": "2026-12-07T20:55:00", "report": "Es2-467acf3acb6a8191d6ef_clinician_20261207_203809.md",
+ "sample_id": "Es2-467acf3acb6a8191d6ef", "kind": "clinician",
+ "verdict": "reject", "reason_code": "number_wrong",
+ "reason": "37.489 写成了 34.789", "reviewer": "RX-01"}
+```
+
+- `verdict` 只接受 `adopt` / `reject`；**驳回必须给 `reason_code` 或 `reason`**，两者都空直接 400。
+- `reason_code` 六选一：`number_wrong` / `missing_section` / `wrong_tone` / `too_long` / `unit_or_term` / `other`。
+- `reviewer` 是可选的去标识工号（≤40 字），不要写姓名。
+
+### 16.4 原因 → 该改哪一层
+
+| reason_code | 指向作用域 | 典型改法 |
+|---|---|---|
+| `number_wrong` | `mcp_tool` / `thresholds` | 先查工具返回值，再看是不是叙述抄错 |
+| `missing_section` | `prompt` / `skill` | 逻辑要点缺失，改提示词或 Skill 主流程 |
+| `wrong_tone` | `reference` / `context_profile` | 语气/禁忌表述，改 `references/` 或环境画像 |
+| `too_long` | `prompt` | 长度是独立质量变量，见 EVALUATION 第 7 节第 12 条 |
+| `unit_or_term` | `reference` | 单位与术语口径，改 `references/` |
+
+### 16.5 汇总与闸门
+
+```powershell
+python tools/feedback_digest.py --json     # 只看统计
+python tools/feedback_digest.py --write    # 生成 docs/therapist_feedback.md
+python tools/feedback_digest.py --check    # CI：verdict 合法、驳回有理由、原因在枚举内
+```
+
+`--check` 是硬闸门：一条「驳回但没写理由」就会 exit 1。这条规则是刻意的——没有理由的驳回
+进了日志只会变成噪音，而噪音会让「采纳率」这个指标失去意义。
+
+### 16.6 隐私边界
+
+- 页面只读本机 `media_share/reports/` 下的 `.md`，不做上传、不做下载、不转发。
+- 报告本身已经是去标识的（样本编号 + 受试者组别），页面不额外收集身份信息。
+- 反馈文件留在本机仓库的 `evolution/` 下，与评测日志同级，不进 Release。
+
+### 16.7 验收
+
+```powershell
+Invoke-WebRequest http://127.0.0.1:9720/healthz -UseBasicParsing   # {"ok":true,"reports":N,"feedback":M}
+python tools/feedback_digest.py --check                            # exit 0
+```
+
+看门狗已接管 9720（`watchdog.ps1` 的 `Ensure $ReviewPort …`），关掉页面进程后 5 分钟内会被拉起来。

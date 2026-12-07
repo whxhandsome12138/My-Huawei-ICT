@@ -24,7 +24,8 @@ param(
     [string]$ForwardTarget = '192.168.138.128:3000',
     [int]$RelayPort = 9710,
     [int]$TlsPort = 3443,
-    [int]$Forward6Port = 3301
+    [int]$Forward6Port = 3301,
+    [int]$ReviewPort = 9720
 )
 
 $ErrorActionPreference = 'SilentlyContinue'
@@ -131,3 +132,4 @@ Ensure $ForwardPort (Join-Path $Here 'launch_forward.bat') 'forward' "--listen-p
 Ensure $Forward6Port (Join-Path $Here 'launch_forward6.bat') 'launch_forward6' "$Forward6Port" "$Forward6Port $ForwardTarget" 
 Ensure $RelayPort (Join-Path $Here 'launch_relay.bat') 'relay' "ws_relay.py" ""
 Ensure $TlsPort     (Join-Path $Here 'launch_tls.bat')     'tls    ' "tls_proxy.py" "--listen-port $TlsPort"
+Ensure $ReviewPort  (Join-Path $Here 'launch_review.bat')  'review ' "therapist_review.py" "--port $ReviewPort"

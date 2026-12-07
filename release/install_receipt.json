@@ -1,7 +1,7 @@
 {
   "schema": "install_receipt/1.0",
-  "generated_at": "2026-12-07T20:32:15+0800",
-  "elapsed_sec": 20.4,
+  "generated_at": "2026-12-07T20:47:46+0800",
+  "elapsed_sec": 17.5,
   "host": "DESKTOP-7P6D7IB",
   "levels": {
     "installation": "passed",
@@ -10,7 +10,7 @@
     "business": "passed"
   },
   "counts": {
-    "passed": 22,
+    "passed": 23,
     "failed": 0,
     "unverified": 0
   },
@@ -102,6 +102,12 @@
     {
       "level": "startup",
       "check": "端口 3443（HTTPS 入口（麦克风））",
+      "status": "passed",
+      "detail": "LISTEN"
+    },
+    {
+      "level": "startup",
+      "check": "端口 9720（康复师复核页）",
       "status": "passed",
       "detail": "LISTEN"
     },

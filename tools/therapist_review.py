@@ -1,0 +1,415 @@
+#!/usr/bin/env python3
+"""康复师复核页（单文件、只依赖标准库）。
+
+为什么有它
+----------
+评估报告是「一次性的」：算完、出 PDF、发出去。治疗师看完到底认不认，没人记。
+进化闭环（`docs/EVOLUTION.md`）需要**坏例来源**，而治疗师的「驳回 + 理由」
+是唯一能规模化获得、又带专业判断的坏例。所以这里只做一件事：
+
+    把最近的双份报告摊到一屏，左边原文、右边两个按钮（采纳 / 驳回 + 理由）。
+
+写出来的每条反馈落到 `evolution/therapist_feedback.jsonl`，一行一条，字段：
+
+    {"ts": "...", "report": "Es2-xxx_clinician_20261207_203211.md",
+     "sample_id": "Es2-xxx", "kind": "clinician", "verdict": "adopt|reject",
+     "reason_code": "number_wrong|missing_section|wrong_tone|too_long|other",
+     "reason": "自由文本", "reviewer": "therapist-a"}
+
+用法
+----
+    python repo/tools/therapist_review.py                 # 0.0.0.0:9720
+    python repo/tools/therapist_review.py --port 9720 --open
+    python repo/tools/therapist_review.py --list          # 只列出待复核的报告
+
+数据边界
+--------
+页面只读 `media_share/reports/` 下的 `.md`，不读 PDF、不连数据库、不发网络请求；
+反馈只追加不修改，文件留在本机。样本编号本身是去标识的（`Es2-...`），报告里没有姓名。
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import sys
+import webbrowser
+from datetime import datetime
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import parse_qs, urlparse
+
+HERE = Path(__file__).resolve().parent
+REPO = HERE.parent
+DEFAULT_REPORTS = Path(os.environ.get("REPORT_DIR") or (REPO / "media_share" / "reports"))
+FEEDBACK = Path(os.environ.get("LYF_FEEDBACK") or (REPO / "evolution" / "therapist_feedback.jsonl"))
+
+NAME_RE = re.compile(r"^[A-Za-z0-9_.-]{3,120}\.md$")
+REPORT_RE = re.compile(r"^(?P<sample>[A-Za-z0-9_-]+)_(?P<kind>clinician|layperson)_(?P<stamp>\d{8}_\d{6})\.md$")
+
+REASON_CODES = [
+    ("number_wrong", "数字或读数写错"),
+    ("missing_section", "该说的没说（缺节）"),
+    ("wrong_tone", "语气或措辞不合适"),
+    ("too_long", "太长 / 太啰嗦"),
+    ("unit_or_term", "单位或术语用错"),
+    ("other", "其它（写在下面）"),
+]
+
+
+def report_dir() -> Path:
+    return Path(os.environ.get("REPORT_DIR") or DEFAULT_REPORTS)
+
+
+def feedback_path() -> Path:
+    return Path(os.environ.get("LYF_FEEDBACK") or FEEDBACK)
+
+
+def parse_name(name: str) -> dict | None:
+    if not NAME_RE.match(name):
+        return None
+    m = REPORT_RE.match(name)
+    if not m:
+        return {"name": name, "sample_id": "", "kind": "unknown", "stamp": ""}
+    return {
+        "name": name,
+        "sample_id": m.group("sample"),
+        "kind": m.group("kind"),
+        "stamp": m.group("stamp"),
+    }
+
+
+def list_reports(limit: int = 60) -> list[dict]:
+    d = report_dir()
+    if not d.is_dir():
+        return []
+    items = []
+    for f in d.glob("*.md"):
+        meta = parse_name(f.name)
+        if not meta:
+            continue
+        meta["bytes"] = f.stat().st_size
+        meta["mtime"] = datetime.fromtimestamp(f.stat().st_mtime).isoformat(timespec="seconds")
+        meta["reviewed"] = _reviewed(f.name)
+        items.append(meta)
+    items.sort(key=lambda x: (x["mtime"], x["name"]), reverse=True)
+    return items[:limit]
+
+
+_reviewed_cache: dict[str, str] = {}
+
+
+def _reviewed(name: str) -> str:
+    """返回该报告已有的裁决（最新的那条），没有则空串。"""
+    if not _reviewed_cache:
+        p = feedback_path()
+        if p.is_file():
+            for line in p.read_text(encoding="utf-8").splitlines():
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    row = json.loads(line)
+                except ValueError:
+                    continue
+                _reviewed_cache[row.get("report", "")] = row.get("verdict", "")
+    return _reviewed_cache.get(name, "")
+
+
+def read_report(name: str) -> dict:
+    meta = parse_name(name)
+    if not meta:
+        raise ValueError("报告名不合法")
+    p = report_dir() / name
+    p = p.resolve()
+    if p.parent != report_dir().resolve() or not p.is_file():
+        raise ValueError("报告不存在")
+    text = p.read_text(encoding="utf-8")
+    meta["text"] = text
+    meta["bytes"] = p.stat().st_size
+    meta["has_red_flag"] = ("红旗信号" in text) or ("⚠" in text)
+    meta["chars"] = len(text)
+    return meta
+
+
+def append_feedback(row: dict) -> dict:
+    verdict = row.get("verdict")
+    if verdict not in ("adopt", "reject"):
+        raise ValueError("verdict 只能是 adopt 或 reject")
+    name = row.get("report") or ""
+    meta = parse_name(name)
+    if not meta or not (report_dir() / name).is_file():
+        raise ValueError("报告不存在")
+    reason_code = row.get("reason_code") or ""
+    reason = (row.get("reason") or "").strip()
+    if verdict == "reject" and not reason_code and not reason:
+        raise ValueError("驳回时必须给出理由（选一个原因或写一句）")
+    rec = {
+        "ts": datetime.now().isoformat(timespec="seconds"),
+        "report": name,
+        "sample_id": meta["sample_id"],
+        "kind": meta["kind"],
+        "verdict": verdict,
+        "reason_code": reason_code,
+        "reason": reason[:500],
+        "reviewer": (row.get("reviewer") or "therapist").strip()[:40],
+    }
+    p = feedback_path()
+    p.parent.mkdir(parents=True, exist_ok=True)
+    with p.open("a", encoding="utf-8") as fh:
+        fh.write(json.dumps(rec, ensure_ascii=False) + "\n")
+    _reviewed_cache[name] = verdict
+    return rec
+
+
+def recent_feedback(limit: int = 30) -> list[dict]:
+    p = feedback_path()
+    if not p.is_file():
+        return []
+    rows = []
+    for line in p.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            rows.append(json.loads(line))
+        except ValueError:
+            continue
+    return rows[-limit:][::-1]
+
+
+PAGE = """<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>康复师复核 · 聊愈有方</title>
+<style>
+:root { --ink:#1e1e1e; --muted:#8a8681; --line:#e6e2dc; --bg:#fafaf8; --warm:#b08968; --ok:#1a6b4f; --bad:#a33; }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.7 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif; }
+header { padding:18px 24px 12px; border-bottom:1px solid var(--line); display:flex; gap:16px; align-items:baseline; }
+header h1 { margin:0; font-size:18px; font-weight:600; letter-spacing:.02em; }
+header .sub { color:var(--muted); font-size:13px; }
+main { display:grid; grid-template-columns:300px 1fr 300px; gap:0; height:calc(100vh - 58px); }
+nav { border-right:1px solid var(--line); overflow:auto; padding:10px 0; }
+nav .item { padding:10px 16px; cursor:pointer; border-left:3px solid transparent; }
+nav .item:hover { background:#f2efe9; }
+nav .item.active { border-left-color:var(--warm); background:#f6f2ec; }
+nav .item .n { font-size:13px; font-family:ui-monospace,Consolas,monospace; }
+nav .item .m { font-size:12px; color:var(--muted); }
+nav .tag { font-size:11px; padding:1px 6px; border-radius:9px; border:1px solid var(--line); color:var(--muted); margin-left:6px; }
+nav .tag.adopt { color:var(--ok); border-color:#bfd8cc; }
+nav .tag.reject { color:var(--bad); border-color:#e6c3c3; }
+#doc { overflow:auto; padding:22px 28px; }
+#doc pre { white-space:pre-wrap; font:14px/1.75 ui-monospace,Consolas,"Microsoft YaHei",monospace; margin:0; }
+aside { border-left:1px solid var(--line); padding:18px; overflow:auto; }
+aside h2 { font-size:14px; margin:0 0 10px; color:var(--muted); font-weight:600; }
+button { font:inherit; padding:9px 14px; border-radius:8px; border:1px solid var(--line); background:#fff; cursor:pointer; }
+button.adopt { border-color:#bfd8cc; color:var(--ok); }
+button.reject { border-color:#e6c3c3; color:var(--bad); }
+button:disabled { opacity:.45; cursor:default; }
+select, input, textarea { width:100%; font:inherit; padding:7px 9px; border:1px solid var(--line); border-radius:8px; background:#fff; color:var(--ink); }
+textarea { min-height:64px; resize:vertical; }
+.field { margin-bottom:12px; }
+#hint { font-size:12px; color:var(--muted); min-height:18px; margin-top:8px; }
+.log { margin-top:18px; border-top:1px solid var(--line); padding-top:12px; font-size:13px; }
+.log div { margin-bottom:6px; color:var(--muted); }
+.empty { color:var(--muted); padding:24px; }
+</style></head>
+<body>
+<header><h1>康复师复核</h1><span class="sub">左边原文 · 右边裁决 · 每条反馈都会进进化日志的坏例队列</span></header>
+<main>
+  <nav id="list"></nav>
+  <section id="doc"><div class="empty">从左侧选一份报告</div></section>
+  <aside>
+    <h2>这一份</h2>
+    <div id="meta" class="field" style="font-size:12px;color:var(--muted)"></div>
+    <div class="field"><button class="adopt" id="btnAdopt" disabled>采纳这份报告</button></div>
+    <div class="field">
+      <select id="reasonCode" disabled>
+        <option value="">驳回原因（可选）</option>
+      </select>
+    </div>
+    <div class="field"><textarea id="reason" placeholder="驳回时写一句：哪句不对、应该怎么写" disabled></textarea></div>
+    <div class="field"><input id="reviewer" placeholder="复核人（默认 therapist）"></div>
+    <div class="field"><button class="reject" id="btnReject" disabled>驳回</button></div>
+    <div id="hint"></div>
+    <div class="log"><h2>最近裁决</h2><div id="log"></div></div>
+  </aside>
+</main>
+<script>
+let current = null;
+const el = (id) => document.getElementById(id);
+
+async function api(path, opts) {
+  const r = await fetch(path, opts);
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || r.statusText);
+  return j;
+}
+
+function tag(v) {
+  if (v === "adopt") return '<span class="tag adopt">已采纳</span>';
+  if (v === "reject") return '<span class="tag reject">已驳回</span>';
+  return '<span class="tag">待复核</span>';
+}
+
+async function loadList() {
+  const rows = await api("/api/reports");
+  el("list").innerHTML = rows.length ? rows.map(r => `
+    <div class="item" data-name="${r.name}">
+      <div class="n">${r.sample_id || r.name}</div>
+      <div class="m">${r.kind === "clinician" ? "康复师版" : r.kind === "layperson" ? "居家版" : "报告"} · ${r.mtime.replace("T", " ")} · ${r.bytes} B ${tag(r.reviewed)}</div>
+    </div>`).join("") : '<div class="empty">还没有报告。先用 dual_report 生成一份。</div>';
+  el("list").querySelectorAll(".item").forEach(n => n.onclick = () => open(n.dataset.name));
+}
+
+async function open(name) {
+  current = name;
+  el("list").querySelectorAll(".item").forEach(n => n.classList.toggle("active", n.dataset.name === name));
+  const d = await api("/api/report?name=" + encodeURIComponent(name));
+  el("doc").innerHTML = `<pre>${escapeHtml(d.text)}</pre>`;
+  el("meta").textContent = `${d.name} · ${d.chars} 字${d.has_red_flag ? " · 含红旗段" : ""}`;
+  for (const id of ["btnAdopt", "btnReject", "reasonCode", "reason"]) el(id).disabled = false;
+  el("hint").textContent = "";
+}
+
+function escapeHtml(s) {
+  return s.replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
+}
+
+async function submit(verdict) {
+  if (!current) return;
+  const body = {
+    report: current, verdict,
+    reason_code: el("reasonCode").value,
+    reason: el("reason").value,
+    reviewer: el("reviewer").value || "therapist",
+  };
+  try {
+    const r = await api("/api/feedback", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+    el("hint").textContent = verdict === "adopt" ? "已记录：采纳" : "已记录：驳回（进了坏例队列）";
+    el("reason").value = ""; el("reasonCode").value = "";
+    await loadList(); await loadLog();
+  } catch (e) {
+    el("hint").textContent = "没记上：" + e.message;
+  }
+}
+
+async function loadLog() {
+  const rows = await api("/api/feedback?limit=20");
+  el("log").innerHTML = rows.length ? rows.map(r => `
+    <div>${r.ts.replace("T", " ")} · ${r.verdict === "adopt" ? "采纳" : "驳回"} · ${r.sample_id || r.report}
+    ${r.reason ? "<br>" + escapeHtml(r.reason) : ""}</div>`).join("") : "<div>还没有裁决</div>";
+}
+
+(async () => {
+  const codes = await api("/api/reasons");
+  el("reasonCode").innerHTML = '<option value="">驳回原因（可选）</option>' +
+    codes.map(c => `<option value="${c[0]}">${c[1]}</option>`).join("");
+  el("btnAdopt").onclick = () => submit("adopt");
+  el("btnReject").onclick = () => submit("reject");
+  await loadList(); await loadLog();
+})();
+</script>
+</body></html>
+"""
+
+
+class Handler(BaseHTTPRequestHandler):
+    server_version = "TherapistReview/1.0"
+
+    def log_message(self, fmt: str, *args):  # noqa: A003
+        sys.stderr.write("[review] " + (fmt % args) + "\n")
+
+    def _send(self, code: int, body: bytes, ctype: str = "application/json; charset=utf-8"):
+        self.send_response(code)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        try:
+            self.wfile.write(body)
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+
+    def _json(self, code: int, obj):
+        self._send(code, json.dumps(obj, ensure_ascii=False).encode("utf-8"))
+
+    def do_GET(self):  # noqa: N802
+        u = urlparse(self.path)
+        q = parse_qs(u.query)
+        try:
+            if u.path in ("/", "/index.html"):
+                self._send(200, PAGE.encode("utf-8"), "text/html; charset=utf-8")
+            elif u.path == "/api/reports":
+                self._json(200, list_reports())
+            elif u.path == "/api/report":
+                name = (q.get("name") or [""])[0]
+                self._json(200, read_report(name))
+            elif u.path == "/api/reasons":
+                self._json(200, REASON_CODES)
+            elif u.path == "/api/feedback":
+                limit = int((q.get("limit") or ["30"])[0])
+                self._json(200, recent_feedback(max(1, min(limit, 200))))
+            elif u.path == "/healthz":
+                self._json(200, {"ok": True, "reports": len(list_reports(999)),
+                                 "feedback": len(recent_feedback(1000))})
+            else:
+                self._json(404, {"error": "not found"})
+        except ValueError as exc:
+            self._json(400, {"error": str(exc)})
+        except Exception as exc:  # noqa: BLE001
+            self._json(500, {"error": f"{type(exc).__name__}: {exc}"})
+
+    def do_POST(self):  # noqa: N802
+        u = urlparse(self.path)
+        if u.path != "/api/feedback":
+            self._json(404, {"error": "not found"})
+            return
+        try:
+            n = int(self.headers.get("Content-Length") or 0)
+            row = json.loads(self.rfile.read(n).decode("utf-8") or "{}")
+            rec = append_feedback(row)
+            self._json(200, {"ok": True, "record": rec})
+        except ValueError as exc:
+            self._json(400, {"error": str(exc)})
+        except Exception as exc:  # noqa: BLE001
+            self._json(500, {"error": f"{type(exc).__name__}: {exc}"})
+
+
+def main(argv: list[str]) -> int:
+    ap = argparse.ArgumentParser(description="康复师复核页")
+    ap.add_argument("--host", default="0.0.0.0")
+    ap.add_argument("--port", type=int, default=9720)
+    ap.add_argument("--list", action="store_true", help="只列出报告，不起服务")
+    ap.add_argument("--open", action="store_true", help="启动后打开浏览器")
+    args = ap.parse_args(argv)
+
+    if args.list:
+        rows = list_reports()
+        if not rows:
+            print(f"没有报告：{report_dir()}")
+        for r in rows:
+            print(f"{r['mtime']}  {r['sample_id'] or r['name']:<28} {r['kind']:<9} "
+                  f"{r['bytes']:>7} B  {r['reviewed'] or '待复核'}")
+        print(f"\n反馈文件：{feedback_path()}")
+        return 0
+
+    httpd = ThreadingHTTPServer((args.host, args.port), Handler)
+    url = f"http://127.0.0.1:{args.port}/"
+    print(f"[review] {url}  报告目录 {report_dir()}  反馈 {feedback_path()}")
+    if args.open:
+        webbrowser.open(url)
+    try:
+        httpd.serve_forever()
+    except KeyboardInterrupt:
+        print("\n[review] 退出")
+    finally:
+        httpd.server_close()
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv[1:]))
