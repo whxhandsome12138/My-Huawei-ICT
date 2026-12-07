@@ -16,6 +16,7 @@ param(
     [int]$ForwardPort = 3300,
     [string]$ForwardTarget = '192.168.138.128:3000',
     [int]$Forward6Port = 3301,
+    [int]$TlsPort = 3443,
     [int]$RelayPort = 9710
 )
 
@@ -121,7 +122,7 @@ if ($SkipVm) {
 # ---------- 3. MCP + 采集质检 + 媒体服务 + 3300 转发 ----------
 Log '[3/4] 检查 MCP / 采集质检 / 媒体服务 / 转发…'
 & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $WinDir 'watchdog.ps1') `
-    -McpPort $McpPort -CapturePort $CapturePort -MediaPort $MediaPort -ForwardPort $ForwardPort -Forward6Port $Forward6Port -RelayPort $RelayPort | Out-Null
+    -McpPort $McpPort -CapturePort $CapturePort -MediaPort $MediaPort -ForwardPort $ForwardPort -Forward6Port $Forward6Port -RelayPort $RelayPort -TlsPort $TlsPort | Out-Null
 Start-Sleep -Seconds 3
 $mcpOk  = Test-Port '127.0.0.1' $McpPort
 $capOk  = Test-Port '127.0.0.1' $CapturePort
@@ -151,6 +152,26 @@ if (Test-Port '127.0.0.1' $ForwardPort) {
 }
 
 # ---------- 4b. IPv6 转发（校园网同 /64 才能直连） ----------
+# 4c. HTTPS 入口（3443）：TLS 在本机终止，供浏览器使用麦克风
+$tlsOk = Test-Port '127.0.0.1' $TlsPort
+if ($tlsOk) {
+    Log ("      HTTPS 入口 {0} 已在监听" -f $TlsPort) 'Green'
+} else {
+    $batTls = Join-Path $WinDir 'launch_tls.bat'
+    if (Test-Path $batTls) {
+        Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{
+            CommandLine = "cmd.exe /c `"$batTls`" --listen-port $TlsPort"
+        } | Out-Null
+        if (Wait-Port '127.0.0.1' $TlsPort 20 'tls') {
+            Log ("      HTTPS 入口 {0} 已启动" -f $TlsPort) 'Green'
+        } else {
+            Log ("      [警告] HTTPS 入口 {0} 没起来" -f $TlsPort) 'Yellow'
+        }
+    } else {
+        Log "      [跳过] launch_tls.bat 不存在" 'Yellow'
+    }
+}
+
 if (Test-Port '127.0.0.1' $Forward6Port) {
     Log ("      IPv6 转发 {0} 已在监听" -f $Forward6Port) 'Green'
 } else {

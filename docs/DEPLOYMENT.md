@@ -318,3 +318,50 @@ python repo\tools\stt_smoke.py 某段.wav
 ### 11.4 已知缺陷：`/voice/connectivity` 恒 503
 
 `POST /api/voice/connectivity {"model_type":"stt"}` 在本版本恒返回 `503 STT service connection failed`，与模型、key、网络无关：该预检在连上游时**没有带 `?model=` 查询参数**，DashScope 直接 `1009 Required parameter "model" missing`。它只影响页面上的「连接检查」提示；真实链路 `/voice/stt/ws` 可用（见 11.3）。
+
+## 12. HTTPS 入口（3443）：为了浏览器肯给麦克风
+
+### 12.1 为什么必须有它
+
+浏览器的 `navigator.mediaDevices` **只在安全上下文里存在**：`https://…`，或者 `localhost` / `127.0.0.1`。
+用 `http://26.146.64.1:3300` 打开页面时，点话筒就是 `TypeError`，图标直接变红叉——不是模型、不是 key、不是后端。
+
+所以加了一条 TLS 入口：`https://<地址>:3443` →（TLS 在本机终止）→ 明文转发给 `192.168.138.128:3000`。
+前端所有请求都是相对路径（`API_BASE_URL = withBasePath("/api")`），页面换成 https 后接口和 `wss://…/api/voice/stt/ws` 自动跟着走，**不需要改 Nexent 配置**。
+
+### 12.2 用哪条地址
+
+| 场景 | 地址 |
+|---|---|
+| 本机 | `https://127.0.0.1:3443/zh`（也可以继续用 `http://127.0.0.1:3300`，本机本来就是安全上下文） |
+| 队友（Radmin） | `https://26.146.64.1:3443/zh` |
+| 队友（同网段） | `https://100.81.23.253:3443/zh` |
+
+首次打开会有「证书不受信任」。两种处理：
+
+- 点「高级 → 继续前往」，当前会话可用，但每次开浏览器都会再问一次；
+- 双击 `deploy/tls/server.cer` → 安装证书 → 「本地计算机」→ **「受信任的根证书颁发机构」**，之后不再提示（推荐，队友装一次即可）。
+
+### 12.3 证书
+
+```
+python tools\make_tls_cert.py            # 生成 deploy/tls/{server.key,server.crt,server.cer}
+python tools\make_tls_cert.py --ip 10.1.2.3   # 追加地址（可重复）
+```
+
+证书 SAN 预先写了：`localhost`、`127.0.0.1`、`::1`、`26.146.64.1`、`100.81.23.253`、`192.168.138.1`、`192.168.183.1`、`192.168.137.1`、`10.200.213.181`，有效期 825 天。
+换地址就重签一次并重启 3443。`deploy/tls/` 已在 `.gitignore` 里，**私钥不进仓库**。
+
+### 12.4 常驻
+
+`deploy/windows/launch_tls.bat` → `tls_proxy.py --listen-port 3443`，已接入 `watchdog.ps1`（`$TlsPort = 3443`）、`start_all.ps1`（第 4c 段，会在小结里打印 `HTTPS 入口`）、`stop_all.ps1`（`Stop-Listener $TlsPort`）。
+`tools/install_receipt.py` 的启动级检查也把 3443 算进去了。
+
+### 12.5 排查
+
+| 现象 | 原因 |
+|---|---|
+| 打开 3443 显示 `ERR_SSL_PROTOCOL_ERROR` | 用 `http://` 打了 3443 端口，改成 `https://` |
+| 证书提示「名称不匹配」 | 访问的 IP 不在 SAN 里 —— 用 `make_tls_cert.py --ip <该地址>` 重签 |
+| 页面能开、话筒仍是红叉 | 系统层拦截：站点权限设为「允许」、Windows 隐私设置打开「让桌面应用访问你的麦克风」 |
+| `tls.log` 有「TLS 握手失败」 | 多数是客户端不信任证书就断开，属正常噪声 |

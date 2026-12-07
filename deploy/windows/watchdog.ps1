@@ -23,6 +23,7 @@ param(
     [int]$ForwardPort = 3300,
     [string]$ForwardTarget = '192.168.138.128:3000',
     [int]$RelayPort = 9710,
+    [int]$TlsPort = 3443,
     [int]$Forward6Port = 3301
 )
 
@@ -129,3 +130,4 @@ Ensure $ForwardPort (Join-Path $Here 'launch_forward.bat') 'forward' "--listen-p
 # teammate on another machine actually uses.
 Ensure $Forward6Port (Join-Path $Here 'launch_forward.bat') 'forward6' "--listen-host :: --listen-port $Forward6Port" "--listen-host :: --listen-port $Forward6Port --target $ForwardTarget" 
 Ensure $RelayPort (Join-Path $Here 'launch_relay.bat') 'relay' "ws_relay.py" ""
+Ensure $TlsPort     (Join-Path $Here 'launch_tls.bat')     'tls    ' "tls_proxy.py" "--listen-port $TlsPort"

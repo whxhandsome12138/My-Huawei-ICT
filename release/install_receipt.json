@@ -1,7 +1,7 @@
 {
   "schema": "install_receipt/1.0",
-  "generated_at": "2026-12-07T14:19:55+0800",
-  "elapsed_sec": 12.9,
+  "generated_at": "2026-12-07T18:21:23+0800",
+  "elapsed_sec": 20.6,
   "host": "DESKTOP-7P6D7IB",
   "levels": {
     "installation": "passed",
@@ -10,7 +10,7 @@
     "business": "passed"
   },
   "counts": {
-    "passed": 20,
+    "passed": 21,
     "failed": 0,
     "unverified": 0
   },
@@ -98,6 +98,12 @@
       "check": "端口 3301（IPv6 转发）",
       "status": "passed",
       "detail": "[::1] 可连"
+    },
+    {
+      "level": "startup",
+      "check": "端口 3443（HTTPS 入口（麦克风））",
+      "status": "passed",
+      "detail": "LISTEN"
     },
     {
       "level": "startup",

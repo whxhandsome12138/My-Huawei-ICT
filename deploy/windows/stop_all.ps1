@@ -11,6 +11,7 @@ param(
     [int]$MediaPort = 9703,
     [int]$ForwardPort = 3300,
     [int]$Forward6Port = 3301,
+    [int]$TlsPort = 3443,
     [switch]$KeepVm
 )
 
@@ -62,6 +63,7 @@ if ($task) {
 Log '[2/3] 关闭本机服务…'
 Stop-Listener $ForwardPort '3300 转发'
 Stop-Listener $Forward6Port '3301 IPv6 转发'
+Stop-Listener $TlsPort '3443 HTTPS 入口'
 Stop-Listener $CapturePort '采集质检'
 Stop-Listener $MediaPort   '媒体服务'
 Stop-Listener $McpPort     'MCP 服务'

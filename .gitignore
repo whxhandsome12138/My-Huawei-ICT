@@ -73,3 +73,5 @@ agent/dist/_icon_40px_preview.png
 
 # 评测明细（单轮 600KB+ 不进仓库，用 tools/_fetch_v46_detail.py <eval_id> 重新拉）
 eval/platform_eval_*_detail.json
+# 自签证书与私钥（用 tools/make_tls_cert.py 现场生成，不进仓库）
+deploy/tls/
