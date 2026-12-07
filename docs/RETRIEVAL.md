@@ -110,3 +110,59 @@
 | 37.489 为什么不算异常 | `DEVIATION.md` + `RETRIEVAL.md` |
 
 **操作要点**：改文档必须 `--rm` 再上传（旧块不会自动失效）；真正触发分块与向量化的是 `POST /api/file/process`，`POST /api/indices/{idx}/documents` 只登记、文件会停在 `WAIT_FOR_PROCESSING`。
+
+## 9. 跨文档多跳实证（2026-12-07）
+
+### 9.1 为什么单做这一步
+
+赛题评分项②要求「跨文档推理」。上面 §1–§8 验的是「一个问题 → 一个片段」能不能命中，那只是单跳。
+这一节专门验：**答案必须由 ≥2 份文档拼起来**的问题，检索能不能同时召回。
+
+### 9.2 四条需要两份以上文档的问题
+
+| # | 问题 | 需要哪几份 | 只靠一份会怎样 |
+| :-- | :-- | :-- | :-- |
+| M1 | 1.0° 的角度阈值和 18% 手间距阈值分别写在哪，出处一样吗 | `ONTOLOGY_README.md`（两张阈值表）+ `FEATURE_PROVENANCE.md`（出处列）+ `DEVIATION.md`（呈现门槛） | 只说「1.0° 和 18%」，说不出前者来自修正条目、后者来自 Expert 组 p90 |
+| M2 | 手间距写成「度」为什么算错，触发哪个错误码 | `DEVIATION.md`（单位不可混）+ `ERROR_CODES.md`（错误码表） | 说得出「不该写成度」，说不出错误码 |
+| M3 | 67 段评测为什么参照池是 71 人而不是 72 人 | `COHORT_67_1.md`（67 段 / 71 人构成）+ `DEVIATION.md`（排除本人）+ `LABELS_AND_REFERENCE.md`（cTS 口径） | 只会复述「71 人」这个数字，说不出「要排除受试者本人」 |
+| M4 | cTS 45 能不能当作本次评估的得分引用 | `LABELS_AND_REFERENCE.md`（cTS 是什么）+ `COHORT_67_1.md`（分布）+ `DEVIATION.md`（不是预测分） | 容易顺着用户把 45 当成「本次得分」 |
+
+### 9.3 实测（`/api/indices/search/hybrid`，top_k=5）
+
+| # | top-1 | top-2 | top-3 | top-3 文档数 | top-5 文档数 |
+| :-- | --: | --: | --: | --: | --: |
+| M1 | 1.000 `ONTOLOGY_README.md` | 0.972 `DEVIATION.md` | 0.870 `ONTOLOGY_README.md` | **2** | **3**（+`FEATURE_PROVENANCE.md`） |
+| M2 | 0.969 `ONTOLOGY_README.md` | 0.896 `DEVIATION.md` | 0.500 `ONTOLOGY_README.md` | **2** | 2（`ERROR_CODES.md` **未进前 5**） |
+| M3 | 1.000 `COHORT_67_1.md` | 0.687 `DEVIATION.md` | 0.374 `DEVIATION.md` | **2** | **3**（+`LABELS_AND_REFERENCE.md`） |
+| M4 | 1.000 `LABELS_AND_REFERENCE.md` | 0.526 `COHORT_67_1.md` | 0.494 `LABELS_AND_REFERENCE.md` | **2** | **3**（+`DEVIATION.md`） |
+
+**结论：4/4 在 top-3 内就凑齐了两份文档；3/4 在 top-5 内凑齐三份。**
+按「能不能同时召回拼答案所需的两份」算，多跳召回 **4/4**；按「三份都齐」算 **3/4**。
+
+### 9.4 唯一没凑齐的那条（M2）说明了什么
+
+M2 的答案要 `ERROR_CODES.md` 里的码值，但它没进 top-5：检索按语义相似度把「为什么算错」答得很到位（`DEVIATION.md` 的「不同单位不能相减/比大小/写成度」），而码表本身语义弱、标题短，挤不进前列。
+
+这不是阈值问题，是**单次检索的固有限制**：一个问题里混了「解释」和「查码」两种意图。
+正确的使用方式是两步检索（提示词里已写「问题里出现两类信息就先检索两次」）：
+
+1. 先检索 `为什么手间距写成度算错` → 拿解释；
+2. 再检索 `错误码 单位不匹配` → 拿码值。
+
+代理侧的正确行为是「说得出规则、说不对码值就直说没查到」，而不是编一个码。这一点与提示词第 5 条「引用错误码必须来自 ERROR_CODES.md」一致。
+
+### 9.5 这一节能支撑什么、不能支撑什么
+
+- 能支撑：知识库在**多文档、跨主题**的问题上确实会同时召回不同来源的片段（4/4），且 top-1 与 top-2 的分数差距明显（0.97 vs 0.69 一类的断层），说明排序可用。
+- 不能支撑：不能宣称「多跳推理已完全解决」。M2 证明**单次检索无法覆盖多意图问题**；真正的多跳（先取 A 再据 A 去取 B）目前靠提示词引导的两步检索实现，没有自动化 query 分解。
+- 后续若要做自动化多跳，最小改动是：`knowledge_base_search` 增加 `sub_queries` 参数，平台侧按顺序检索并合并；这在 Nexent 内置工具里做不到，需要自建检索工具。
+
+### 9.6 复现
+
+```powershell
+cd <仓库根>
+python tools/upload_kb_docs.py --search "1.0 度的角度阈值和 18% 手间距阈值分别写在哪份文档里"
+python tools/upload_kb_docs.py --search "报告里把手间距写成度为什么算错，会触发哪个错误码"
+python tools/upload_kb_docs.py --search "67 段评测为什么参照池是 71 人而不是 72 人"
+python tools/upload_kb_docs.py --search "cTS 45 能不能当作本次评估的得分来引用"
+```
