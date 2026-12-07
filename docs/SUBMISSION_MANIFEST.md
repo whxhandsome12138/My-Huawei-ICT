@@ -89,7 +89,7 @@
 | 评分项（各 25%） | 我们的证据 | 在哪 |
 | :-- | :-- | :-- |
 | ① 编排与 MCP/Skill 深度集成 | 14 工具 / 6 技能 / 100 条边的能力目录；主 + 2 子智能体调用关系；技能渐进式披露（SKILL.md + 11 份 references） | `capabilities.json`、`docs/ARCHITECTURE.md`、`skills/` |
-| ② 资产激活业务价值 | 398 个场景 → 67 段唯一标签；数据漏斗 80/77/76/72/67；决策溯源到脚本行与论文页；**跨文档多跳实测 4/4 在 top-3 内凑齐两份文档**（1 条需两步检索） | `docs/cohort_67.md`、`docs/FEATURE_PROVENANCE.md`、`docs/DEVIATION.md`、`docs/RETRIEVAL.md` §9 |
+| ② 资产激活业务价值 | 398 个场景 → 67 段唯一标签；数据漏斗 80/77/76/72/67；决策溯源到脚本行与论文页（[`docs/CAPABILITY_ENABLEMENT.md`](CAPABILITY_ENABLEMENT.md) 五条路径逐条给证据）；**跨文档多跳实测 4/4 在 top-3 内凑齐两份文档**（1 条需两步检索） | `docs/cohort_67.md`、`docs/FEATURE_PROVENANCE.md`、`docs/DEVIATION.md`、`docs/RETRIEVAL.md` §9 |
 | ③ 算法创新性 | 半自动本体构建（生成 0.06 s / 校验 1.4 s / 13 条违规必抓）；相对阈值 18/14.5/13%；族配额选点 | `docs/KG_CONSTRUCTION.md`、`ontology/`、`docs/ONTOLOGY_*` |
 | ④ 交互与能力沉淀 | 双份报告（康复师版 / 居家版）；复核页采纳驳回入账；随访排期；进化日志 27 条含 2 次回滚 | `capture_mcp/`、`tools/therapist_review.py`、`evolution/`、`docs/EVOLUTION.md` |
 

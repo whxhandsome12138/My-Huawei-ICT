@@ -44,7 +44,7 @@
 | [`capture_mcp/`](capture_mcp/) | 采集质检 MCP，3 个工具：`check_video_capture` / `check_image_posture` / `dual_report` | 想让用户自己拍视频/照片进来、先判断素材能不能用、并一次拿到两份报告的人 |
 | [`ontology/`](ontology/) | 本体 `ontology.ttl` + 特征实例 + SHACL 约束，管「不许说什么」 | 关心可解释性与合规的人 |
 | [`skills/`](skills/) | 6 个 Nexent 技能（S1–S6），管「应该怎么说」 | 用 Nexent 搭智能体的人 |
-| [`docs/`](docs/) | 溯源表、数据说明、评测报告、分层评测、进化闭环、多模态串链、知识库验收、**知识图谱构建方案**（[`docs/KG_CONSTRUCTION.md`](docs/KG_CONSTRUCTION.md)）、三分钟讲稿、排障 | 想核对数字或自己跑一遍的人 |
+| [`docs/`](docs/) | 溯源表、数据说明、评测报告、分层评测、进化闭环、多模态串链、知识库验收、**知识图谱构建方案**（[`docs/KG_CONSTRUCTION.md`](docs/KG_CONSTRUCTION.md)）、**资产激活证据包**（[`docs/CAPABILITY_ENABLEMENT.md`](docs/CAPABILITY_ENABLEMENT.md)）、三分钟讲稿、排障 | 想核对数字或自己跑一遍的人 |
 | [`evolution/`](evolution/) | 进化日志与回滚点：每次改动一行（改了什么 / 证据 / 裁决 / 退回到哪一版） | 想知道「你们怎么保证改完没变差」的人 |
 | [`docs/figures/`](docs/figures/) | 21 张成品配图（架构、本体、进化影响面、平台截图），配 [`docs/A_配图清单与文档大纲.md`](docs/A_配图清单与文档大纲.md) 逐图说明用在哪 | 写文档、做答辩 PPT 的人 |
 
