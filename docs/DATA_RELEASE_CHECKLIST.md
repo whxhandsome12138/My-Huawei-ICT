@@ -13,7 +13,7 @@ Release [`data-v1.0`](https://github.com/whxhandsome12138/My-Huawei-ICT/releases
 | `GPP-20261123T070200Z-1-001.zip` | 1,748,561,304 | `46b934cb1bfe` | 是 | 同上 |
 | `archive.zip` | 186,678,342 | `ea1569e9bf34` | 是 | **本地副本实测哈希 = 清单 = GitHub digest，三方一致** |
 | `draftKIMORE.pdf` | 1,980,143 | `18db6903e3ff` | 是 | 与清单一致；本地另有一份论文 PDF 哈希为 `b900182a6d8b`（2,220,996 字节），**不是同一份**，引用时以清单为准 |
-| `liaoyuyoufang-agent-config-1.0.0.zip` | 60,547 | `4a0e9821b071` | **否** | 它是代码产物（智能体配置包），不是数据。2026-12-05 拆出 `references/`（19 条目）；2026-12-06 随 v65 重打（19 → 21 条目，`agent.json.prompt.role` 8223 字符）→ v67（role 8492）→ v71（加 `references/local-context.md` 与能力目录两个工具，21 → 24 条目，role 8712）→ 2026-12-07 凌晨 v74（role 9135）→ **v76（role 9317 字符，含长度族单位与相对阈值两条新规则；与平台 v76 的 9318 差一个行尾换行）**；同一版内又补了包内 `README.md` 的「安全护栏必须单独补」一节（护栏属版本快照，不在 `agent.json` 里），55,539 → 56,393 B；随后把 `tools/set_guardrail.py` 也打进包（`--agent <id> --show` 看缺口、去掉 `--show` 幂等补齐 8 条），24 → **25 条目**、60,547 B |
+| `liaoyuyoufang-agent-config-1.0.0.zip` | 60,904 | `4a9df9af0f10` | **否** | 它是代码产物（智能体配置包），不是数据。2026-12-05 拆出 `references/`（19 条目）；2026-12-06 随 v65 重打（19 → 21 条目，`agent.json.prompt.role` 8223 字符）→ v67（role 8492）→ v71（加 `references/local-context.md` 与能力目录两个工具，21 → 24 条目，role 8712）→ 2026-12-07 凌晨 v74（role 9135）→ **v76（role 9317 字符，含长度族单位与相对阈值两条新规则；与平台 v76 的 9318 差一个行尾换行）**；同一版内又补了包内 `README.md` 的「安全护栏必须单独补」一节（护栏属版本快照，不在 `agent.json` 里），55,539 → 56,393 B；随后把 `tools/set_guardrail.py` 也打进包（`--agent <id> --show` 看缺口、去掉 `--show` 幂等补齐 8 条），24 → **25 条目**、60,547 B → **2026-12-07 晚随 v78 重打（`agent.json.prompt.role` 9,687 字符，含【随访记账】四条；与平台 v78 的 9,688 差一个行尾换行），25 条目、60,904 B** |
 | `SHA256SUMS.txt` | 1,036 | `e2f7e2a7adc0` | — | 清单自身没有自校验行；GitHub digest 可作外部锚点 |
 
 复验命令（任何人可跑）：
