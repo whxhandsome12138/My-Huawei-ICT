@@ -204,7 +204,7 @@ Get-ChildItem "E:\study\3u\ICT\test\My-Huawei-ICT" -Recurse -Filter *.log |
 python repo/tools/install_receipt.py            # 输出 repo/release/install_receipt.json
 ```
 
-四级共 **20 项**，每级有失败项就非 0 退出；**没跑过的级别记 `unverified`，绝不记 `passed`**（这一点是跟 Sage-Med-Harness 学的，但比它更硬：我们在业务级真的调了一次工具）。
+四级共 **22 项**（含最后一条「北向 API 已启用：无 Key 应 401」），每级有失败项就非 0 退出；**没跑过的级别记 `unverified`，绝不记 `passed`**（这一点是跟 Sage-Med-Harness 学的，但比它更硬：我们在业务级真的调了一次工具）。
 
 | 级别 | 检查什么 | 当前 |
 | :-- | :-- | :-- |
@@ -431,3 +431,68 @@ curl.exe -s -o NUL -w "%{http_code}`n" "http://[::1]:3301/zh"          # 200
 ```
 
 2026-12-07 实测：停止后 7 个端口全部 DOWN；启动后全部 LISTEN，3443/3300/3301 三个入口都返回 200。
+
+## 14. 第 5 步：外部客户端接入（北向 API）
+
+Nexent 的「第 5 步：智能体使用」就是这条通道：**外部系统拿一个 API Key，直接 POST 一次，
+就能拿到智能体的流式回答**，不需要登录平台、不需要前端。我们已实测打通。
+
+### 14.1 接口
+
+```
+POST {BASE}/nb/v1/chat/run
+Authorization: Bearer <API_KEY>
+Content-Type: application/json
+
+{"agent_name": "yaoheng_assess", "query": "Es2-467acf3acb6a8191d6ef 帮我解读"}
+```
+
+返回 `text/event-stream`，事件类型：`conversation_created` / `tool` / `execution_logs` /
+`model_output` / `final_answer` / `other`。跟浏览器里用的是同一套编排，工具调用卡片照样出现在
+SSE 里（`tool_name` + `tool_arguments`），所以外部系统能自己渲染「调了哪个工具、参数是什么」。
+
+### 14.2 拿 Key
+
+API Key 是**按用户**发的（不是按智能体），在「用户管理 → 该用户」里生成/重置；
+后台接口是 `GET /api/api-keys?tenant_id=<uuid>`（列表，Key 打码）与
+`POST /api/api-keys/refresh {"email": "..."}`（重置并返回明文，旧 Key 立即失效）。
+**只有 ADMIN 能管**，DEV 调会 403。
+
+租户 UUID 从 `GET /api/user/current_user_info` 的 `data.user.tenant_id` 取
+（`ict-team` 是 `0fabd690-5574-411e-a12f-8ab5c9c4374e`）。
+
+### 14.3 使用与验收
+
+```bat
+set NEXENT_API_KEY=nexent-xxxx
+python tools\northbound_client.py --agent yaoheng_assess --query "你好，用一句话说明你能做什么。" --save run.jsonl
+python tools\northbound_client.py --usage
+```
+
+实测（2026-12-07）：`200`、`conversation_id=479`、68 条事件、1 次 `search_memory`、13.5 s、
+回答 117 字。没有 Key 时返回 `401 {"message":"Invalid or missing bearer token"}`——
+这条 401 已接进 `tools/install_receipt.py`，作为「北向 API 已启用」的判据（不消耗 token）。
+
+### 14.4 使用情况怎么跟踪
+
+两处，都在平台侧，不需要我们自己记账：
+
+- **Key 维度**：`/api/api-keys` 每个条目带 `total_usage_count` 与 `last_used_time`，
+  每调一次 `chat/run` 加 1（实测 0 → 1）；停用的 Key 用 `DELETE /api/api-keys`。
+- **对话维度**：每次调用都会落一个 `conversation_id`，在「智能体运营 / 最近对话」里能看到
+  这一轮的提问、工具调用与回答，等同于线上真实使用记录。
+
+### 14.5 我们现有的调用方
+
+除了这条北向通道，`repo/tools/` 下还有 20 多个脚本走同源的 `POST /api/agent/run`（SSE），
+语义等价、只是鉴权用登录态而不是 Key：`platform_eval_run.py`（67 例评测）、
+`multiturn_demo.py`（多轮演练）、`capture_acceptance.py`、`multimodal_acceptance.py`、
+`teammate_acceptance.py`、`agent_retrieval_acceptance.py`、`_probe_local_context.py`、
+`_dump_sse.py`、`ask_agent.py` 等。它们的产物（`eval/platform_eval_v*.json`、
+`evolution/evolution_log.jsonl`）就是我们自己的「使用与质量跟踪」。
+
+### 14.6 还缺什么
+
+外部业务系统真正接进来（比如随访 App、门店平板），以及给外部调用方看的使用看板。
+目前做到的是「通道可用 + 使用可计数 + 有示例客户端」，
+下一步是拿一个真实客户端（哪怕是 20 行的脚本或一个网页）接一次，把截图留作证据。

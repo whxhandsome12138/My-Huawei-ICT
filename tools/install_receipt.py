@@ -357,15 +357,45 @@ async def _mcp_business() -> list[Check]:
     return out
 
 
+def _northbound_check() -> Check:
+    """北向 API 是否启用：不带 Key 打一次，应当是 401 而不是 404/连不上。
+
+    这样可以证明「外部客户端接入」这条通道开着，又不消耗 token、不产生会话。
+    """
+    import http.client
+
+    host = str(globals().get("PLATFORM_HOST", "127.0.0.1"))
+    port = int(globals().get("PLATFORM_PORT", 3300))
+    body = b'{"agent_name": "yaoheng_assess", "query": "ping"}'
+    try:
+        conn = http.client.HTTPConnection(host, port, timeout=8)
+        conn.request("POST", "/nb/v1/chat/run", body=body,
+                     headers={"Content-Type": "application/json"})
+        resp = conn.getresponse()
+        text = resp.read().decode("utf-8", "replace")[:160]
+        conn.close()
+    except Exception as exc:  # noqa: BLE001
+        return Check("business", "北向 API 已启用（无 Key 应 401）").bad(f"{type(exc).__name__}: {exc}")
+    c = Check("business", "北向 API 已启用（无 Key 应 401）")
+    if resp.status == 401 and "bearer token" in text.lower():
+        return c.ok("POST /nb/v1/chat/run 返回 401 Invalid or missing bearer token（通道已开、鉴权生效）")
+    if resp.status == 404:
+        return c.bad("404：北向 API 没启用或被反向代理挡住")
+    return c.bad(f"HTTP {resp.status}: {text}")
+
+
 def level_business() -> list[Check]:
+
     try:
         import mcp  # noqa: F401
     except Exception as exc:  # noqa: BLE001
         return [Check("business", "MCP 客户端可用").skip(f"没装 mcp 库：{exc}")]
     try:
-        return asyncio.run(_mcp_business())
+        checks = asyncio.run(_mcp_business())
     except Exception as exc:  # noqa: BLE001
         return [Check("business", "端到端调用").bad(f"{type(exc).__name__}: {exc}")]
+    checks.append(_northbound_check())
+    return checks
 
 
 # ----------------------------------------------------------------------- utils

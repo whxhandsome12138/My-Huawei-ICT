@@ -1,7 +1,7 @@
 {
   "schema": "install_receipt/1.0",
-  "generated_at": "2026-12-07T18:21:23+0800",
-  "elapsed_sec": 20.6,
+  "generated_at": "2026-12-07T20:07:57+0800",
+  "elapsed_sec": 15.6,
   "host": "DESKTOP-7P6D7IB",
   "levels": {
     "installation": "passed",
@@ -10,7 +10,7 @@
     "business": "passed"
   },
   "counts": {
-    "passed": 21,
+    "passed": 22,
     "failed": 0,
     "unverified": 0
   },
@@ -140,6 +140,12 @@
       "check": "dual_report 红旗硬门：命中即第 1 节、不给处方",
       "status": "passed",
       "detail": "hit=True，第 1 节为红旗，items=2"
+    },
+    {
+      "level": "business",
+      "check": "北向 API 已启用（无 Key 应 401）",
+      "status": "passed",
+      "detail": "POST /nb/v1/chat/run 返回 401 Invalid or missing bearer token（通道已开、鉴权生效）"
     }
   ]
 }
