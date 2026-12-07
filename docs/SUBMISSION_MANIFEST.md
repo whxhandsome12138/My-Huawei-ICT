@@ -37,6 +37,21 @@
 | `skills/dist/S5.zip`（人工覆盖） | 2,896 B | `802481100ebe` |
 | `skills/dist/S6.zip`（素材质检） | 5,397 B | `e83db0eccdef` |
 
+### 2.1 反馈飞轮数据集（`release/dataset_v1/`）
+
+| 文件 | 条数 | 说明 |
+| :-- | --: | :-- |
+| `records.jsonl` | 67 | 每条 = 一个样本：帧级质量、17 项特征、3 条呈现偏离项、三项分数与满分标记 |
+| `feedback.jsonl` | 0 | 康复师采纳/驳回（接口与校验已上线，尚无真实反馈） |
+| `corrections.jsonl` | 3 | 本体修正条目 |
+| `evolution.jsonl` | 27 | 版本演进与裁决（retain / rollback / inconclusive） |
+| `datasheet.md` | — | 动机、组成、采集与预处理、用途、七条限制、隐私与许可 |
+| `MANIFEST.json` | — | 每个文件的体积与 sha256、四个来源文件的指纹 |
+
+生成命令 `python tools/build_dataset_v1.py`，CI 用 `--check` 防漂移；
+人群分布 Expert 14 / NotExpert 22 / BackPain 8 / Stroke 8 / Parkinson 15，
+偏离项按族 angle 175 / length 26。**它是审计与回归用的记录集，不是训练集。**
+
 ## 3. 模型与工具（写「整体设计说明」直接抄）
 
 **模型（6 个在用 + 1 个待用）**

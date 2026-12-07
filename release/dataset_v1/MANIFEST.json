@@ -1,0 +1,66 @@
+{
+  "dataset": "liaoyuyoufang-feedback-v1",
+  "license": "MIT (derived records); upstream KIMORE terms for the raw data",
+  "criteria_version": "1.2",
+  "evaluation_version": 74,
+  "counts": {
+    "records": 67,
+    "feedback": 0,
+    "corrections": 3,
+    "evolution": 27
+  },
+  "files": [
+    {
+      "name": "corrections.jsonl",
+      "bytes": 2950,
+      "sha256": "223817d8a13e155c0742aa9dcb37862d7f35d234415ad284fffb288427414417"
+    },
+    {
+      "name": "datasheet.md",
+      "bytes": 3832,
+      "sha256": "1306def5d97fca8357cb3530fb966505c37259859161d73d18e5f036e3ae1704"
+    },
+    {
+      "name": "evolution.jsonl",
+      "bytes": 19648,
+      "sha256": "2be1acfbf9b17f780b997c81339846e275ffec6f5462827c2ac7b920c23a1678"
+    },
+    {
+      "name": "feedback.jsonl",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "records.jsonl",
+      "bytes": 104508,
+      "sha256": "120e44aae48bd56593e4246df03e18dd9e8e7287b87ac1d9d8eb2f5ba4a04baa"
+    }
+  ],
+  "sources": [
+    {
+      "file": "eval/ground_truth_67.jsonl",
+      "bytes": 261940,
+      "sha256": "c535831d93bf7068eb9e1e5e95a7cc5bf796c724b5a4c3137152bf27d7059bc7"
+    },
+    {
+      "file": "eval/platform_eval_v74.json",
+      "bytes": 942371,
+      "sha256": "6e5dd1959a5ce6d9a0ea0ba1f359c58b89643a8ecb0bafd2b8f7bf81a65d7ddb"
+    },
+    {
+      "file": "capture_mcp/sample_index.json",
+      "bytes": 54969,
+      "sha256": "959fef99494698da93d3ec23cc783d8f6637d1f79d47c66ea66776ec41e27423"
+    },
+    {
+      "file": "ontology/corrections.jsonl",
+      "bytes": 2953,
+      "sha256": "dfd2bd02ce043c59dd5bd3d6c3394a754f2b4f36579e5396d69d2026ff9b7629"
+    },
+    {
+      "file": "evolution/evolution_log.jsonl",
+      "bytes": 19648,
+      "sha256": "2be1acfbf9b17f780b997c81339846e275ffec6f5462827c2ac7b920c23a1678"
+    }
+  ]
+}
