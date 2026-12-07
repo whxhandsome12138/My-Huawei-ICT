@@ -55,7 +55,7 @@ EXPECTED_PROPS = {
     "list_samples": {"exercise_id", "limit"},
     "search_capabilities": {"query", "kind", "limit"},
     "inspect_capability": {"capability_id"},
-    "record_assessment": {"subject_id", "sample_id", "recorded_on", "note"},
+    "record_assessment": {"subject_id", "sample_id", "recorded_on", "note", "report_url"},
     "subject_history": {"subject_id", "weeks", "exercise_id"},
 }
 
@@ -565,6 +565,41 @@ async def run(port: int, out_dir: str, host: str = "127.0.0.1") -> int:
                 return e.get("code") == "SAMPLE_NOT_FOUND", f"code={e.get('code')}"
 
             await ck.check("E 随访账本", "未知 sample_id → SAMPLE_NOT_FOUND", t_ledger_unknown_sample)
+
+            async def t_ledger_report_url() -> tuple[bool, str]:
+                url = "media_share/reports/sc-probe_clinician.pdf"
+                env = await call(
+                    "record_assessment",
+                    {"subject_id": subject, "sample_id": FULL, "recorded_on": yesterday, "report_url": url},
+                )
+                if env.get("status") != "ok":
+                    return False, f"record status={env.get('status')}"
+                hist = await call("subject_history", {"subject_id": subject, "weeks": 12})
+                recs = (hist.get("data") or {}).get("records") or []
+                got = [r.get("report_url") for r in recs if r.get("sample_id") == FULL]
+                return (got == [url]), f"report_url={got}"
+
+            await ck.check("E 随访账本", "报告链接随记录落库并可回读（下次复评能直接翻到上次报告）", t_ledger_report_url)
+
+            async def t_plan_session_many() -> tuple[bool, str]:
+                ids = [
+                    "Es2-099f0f68b24e82697bc2",
+                    "Es2-467acf3acb6a8191d6ef",
+                    "Es2-446ffdeee3d1f3c5e738",
+                    "Es2-c149ce6b79d5bea4d267",
+                    "Es2-cf07c9a6cc350b8b0f1d",
+                    SECOND,
+                ]
+                env = await call("plan_session", {"sample_ids": ids})
+                d = env.get("data") or {}
+                many = len(d.get("requested_sample_ids") or []) == 6
+                e = await call("plan_session", {"sample_ids": ids[:6] + [ids[0]]})
+                return (
+                    env.get("status") in ("ok", "partial") and many and e.get("status") == "error"
+                    and (e.get("error") or {}).get("code") == "INVALID_ARGUMENT"
+                ), f"n=6 status={env.get('status')} requested={len(d.get('requested_sample_ids') or [])}"
+
+            await ck.check("E 随访账本", "plan_session 支持 6 条（同一录制重复提交直接拒）", t_plan_session_many)
 
     passed = sum(1 for r in ck.rows if r["ok"])
     total = len(ck.rows)

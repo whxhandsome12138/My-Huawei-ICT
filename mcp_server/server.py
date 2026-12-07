@@ -601,9 +601,9 @@ def query_criteria(exercise_id: str) -> dict:
 
 @mcp.tool(
     name="plan_session",
-    description="把 1–5 条录制放在一起比较，返回可比性提醒与不可提供的结论类型。不输出诊断或处方。",
+    description="把 1–10 条录制放在一起比较（回放模式下只有固定几条有可比数据），返回可比性提醒与不可提供的结论类型。不输出诊断或处方。",
 )
-def plan_session(sample_ids: Annotated[list[str], Field(min_length=1, max_length=5)]) -> dict:
+def plan_session(sample_ids: Annotated[list[str], Field(min_length=1, max_length=10)]) -> dict:
     ids = [(s or "").strip() for s in sample_ids]
     for sid in ids:
         if not SAMPLE_RE.match(sid):
@@ -668,6 +668,7 @@ def record_assessment(
     sample_id: str,
     recorded_on: str | None = None,
     note: str | None = None,
+    report_url: str | None = None,
 ) -> dict:
     sid = (sample_id or "").strip()
     if not SAMPLE_RE.match(sid):
@@ -705,6 +706,7 @@ def record_assessment(
             valid_frame_ratio=quality.get("valid_frame_ratio"),
             recorded_on=recorded_on,
             note=note,
+            report_url=report_url,
             path=_ledger_path(),
         )
     except ledger.HistoryError as exc:

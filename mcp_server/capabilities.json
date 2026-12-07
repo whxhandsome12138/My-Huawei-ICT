@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0",
-  "generated_at": "2026-12-07T12:22:46+00:00",
+  "generated_at": "2026-12-07T14:33:01+00:00",
   "generator": "tools/gen_capabilities.py",
   "sources": [
     "mcp_server/fixtures/real_query_criteria.json",
@@ -686,7 +686,7 @@
       "kind": "tool",
       "name": "record_assessment",
       "title": "随访记账（写入时间线）",
-      "summary": "把一次评估按去标识编号（sub-007）写进本地随访账本，供以后比较。同一 sample_id 重复记录是覆盖。不存临床量表分。",
+      "summary": "把一次评估按去标识编号（sub-007）写进本地随访账本，可带上本次报告链接，供以后比较。同一 sample_id 重复记录是覆盖。不存临床量表分。",
       "server": "kimore_eval",
       "endpoint": "http://127.0.0.1:9700/sse",
       "port": 9700,
@@ -708,6 +708,11 @@
         },
         {
           "name": "note",
+          "type": "string",
+          "required": false
+        },
+        {
+          "name": "report_url",
           "type": "string",
           "required": false
         }

@@ -100,7 +100,7 @@ Get-NetTCPConnection -State Listen | Where-Object LocalPort -in 3300,9700,9702,9
 # 看门狗最近 10 条
 Get-Content "E:\study\3u\ICT\test\My-Huawei-ICT\deploy\windows\watchdog.log" -Tail 10
 
-# 端到端探活（38 项断言）
+# 端到端探活（40 项断言）
 cd E:\study\3u\ICT\test\My-Huawei-ICT\mcp_server
 .\.venv\Scripts\python.exe selfcheck.py --port 9700
 ```
@@ -536,7 +536,7 @@ python tools\northbound_client.py --usage
 ### 15.5 验收与清理
 
 ```powershell
-python mcp_server/selfcheck.py --port 9700   # 38/38，E 段 4 条是账本
+python mcp_server/selfcheck.py --port 9700   # 40/40，E 段 6 条是账本与多样本比较
 python tools/install_receipt.py              # 四级回执
 
 # 清空（原型阶段按需）
@@ -762,3 +762,76 @@ cd E:\study\3u\ICT\test\My-Huawei-ICT
 自检里有两条专门守这次改动：指标必须带「模糊帧占比 / 裁切占比」、
 无人素材必须单独给出 `person` 项且信息里点明「画面里没有人」。
 照片侧走同一张表（亮度 / 清晰度 / 分辨率 / 人体四项），不再另设一套。
+
+## 19. 每周随访流水线（`tools/weekly_followup.py` + 计划任务）
+
+### 19.1 这条流水线在做什么
+
+每周一早上，把「该复评的人」逐个送进智能体，生成一份可直接发给疗愈师的汇总：
+
+```
+账本 → 到期清单（followup_scheduler）→ 每人一次 /nb/v1/chat/run（北向 API）
+     → 汇总 markdown（release/weekly/weekly_<日期>.md）+ latest.json
+```
+
+问答是同一个智能体、同一套工具：回答里要说明「这次三条偏离项及单位」「与上次比哪些特征变了」「下次复评前提醒什么」，并强制「不下诊断、不开方、红旗先就医」。所以这份汇总不是模板拼出来的，是**真的跑了智能体**。
+
+### 19.2 手动跑
+
+```powershell
+python tools/weekly_followup.py --check                       # 只看结构
+python tools/weekly_followup.py --today 2026-12-14            # 干跑：列出今天该问谁
+python tools/weekly_followup.py --apply --limit 1 --timeout 120
+python tools/weekly_followup.py --apply --subject sub-C03 --db mcp_server/data/history.db
+```
+
+`--apply` 需要北向 API Key（`NEXENT_API_KEY` 环境变量或 `%TEMP%\nexent_api_key.txt`）。
+没 Key 时脚本会明确报错并提示怎么拿（§14.2），不会静默产出空汇总。
+
+产物：
+
+| 文件 | 内容 |
+| :-- | :-- |
+| `release/weekly/weekly_<yyyymmdd>.md` | 当天汇总：人、到期状态、每条回答、工具调用次数、耗时 |
+| `release/weekly/latest.json` | 同源结构化版本，`--check` 与复核页读它 |
+
+### 19.3 计划任务
+
+```powershell
+cd deploy\windows
+powershell -ExecutionPolicy Bypass -File install_weekly_task.ps1 -RunNow   # 注册并立刻试跑
+powershell -ExecutionPolicy Bypass -File install_weekly_task.ps1 -Time 06:30 -DayOfWeek Monday
+powershell -ExecutionPolicy Bypass -File install_weekly_task.ps1 -Remove
+```
+
+任务名 `LiaoyuYoufangWeekly`，动作：
+
+```text
+C:\Python313\pythonw.exe "<部署副本>\tools\weekly_followup.py" --apply --timeout 180
+  --out-dir "<部署副本>\release\weekly" --db "<部署副本>\mcp_server\data\history.db"
+```
+
+`-StartWhenAvailable` 保证关机错过时补跑一次；`-ExecutionTimeLimit 30min` 防止卡死；
+`-MultipleInstances IgnoreNew` 防止上一轮没跑完又起一轮（会和评测抢线程道）。
+
+### 19.4 验收
+
+```powershell
+Get-ScheduledTask -TaskName 'LiaoyuYoufangWeekly' | Select-Object TaskName, State
+Get-Content release\weekly\latest.json -Encoding UTF8
+python tools/weekly_followup.py --check
+```
+
+`latest.json` 里 `items[]` 每条带 `answer_chars`、`tools`、`elapsed_s`；`tools` 为空说明
+模型没调工具、回答不可信，要先查 Key 与 MCP 是否都在线。
+
+### 19.5 与「单次只能评估」的关系
+
+| 能力 | 谁提供 | 回放模式下的限制 |
+| :-- | :-- | :-- |
+| 存一次、取时间线 | `record_assessment` / `subject_history` | 无（本地 SQLite） |
+| 今天该叫谁 | `followup_scheduler` | 无 |
+| 一次比多条 | `plan_session` | 只接受 `KNOWN_LISTED` 的 5 条 + `SECOND_SAMPLE`；线上服务放开到 10 条 |
+| 每周自动汇总 | 本节 | 需要北向 Key |
+
+即：**排期与时间线在回放模式下就是完整的**，只有「一次比 10 条不同录制」受回放数据限制。

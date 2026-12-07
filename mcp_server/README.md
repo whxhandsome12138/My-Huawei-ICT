@@ -10,7 +10,7 @@
 
 ```powershell
 python -m mcp_server.server --port 9700        # 启动
-python -m mcp_server.selfcheck --port 9700     # 自测：38 项断言（A 发现 / B 工具 / C 失败 / D 能力目录 / E 随访账本）
+python -m mcp_server.selfcheck --port 9700     # 自测：40 项断言（A 发现 / B 工具 / C 失败 / D 能力目录 / E 随访账本）
 python tools/gen_capabilities.py               # 重新生成 capabilities.json 与 docs/capability-graph.md
 ```
 

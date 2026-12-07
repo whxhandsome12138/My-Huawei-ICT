@@ -47,6 +47,11 @@ DEFAULT_REPORTS = Path(os.environ.get("REPORT_DIR") or (REPO / "media_share" / "
 FEEDBACK = Path(os.environ.get("LYF_FEEDBACK") or (REPO / "evolution" / "therapist_feedback.jsonl"))
 
 NAME_RE = re.compile(r"^[A-Za-z0-9_.-]{3,120}\.md$")
+PROFILE = REPO / "context_profile.json"
+PROFILE_SKILLS = ("S1_intake", "S2_assess_explain", "S4_followup")
+MAX_TABOOS = 12
+
+
 REPORT_RE = re.compile(r"^(?P<sample>[A-Za-z0-9_-]+)_(?P<kind>clinician|layperson)_(?P<stamp>\d{8}_\d{6})\.md$")
 
 REASON_CODES = [
@@ -216,6 +221,85 @@ def recent_feedback(limit: int = 30) -> list[dict]:
     return rows[-limit:][::-1]
 
 
+def profile_view() -> dict:
+    p = PROFILE
+    if not p.exists():
+        return {"available": False, "hint": "找不到 context_profile.json"}
+    try:
+        data = json.loads(p.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        return {"available": False, "hint": "读不了 context_profile.json：{}".format(exc)}
+    inst = data.get("institution", {}) or {}
+    tone = data.get("tone", {}) or {}
+    comp = data.get("compliance", {}) or {}
+    return {
+        "available": True,
+        "version": data.get("profile_version"),
+        "updated_at": data.get("updated_at"),
+        "institution_name": inst.get("name", ""),
+        "institution_type": inst.get("type", ""),
+        "population_primary": (data.get("population", {}) or {}).get("primary", ""),
+        "assess_interval_days": (data.get("cadence", {}) or {}).get("assess_interval_days"),
+        "taboos": list(tone.get("taboo_phrases") or []),
+        "red_flags": list(comp.get("red_flags") or []),
+    }
+
+
+def _clean(value, limit: int = 80) -> str:
+    return " ".join(str(value or "").split())[:limit]
+
+
+def save_profile(payload: dict) -> dict:
+    if not PROFILE.exists():
+        raise ValueError("找不到 context_profile.json")
+    data = json.loads(PROFILE.read_text(encoding="utf-8"))
+
+    itype = _clean(payload.get("institution_type"), 40)
+    pop = _clean(payload.get("population_primary"), 80)
+    if not itype:
+        raise ValueError("机构类型不能为空")
+    if not pop:
+        raise ValueError("主要人群不能为空")
+
+    try:
+        interval = int(payload.get("assess_interval_days"))
+    except (TypeError, ValueError):
+        raise ValueError("复评间隔要填整数（天）")
+    if not 7 <= interval <= 60:
+        raise ValueError("复评间隔要在 7–60 天之间：太短会把正常波动当成变化，太长会漏掉退步")
+
+    raw = payload.get("taboos")
+    if isinstance(raw, str):
+        items = [x.strip() for x in re.split(r"[\n、，,;；]", raw)]
+    else:
+        items = [str(x).strip() for x in (raw or [])]
+    taboos = [x for x in items if x][:MAX_TABOOS]
+
+    data.setdefault("institution", {})["type"] = itype
+    pop_holder = data.setdefault("population", {})
+    current = pop_holder.get("primary")
+    pop_holder["primary"] = [pop] if isinstance(current, list) else pop
+    data.setdefault("cadence", {})["assess_interval_days"] = interval
+    data.setdefault("tone", {})["taboo_phrases"] = taboos
+    data["updated_at"] = datetime.now().strftime("%Y-%m-%d")
+
+    PROFILE.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
+
+    sys.path.insert(0, str(HERE))
+    import context_profile  # noqa: WPS433
+
+    written = []
+    for skill in PROFILE_SKILLS:
+        dest = REPO / "skills" / skill / "references" / "local-context.md"
+        if not dest.parent.exists():
+            continue
+        dest.write_text(context_profile.render(data, skill), encoding="utf-8", newline="\n")
+        written.append("skills/{}/references/local-context.md".format(skill))
+
+    return {"ok": True, "updated_at": data["updated_at"], "taboos": taboos,
+            "assess_interval_days": interval, "rendered": written}
+
+
 PAGE = """<!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -261,6 +345,21 @@ textarea { min-height:64px; resize:vertical; }
   <aside>
     <h2>该复评的人</h2>
     <div id="due" class="field" style="font-size:13px"></div>
+    <details id="profileBox" class="field" style="font-size:13px">
+      <summary style="cursor:pointer;color:var(--muted)">本机构的环境画像</summary>
+      <div style="margin-top:8px">
+        <label style="font-size:12px;color:var(--muted)">机构类型</label>
+        <input id="pInst" placeholder="社区康复中心 / 三甲医院康复科" />
+        <label style="font-size:12px;color:var(--muted)">主要人群</label>
+        <input id="pPop" placeholder="中老年腰痛患者" />
+        <label style="font-size:12px;color:var(--muted)">复评间隔（天，7–60）</label>
+        <input id="pInterval" type="number" min="7" max="60" step="1" />
+        <label style="font-size:12px;color:var(--muted)">禁忌表述（每行一个，最多 12 个）</label>
+        <textarea id="pTaboo" style="min-height:64px" placeholder="治愈&#10;根治&#10;包好"></textarea>
+        <button id="btnProfile" style="margin-top:6px">保存并重渲染</button>
+        <div id="profileHint" style="font-size:12px;color:var(--muted);margin-top:6px"></div>
+      </div>
+    </details>
     <h2>这一份</h2>
     <div id="meta" class="field" style="font-size:12px;color:var(--muted)"></div>
     <div class="field"><button class="adopt" id="btnAdopt" disabled>采纳这份报告</button></div>
@@ -342,6 +441,37 @@ async function loadLog() {
     ${r.reason ? "<br>" + escapeHtml(r.reason) : ""}</div>`).join("") : "<div>还没有裁决</div>";
 }
 
+async function loadProfile() {
+  const d = await api("/api/profile");
+  if (!d.available) { el("profileHint").textContent = d.hint || "没有画像"; return; }
+  el("pInst").value = d.institution_type || "";
+  el("pPop").value = d.population_primary || "";
+  el("pInterval").value = d.assess_interval_days || 14;
+  el("pTaboo").value = (d.taboos || []).join("\n");
+  el("profileHint").textContent = `当前：${d.institution_name || ""} · 更新于 ${d.updated_at || "?"}`;
+}
+
+async function saveProfile() {
+  el("profileHint").textContent = "保存中…";
+  try {
+    const r = await api("/api/profile", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        institution_type: el("pInst").value,
+        population_primary: el("pPop").value,
+        assess_interval_days: el("pInterval").value,
+        taboos: el("pTaboo").value,
+      }),
+    });
+    el("profileHint").textContent =
+      `已保存：间隔 ${r.assess_interval_days} 天，禁忌 ${(r.taboos || []).length} 个；已重渲染 ${(r.rendered || []).length} 份技能参考文档`;
+    await loadDue();
+  } catch (e) {
+    el("profileHint").textContent = "没保存：" + e.message;
+  }
+}
+
 async function loadDue() {
   const d = await api("/api/due");
   if (!d.available) {
@@ -370,9 +500,10 @@ async function loadDue() {
   const codes = await api("/api/reasons");
   el("reasonCode").innerHTML = '<option value="">驳回原因（可选）</option>' +
     codes.map(c => `<option value="${c[0]}">${c[1]}</option>`).join("");
+  el("btnProfile").onclick = saveProfile;
   el("btnAdopt").onclick = () => submit("adopt");
   el("btnReject").onclick = () => submit("reject");
-  await loadList(); await loadLog(); await loadDue();
+  await loadProfile(); await loadList(); await loadLog(); await loadDue();
 })();
 </script>
 </body></html>
@@ -412,6 +543,8 @@ class Handler(BaseHTTPRequestHandler):
                 self._json(200, read_report(name))
             elif u.path == "/api/reasons":
                 self._json(200, REASON_CODES)
+            elif u.path == "/api/profile":
+                self._json(200, profile_view())
             elif u.path == "/api/due":
                 self._json(200, due_summary())
             elif u.path == "/api/feedback":
@@ -429,6 +562,18 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):  # noqa: N802
         u = urlparse(self.path)
+        if u.path == "/api/profile":
+            try:
+                n = int(self.headers.get("Content-Length") or 0)
+                body = json.loads(self.rfile.read(n).decode("utf-8") or "{}")
+                if not isinstance(body, dict):
+                    raise ValueError("请求体要是 JSON 对象")
+                self._json(200, save_profile(body))
+            except ValueError as exc:
+                self._json(400, {"error": str(exc)})
+            except OSError as exc:
+                self._json(500, {"error": "写盘失败：{}".format(exc)})
+            return
         if u.path != "/api/feedback":
             self._json(404, {"error": "not found"})
             return

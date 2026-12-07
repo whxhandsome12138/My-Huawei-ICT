@@ -1,0 +1,10 @@
+{
+  "stamp": "2026-12-07",
+  "generated_at": "2026-12-07T22:24:59",
+  "applied": false,
+  "agent": "yaoheng_assess",
+  "base": "http://127.0.0.1:3300",
+  "due": [],
+  "items": [],
+  "markdown": "release/weekly/weekly_20261207.md"
+}
