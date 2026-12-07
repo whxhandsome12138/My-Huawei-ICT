@@ -243,6 +243,18 @@ def main() -> int:
         check("正常素材：summary 非空", bool((good.get("data") or {}).get("summary")))
         check("正常素材：带 sha256",
               len(((good.get("data") or {}).get("file") or {}).get("sha256", "")) == 64)
+        _m = (good.get("data") or {}).get("metrics") or {}
+        # 无人素材里 hit 为空，crop_ratio 合法为 None（无法评估裁切），所以只要求键存在。
+        check("正常素材：指标带「模糊帧占比」与「裁切占比」",
+              isinstance(_m.get("blur_frame_ratio"), (int, float))
+              and "crop_ratio" in _m,
+              f"blur={_m.get('blur_frame_ratio')} crop={_m.get('crop_ratio')}")
+        _person = next((c for c in (good.get("data") or {}).get("checks", [])
+                        if c.get("name") == "person"), None)
+        check("无人入镜：单独给出 person 项，且信息里点明「画面里没有人」",
+              _person is not None and _person.get("level") == "reject"
+              and "没有人" in str(_person.get("message", "")),
+              str(_person))
 
         dark = res["dark"]
         check("过暗素材：亮度 reject", level_of(dark, "brightness") == "reject")

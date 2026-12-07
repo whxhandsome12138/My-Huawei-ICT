@@ -1,0 +1,70 @@
+{
+  "generated_on": "2026-12-07",
+  "ledger": "E:\\study\\3u\\ICT\\test\\My-Huawei-ICT\\mcp_server\\data\\history.db",
+  "ledger_exists": true,
+  "cadence": {
+    "assess_interval_days": 14,
+    "followup_weeks": 4,
+    "source": "context_profile.json"
+  },
+  "counts": {
+    "total": 3,
+    "overdue": 1,
+    "due_today": 1,
+    "due_soon": 0,
+    "ok": 1,
+    "bad_date": 0,
+    "no_date": 0
+  },
+  "needs_attention": 2,
+  "items": [
+    {
+      "subject_id": "sub-A01",
+      "last_recorded_on": "2026-11-18",
+      "n_records": 1,
+      "exercises": [
+        "Es2"
+      ],
+      "samples": [
+        "Es2-467acf3acb6a8191d6ef"
+      ],
+      "interval_days": 14,
+      "due_on": "2026-12-02",
+      "days_left": -5,
+      "status": "overdue",
+      "advice": "已过期 5 天，尽快安排复评。 只有一条记录，这次复评之后才有可比的两次。"
+    },
+    {
+      "subject_id": "sub-B02",
+      "last_recorded_on": "2026-11-23",
+      "n_records": 1,
+      "exercises": [
+        "Es2"
+      ],
+      "samples": [
+        "Es2-fbab3ba3e46a4ea94233"
+      ],
+      "interval_days": 14,
+      "due_on": "2026-12-07",
+      "days_left": 0,
+      "status": "due_today",
+      "advice": "今天到期。 只有一条记录，这次复评之后才有可比的两次。"
+    },
+    {
+      "subject_id": "sub-C03",
+      "last_recorded_on": "2026-11-28",
+      "n_records": 1,
+      "exercises": [
+        "Es2"
+      ],
+      "samples": [
+        "Es2-07160939c33f16854941"
+      ],
+      "interval_days": 14,
+      "due_on": "2026-12-12",
+      "days_left": 5,
+      "status": "ok",
+      "advice": "还有 5 天。 只有一条记录，这次复评之后才有可比的两次。"
+    }
+  ]
+}

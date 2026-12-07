@@ -1,7 +1,7 @@
 {
   "schema": "install_receipt/1.0",
-  "generated_at": "2026-12-07T20:47:46+0800",
-  "elapsed_sec": 17.5,
+  "generated_at": "2026-12-07T21:32:09+0800",
+  "elapsed_sec": 20.1,
   "host": "DESKTOP-7P6D7IB",
   "levels": {
     "installation": "passed",
@@ -10,7 +10,7 @@
     "business": "passed"
   },
   "counts": {
-    "passed": 23,
+    "passed": 24,
     "failed": 0,
     "unverified": 0
   },
@@ -118,6 +118,12 @@
       "detail": "watchdog.ps1 进程在"
     },
     {
+      "level": "startup",
+      "check": "随访排期任务在（LiaoyuYoufangFollowup）",
+      "status": "passed",
+      "detail": "计划任务 Ready；到期清单 2 人待复评"
+    },
+    {
       "level": "business",
       "check": "assess_exercise 返回 3 项偏离且按族配额选点",
       "status": "passed",
@@ -139,7 +145,7 @@
       "level": "business",
       "check": "dual_report 能出两份 markdown（9702）",
       "status": "passed",
-      "detail": "status=partial 康复师版 874 字 / 居家版 964 字 / warnings=1"
+      "detail": "status=partial 康复师版 876 字 / 居家版 964 字 / warnings=1"
     },
     {
       "level": "business",

@@ -164,6 +164,42 @@ def append_feedback(row: dict) -> dict:
     return rec
 
 
+def due_summary() -> dict:
+    """读随访排期（tools/followup_scheduler.py --write 的产物）。
+
+    复评排期是「谁该再录一次」的清单，与报告复核是两件事，这里只做提示，
+    不在本页发起评估——复评要真人再录，机器不能替。
+    """
+    p = Path(__file__).resolve().parents[1] / "release" / "followup_due.json"
+    if not p.is_file():
+        return {"available": False, "needs_attention": 0, "items": [],
+                "hint": "还没有排期文件；跑一次 tools/followup_scheduler.py --write。"}
+    try:
+        data = json.loads(p.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        return {"available": False, "needs_attention": 0, "items": [],
+                "hint": f"排期文件读不了：{type(exc).__name__}"}
+    items = [
+        {
+            "subject_id": r.get("subject_id"),
+            "status": r.get("status"),
+            "last_recorded_on": r.get("last_recorded_on"),
+            "due_on": r.get("due_on"),
+            "days_left": r.get("days_left"),
+            "n_records": r.get("n_records"),
+        }
+        for r in (data.get("items") or [])
+        if r.get("status") in ("overdue", "due_today", "due_soon")
+    ]
+    return {
+        "available": True,
+        "generated_on": data.get("generated_on"),
+        "interval_days": (data.get("cadence") or {}).get("assess_interval_days"),
+        "needs_attention": data.get("needs_attention", len(items)),
+        "items": items,
+    }
+
+
 def recent_feedback(limit: int = 30) -> list[dict]:
     p = feedback_path()
     if not p.is_file():
@@ -218,11 +254,13 @@ textarea { min-height:64px; resize:vertical; }
 .empty { color:var(--muted); padding:24px; }
 </style></head>
 <body>
-<header><h1>康复师复核</h1><span class="sub">左边原文 · 右边裁决 · 每条反馈都会进进化日志的坏例队列</span></header>
+<header><h1>康复师复核</h1><span class="sub">左边原文 · 右边裁决 · 每条反馈都会进进化日志的坏例队列</span><span class="sub" id="dueLine" style="margin-left:auto"></span></header>
 <main>
   <nav id="list"></nav>
   <section id="doc"><div class="empty">从左侧选一份报告</div></section>
   <aside>
+    <h2>该复评的人</h2>
+    <div id="due" class="field" style="font-size:13px"></div>
     <h2>这一份</h2>
     <div id="meta" class="field" style="font-size:12px;color:var(--muted)"></div>
     <div class="field"><button class="adopt" id="btnAdopt" disabled>采纳这份报告</button></div>
@@ -304,13 +342,37 @@ async function loadLog() {
     ${r.reason ? "<br>" + escapeHtml(r.reason) : ""}</div>`).join("") : "<div>还没有裁决</div>";
 }
 
+async function loadDue() {
+  const d = await api("/api/due");
+  if (!d.available) {
+    el("dueLine").textContent = "";
+    el("due").innerHTML = `<div style="color:var(--muted)">${escapeHtml(d.hint || "暂无排期")}</div>`;
+    return;
+  }
+  el("dueLine").textContent = d.needs_attention
+    ? `随访：${d.needs_attention} 人待复评（间隔 ${d.interval_days} 天）`
+    : `随访：暂无到期（间隔 ${d.interval_days} 天）`;
+  if (!d.items.length) {
+    el("due").innerHTML = `<div style="color:var(--muted)">今天没有到期的人。</div>`;
+    return;
+  }
+  const label = { overdue: "已过期", due_today: "今天", due_soon: "三天内" };
+  el("due").innerHTML = d.items.map(r => `
+    <div style="margin-bottom:8px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:#fff">
+      <div style="font-family:ui-monospace,Consolas,monospace">${escapeHtml(r.subject_id || "")}</div>
+      <div style="color:var(--muted)">${label[r.status] || r.status} · 到期 ${escapeHtml(r.due_on || "—")}
+        · 最后记录 ${escapeHtml(r.last_recorded_on || "—")} · ${r.n_records} 条</div>
+    </div>`).join("") +
+    `<div style="color:var(--muted);font-size:12px">复评要真人再录一次；本页不发起评估，也不判断该不该继续练。</div>`;
+}
+
 (async () => {
   const codes = await api("/api/reasons");
   el("reasonCode").innerHTML = '<option value="">驳回原因（可选）</option>' +
     codes.map(c => `<option value="${c[0]}">${c[1]}</option>`).join("");
   el("btnAdopt").onclick = () => submit("adopt");
   el("btnReject").onclick = () => submit("reject");
-  await loadList(); await loadLog();
+  await loadList(); await loadLog(); await loadDue();
 })();
 </script>
 </body></html>
@@ -350,6 +412,8 @@ class Handler(BaseHTTPRequestHandler):
                 self._json(200, read_report(name))
             elif u.path == "/api/reasons":
                 self._json(200, REASON_CODES)
+            elif u.path == "/api/due":
+                self._json(200, due_summary())
             elif u.path == "/api/feedback":
                 limit = int((q.get("limit") or ["30"])[0])
                 self._json(200, recent_feedback(max(1, min(limit, 200))))

@@ -613,3 +613,152 @@ python tools/feedback_digest.py --check                            # exit 0
 ```
 
 看门狗已接管 9720（`watchdog.ps1` 的 `Ensure $ReviewPort …`），关掉页面进程后 5 分钟内会被拉起来。
+
+## 17. 随访排期（`tools/followup_scheduler.py` + 每日计划任务）
+
+### 17.1 它解决什么
+
+账本（§15）能回答「这个人做过哪几次」，但答不了「**今天该叫谁来**」。
+这一节把账本变成一张到期清单：谁的复评日过了、谁今天到期、谁还有几天。
+
+到期日 = 最后记录日 + 复评间隔；间隔取自 `context_profile.json` 的
+`cadence.assess_interval_days`（当前 14 天，机构可按自己的节奏改）。
+
+```powershell
+python tools/followup_scheduler.py                              # 直接看清单
+python tools/followup_scheduler.py --db mcp_server/data/history.db --write
+python tools/followup_scheduler.py --stamp --report-dir media_share/reports
+python tools/followup_scheduler.py --json --today 2026-12-07    # 调试：把今天当成某一天
+```
+
+产物三份：
+
+| 文件 | 给谁看 | 说明 |
+| :-- | :-- | :-- |
+| `docs/followup_due.md` | 人 | 表格：受试者 / 状态 / 最后记录 / 到期日 / 剩余 / 记录数 |
+| `release/followup_due.json` | 程序 | 同源数据，复核页 `/api/due` 读它 |
+| `media_share/reports/followup_due_<日期>.md` | 复核页 | 落在报告目录里，列表里能翻到当天清单 |
+
+状态只有五种：`overdue`（已过期）、`due_today`（今天）、`due_soon`（三天内）、
+`ok`（未到期）、`no_date` / `bad_date`（记录缺日期或日期写错，排不了期——这本身就是要修的数据问题）。
+
+### 17.2 每日自动跑：`install_followup_task.ps1`
+
+```powershell
+cd deploy\windows
+powershell -ExecutionPolicy Bypass -File install_followup_task.ps1 -RunNow   # 注册 + 立刻试跑一次
+powershell -ExecutionPolicy Bypass -File install_followup_task.ps1 -Time 07:30
+powershell -ExecutionPolicy Bypass -File install_followup_task.ps1 -Remove
+```
+
+注册的是计划任务 `LiaoyuYoufangFollowup`（默认每天 08:00，`StartWhenAvailable` 会在
+关机错过时补跑一次），动作是：
+
+```text
+C:\Python313\pythonw.exe "<部署副本>\tools\followup_scheduler.py"
+  --db "<部署副本>\mcp_server\data\history.db"
+  --out-dir "<部署副本>" --write --stamp --report-dir "<部署副本>\media_share\reports"
+```
+
+注意三点：
+
+* **写成 `--out-dir` 部署副本**，不要写回仓库的 `docs/`——仓库那份是演示快照，线上每天跑的不该改它。
+* `pythonw.exe` 没有控制台，出错只会在任务历史里；手工排查时改用 `python.exe` 跑同一条命令。
+* 不需要管理员权限，任务在注册它的用户下运行即可（账本与报告都在同一个目录树里）。
+
+### 17.3 复核页顶部会显示「该复评的人」
+
+`tools/therapist_review.py` 的 `/api/due` 读 `release/followup_due.json`，
+页面右上角显示「随访：N 人待复评（间隔 14 天）」，右侧第一栏列出过期 / 今天 / 三天内的人。
+它只显示，不发起评估：复评要真人再录一次，机器不能替。
+
+### 17.4 验收
+
+```powershell
+Get-ScheduledTask -TaskName 'LiaoyuYoufangFollowup' | Select-Object TaskName, State
+Get-Content docs\followup_due.md -Encoding UTF8 -TotalCount 10
+Invoke-WebRequest http://127.0.0.1:9720/api/due -UseBasicParsing   # needs_attention 与 items
+python tools/install_receipt.py                                    # startup 里应有「随访排期任务在」
+```
+
+### 17.5 演示数据与清理
+
+仓库里的 `docs/followup_due.md` 是用三条示例记录（`sub-A01` / `sub-B02` / `sub-C03`，
+分别是过期 / 今天到期 / 未到期）生成的快照，只为说明格式。线上账本里的示例记录可以这样清掉：
+
+```sql
+-- mcp_server/data/history.db，先备份
+DELETE FROM assessments WHERE subject_id LIKE 'sub-%';
+```
+
+清完再跑一次 `followup_scheduler.py --write`，清单会自动变空并给出「账本里还没有记录」的提示。
+
+### 17.6 这一节不做什么
+
+* 不自动发起评估、不自动发提醒短信 / 电话——送达方式由机构自己定。
+* 不判断「该不该继续练」，也不按到期日给任何结论。
+* 不猜间隔：`context_profile.json` 没写或写错就退回 14 天，并在 md 头部标出来源。
+
+## 18. 采集质检口径：943 与 942 用同一张门槛表
+
+### 18.1 之前为什么两张卡会打架
+
+同一段 1,764 帧素材，语音/视觉侧（942 卡）显示「模糊帧占比 18.2%、姿态覆盖 96.7%、裁切 0.0%」
+并判**通过**；运动学侧（943 卡）拿同一段素材却因「18.2% 模糊、96.7% 覆盖」判**未达标**。
+根因不是素材，是**两套阈值**：943 用 `capture_mcp` 自己的表（模糊 ≥10% 就拦、姿态覆盖
+<80% 才提醒），942 走视觉模型，判定线在别处；两张卡颜色语义相反，用户自然以为系统坏了。
+
+### 18.2 现在的一张表
+
+`capture_mcp/capture_core.py` 的 `TH` 是唯一来源，视频与照片共用：
+
+| 项 | 通过 | 提醒 | 不通过 |
+| :-- | :-- | :-- | :-- |
+| 人是否入镜 | 采样帧覆盖 ≥5% | — | <5%（直接报「画面里没有人」） |
+| 姿态覆盖（肩髋可见） | ≥95% | 85%–95% | <85% |
+| 模糊帧占比 | ≤30% | 30%–45% | >45% |
+| 裁切（关键点出画） | 0（出画 2% 以内算贴边） | 2%–10% | >10% |
+| 亮度 | 60–200 | 40–60 或 200–235 | <40 或 >235 |
+| 清晰度（640 宽灰度 99.5 分位） | ≥25 | 8–25 | <8 |
+| 抖动（相邻帧归一化差） | ≤0.05 | 0.05–0.12 | >0.12 |
+| 构图（人体框高 / 画面高） | ≥55% | 45%–55% | <45% |
+| 时长 | 8–180 s | 5–8 s | <5 s |
+
+三条与旧版不同，值得注意：
+
+* **18.2% 模糊现在判「通过」**——视觉侧本来就是这么判的，数值侧跟它对齐；
+  要到 45% 才拦，因为一半帧清楚、一半糊的情况下中位数仍然「清楚」，
+  所以另加了**帧级占比** `metrics.blur_frame_ratio`，不再只看中位数。
+* **姿态覆盖门槛从 80% 提到 95%**：85% 以下就拦。旧表 80% 才提醒，
+  等于「五帧里有一帧看不见人」也能过，和视觉侧的 96.7% 通过不在一个尺度上。
+* **无人入镜单独报一项 `person`**，不再借「姿态覆盖低」含糊表达，
+  提示语直接写「画面里没有人（所有采样帧都没检测到肩、髋）」。
+
+### 18.3 视觉优先、数值兜底
+
+942 走的是视觉模型。现在 `check_video_capture` 也可以走同一条路：
+
+```powershell
+setx VISION_API_KEY "<DashScope Key>"        # 或直接复用已设的 DASHSCOPE_API_KEY
+setx VISION_BASE_URL "https://dashscope.aliyuncs.com/compatible-mode/v1"   # 默认值可省
+setx VISION_MODEL "qwen-vl-max"              # 默认值可省
+```
+
+配置后先让视觉模型看 4 帧，要求它第一行只回 `PASS / WARN / REJECT`，再各用一句话说明
+「有没有完整的人 / 清不清楚 / 有没有被切掉」，映射成一条 `vision` 检查项；
+**没配 key、超时、返回不可解析都会静默退回数值判定**，数值判定始终兜底。
+响应里的 `data.vision` 标明本次是否真的用了视觉，便于排查「为什么两张卡又不一样了」。
+
+两条路最后都写进同一张 `TH` 表，所以典型素材的结论方向不会再相反；
+真要出现不一致，看 `data.vision` 和 `metrics.blur_frame_ratio / crop_ratio` 就能定位是哪一侧读错了。
+
+### 18.4 验收
+
+```powershell
+cd E:\study\3u\ICT\test\My-Huawei-ICT
+.\capture_mcp\.venv\Scripts\python.exe capture_mcp\selfcheck.py --port 9702   # 62 项
+```
+
+自检里有两条专门守这次改动：指标必须带「模糊帧占比 / 裁切占比」、
+无人素材必须单独给出 `person` 项且信息里点明「画面里没有人」。
+照片侧走同一张表（亮度 / 清晰度 / 分辨率 / 人体四项），不再另设一套。

@@ -246,6 +246,27 @@ def level_startup() -> list[Check]:
     except Exception as exc:  # noqa: BLE001
         c.skip(f"查不了：{exc}")
     out.append(c)
+
+    c = Check("startup", "随访排期任务在（LiaoyuYoufangFollowup）")
+    try:
+        code, log = _run(
+            ["powershell.exe", "-NoProfile", "-Command",
+             "(Get-ScheduledTask -TaskName 'LiaoyuYoufangFollowup' -ErrorAction SilentlyContinue).State"],
+            timeout=60,
+        )
+        state = (log or "").strip()
+        if "Ready" in state or "Running" in state:
+            due = ROOT / "release" / "followup_due.json"
+            if due.is_file():
+                data = json.loads(due.read_text(encoding="utf-8"))
+                c.ok(f"计划任务 {state}；到期清单 {data.get('needs_attention', 0)} 人待复评")
+            else:
+                c.bad(f"计划任务 {state}，但没生成 release/followup_due.json")
+        else:
+            c.bad("没有 LiaoyuYoufangFollowup 计划任务（跑 deploy/windows/install_followup_task.ps1）")
+    except Exception as exc:  # noqa: BLE001
+        c.skip(f"查不了：{exc}")
+    out.append(c)
     return out
 
 

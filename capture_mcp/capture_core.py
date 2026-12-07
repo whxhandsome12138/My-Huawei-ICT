@@ -43,7 +43,12 @@ TH = {
     # 方差会被大片平坦背景（白墙、天空）稀释，导致对焦正常的画面被误判为模糊。
     "sharpness": {"reject": 8.0, "warn": 25.0},
     "stability": {"reject": 0.12, "warn": 0.05},           # 相邻采样帧的归一化平均绝对差
-    "pose_coverage": {"reject": 0.50, "warn": 0.80},       # 肩髋四点可见的采样帧占比
+    # 与语音/视觉侧（942 卡）对齐的同一套门槛：95% 覆盖算通过，85% 以下才拦；
+    # 模糊帧占比 18% 在视觉侧判「通过」，所以只到 45% 才拦。
+    "pose_coverage": {"reject": 0.85, "warn": 0.95},       # 肩髋四点可见的采样帧占比
+    "blur_frame_ratio": {"warn": 0.30, "reject": 0.45},    # 清晰度低于提醒线的采样帧占比
+    "crop_ratio": {"warn": 0.02, "reject": 0.10},          # 关键点被画面边界切掉的采样帧占比
+    "person_present": {"min_coverage": 0.05},              # 完全没人入镜直接拒
     "frame_height_ratio": {"reject": 0.45, "pass": 0.55},  # 人体框高 / 画面高
     "resolution": {"reject_min_side": 360, "warn_min_side": 480},
     "duration_s": {"reject_short": 5.0, "warn_short": 8.0, "warn_long": 180.0},
@@ -181,10 +186,15 @@ def assess_video(path: str | os.PathLike, sample_n: int = 12) -> dict[str, Any]:
     brightness = round(float(np.median([x["brightness"] for x in q])), 2)
     sharpness = round(float(np.median([x["sharpness"] for x in q])), 2)
     stability = _stability(frames)
+    # 模糊不只看中位数：一半帧清楚、一半帧糊，中位数可能仍然「清楚」。
+    blur_ratio = round(
+        sum(1 for x in q if x["sharpness"] < TH["sharpness"]["warn"]) / len(q), 3
+    )
 
     det = [_detect(f) for f in frames]
     hit = [d for d in det if d and all(d[k][2] >= 0.5 for k in CORE)]
     coverage = round(len(hit) / len(frames), 3)
+    crop_ratio = _crop_ratio(hit, info)
 
     ratio = None
     if hit:
@@ -198,7 +208,15 @@ def assess_video(path: str | os.PathLike, sample_n: int = 12) -> dict[str, Any]:
                 ratios.append((max(ys) - min(ys)) / info["height"])
         ratio = round(float(np.median(ratios)), 3) if ratios else None
 
-    checks = _judge_video(info, brightness, sharpness, stability, coverage, ratio)
+    checks = _judge_video(
+        info, brightness, sharpness, stability, coverage, ratio,
+        blur_ratio=blur_ratio, crop_ratio=crop_ratio,
+    )
+    # 942 卡走的是视觉模型。配置了 key 就先让它看一遍，失败自动退回数值判定，
+    # 两条路最后用的是同一张 TH 表，结论方向不会相反。
+    vision_checks = _video_vision(path)
+    if vision_checks:
+        checks = checks + vision_checks
     return {
         "kind": "video",
         "video": info,
@@ -207,16 +225,106 @@ def assess_video(path: str | os.PathLike, sample_n: int = 12) -> dict[str, Any]:
             "sharpness": sharpness,
             "stability": stability,
             "pose_coverage": coverage,
+            "blur_frame_ratio": blur_ratio,
+            "crop_ratio": crop_ratio,
             "frame_height_ratio": ratio,
             "frames_sampled": len(frames),
         },
+        "vision": bool(vision_checks),
         "checks": checks,
         "verdict": _verdict(checks),
         "disclaimer": DISCLAIMER,
     }
 
 
-def _judge_video(info, brightness, sharpness, stability, coverage, ratio) -> list[dict]:
+def _crop_ratio(dets: list[dict], info: dict) -> float | None:
+    """关键点被画面边界切掉的采样帧占比。
+
+    942 卡把「裁切」单列一项，是因为手机竖拍全身时最容易犯的错就是脚踝或手腕
+    出了画面——关键点越界，后面算出来的角度就不再是整段动作的角度。
+    """
+    if not dets:
+        return None
+    w, h = info["width"], info["height"]
+    # 出画 2% 以内算贴边（关键点本来就常落在边界外几个像素），不算被切掉。
+    mx, my = 0.02 * w, 0.02 * h
+    hit = 0
+    for d in dets:
+        pts = [(x, y) for (x, y, v) in d.values() if v >= 0.5]
+        if not pts:
+            continue
+        if any(x < -mx or x > w + mx or y < -my or y > h + my for x, y in pts):
+            hit += 1
+    return round(hit / len(dets), 3)
+
+
+def _video_vision(path: str | os.PathLike) -> list[dict]:
+    """可选：让视觉模型看几帧，回答「人有没有入镜 / 清不清楚 / 有没有拍到全身」。
+
+    没配 key 就跳过（返回空列表），任何异常也返回空列表——数值判定始终兜底。
+    """
+    key = os.environ.get("VISION_API_KEY") or os.environ.get("DASHSCOPE_API_KEY")
+    if not key:
+        return []
+    try:
+        import base64
+        import json as _json
+        import urllib.request as _url
+
+        cap = cv2.VideoCapture(str(path))
+        frames = _sample_frames(cap, 4)
+        cap.release()
+        if not frames:
+            return []
+        images = []
+        for f in frames:
+            ok, buf = cv2.imencode(".jpg", f, [int(cv2.IMWRITE_JPEG_QUALITY), 70])
+            if not ok:
+                return []
+            images.append({
+                "type": "image_url",
+                "image_url": {"url": "data:image/jpeg;base64,"
+                                     + base64.b64encode(buf.tobytes()).decode("ascii")},
+            })
+        prompt = (
+            "你在检查一段康复动作视频的采集质量。下面是按时间均匀取的 4 帧。"
+            "请只判断三件事：①画面里有没有完整的人（头到脚）②画面清不清楚、有没有明显运动模糊"
+            "③人有没有被画面边缘切掉。"
+            "第一行只写结论：PASS 或 WARN 或 REJECT；第二行起各用一句话说明理由，不要展开。"
+        )
+        body = {
+            "model": os.environ.get("VISION_MODEL", "qwen-vl-max"),
+            "messages": [{"role": "user", "content": [{"type": "text", "text": prompt}] + images}],
+            "max_tokens": 200,
+        }
+        req = _url.Request(
+            (os.environ.get("VISION_BASE_URL", "https://dashscope.aliyuncs.com/compatible-mode/v1")
+             .rstrip("/") + "/chat/completions"),
+            data=_json.dumps(body).encode("utf-8"),
+            headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
+        )
+        with _url.urlopen(req, timeout=30) as resp:
+            payload = _json.loads(resp.read().decode("utf-8"))
+        text = payload["choices"][0]["message"]["content"]
+        if isinstance(text, list):
+            text = "".join(part.get("text", "") for part in text if isinstance(part, dict))
+        head = text.strip().splitlines()[0].upper()
+        level = "reject" if "REJECT" in head else "warn" if "WARN" in head else "pass"
+        return [{
+            "name": "vision",
+            "level": level,
+            "value": True,
+            "message": "视觉检查：" + " / ".join(
+                line.strip() for line in text.strip().splitlines()[1:4] if line.strip()
+            ),
+            "suggestion": "" if level == "pass" else "按上面的提示重拍一次",
+        }]
+    except Exception:  # noqa: BLE001
+        return []
+
+
+def _judge_video(info, brightness, sharpness, stability, coverage, ratio,
+                 blur_ratio: float | None = None, crop_ratio: float | None = None) -> list[dict]:
     checks = []
 
     def add(name, level, value, msg, hint):
@@ -264,6 +372,9 @@ def _judge_video(info, brightness, sharpness, stability, coverage, ratio) -> lis
             add("stability", "pass", stability, f"画面稳定（{stability}）", "")
 
     pc = TH["pose_coverage"]
+    if coverage < TH["person_present"]["min_coverage"]:
+        add("person", "reject", coverage, "画面里没有人（所有采样帧都没检测到肩、髋）",
+            "让受试者站到画面中央，确认镜头对着人再录")
     if coverage < pc["reject"]:
         add("pose_coverage", "reject", coverage,
             f"大部分时间没检测到完整的人（{coverage:.0%} 的采样帧可见肩髋）",
@@ -274,6 +385,33 @@ def _judge_video(info, brightness, sharpness, stability, coverage, ratio) -> lis
             "固定机位，避免受试者走出画面")
     else:
         add("pose_coverage", "pass", coverage, f"人体持续可见（{coverage:.0%}）", "")
+
+    bf = TH["blur_frame_ratio"]
+    if blur_ratio is None:
+        add("blur_frame_ratio", "warn", None, "无法评估模糊帧占比", "至少录 5 秒")
+    elif blur_ratio > bf["reject"]:
+        add("blur_frame_ratio", "reject", blur_ratio,
+            f"模糊帧过多（{blur_ratio:.1%} 的采样帧不清晰）",
+            "重新对焦后再录，手别抖，避免走动中拍摄")
+    elif blur_ratio > bf["warn"]:
+        add("blur_frame_ratio", "warn", blur_ratio,
+            f"部分帧偏糊（{blur_ratio:.1%}）", "固定手机、缩短距离前先对焦")
+    else:
+        add("blur_frame_ratio", "pass", blur_ratio,
+            f"清晰帧占比可接受（模糊 {blur_ratio:.1%}）", "")
+
+    cr = TH["crop_ratio"]
+    if crop_ratio is None:
+        add("crop", "warn", None, "无法评估裁切", "确保全身（含脚踝、手腕）在画面内")
+    elif crop_ratio > cr["reject"]:
+        add("crop", "reject", crop_ratio,
+            f"多数帧有部位被切出画面（{crop_ratio:.1%}）",
+            "退后一步或抬高机位，保证头到脚都在画面里")
+    elif crop_ratio > cr["warn"]:
+        add("crop", "warn", crop_ratio,
+            f"部分帧有部位贴边（{crop_ratio:.1%}）", "镜头稍微退一点，四周留出余量")
+    else:
+        add("crop", "pass", crop_ratio, "没有裁切（全身在画面内）", "")
 
     if ratio is None:
         add("framing", "warn", None, "无法评估构图", "确保全身入镜")
