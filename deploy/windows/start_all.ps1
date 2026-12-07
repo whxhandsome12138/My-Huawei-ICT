@@ -14,7 +14,8 @@ param(
     [int]$CapturePort = 9702,
     [int]$MediaPort = 9703,
     [int]$ForwardPort = 3300,
-    [string]$ForwardTarget = '192.168.138.128:3000'
+    [string]$ForwardTarget = '192.168.138.128:3000',
+    [int]$Forward6Port = 3301
 )
 
 $ErrorActionPreference = 'Continue'
@@ -119,7 +120,7 @@ if ($SkipVm) {
 # ---------- 3. MCP + 采集质检 + 媒体服务 + 3300 转发 ----------
 Log '[3/4] 检查 MCP / 采集质检 / 媒体服务 / 转发…'
 & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $WinDir 'watchdog.ps1') `
-    -McpPort $McpPort -CapturePort $CapturePort -MediaPort $MediaPort -ForwardPort $ForwardPort | Out-Null
+    -McpPort $McpPort -CapturePort $CapturePort -MediaPort $MediaPort -ForwardPort $ForwardPort -Forward6Port $Forward6Port | Out-Null
 Start-Sleep -Seconds 3
 $mcpOk  = Test-Port '127.0.0.1' $McpPort
 $capOk  = Test-Port '127.0.0.1' $CapturePort
@@ -148,6 +149,23 @@ if (Test-Port '127.0.0.1' $ForwardPort) {
     }
 }
 
+# ---------- 4b. IPv6 转发（校园网同 /64 才能直连） ----------
+if (Test-Port '127.0.0.1' $Forward6Port) {
+    Log ("      IPv6 转发 {0} 已在监听" -f $Forward6Port) 'Green'
+} else {
+    $bat6 = Join-Path $WinDir 'launch_forward.bat'
+    if (Test-Path $bat6) {
+        Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{
+            CommandLine = "cmd.exe /c `"$bat6`" --listen-host :: --listen-port $Forward6Port --target $ForwardTarget"
+        } | Out-Null
+        if (Wait-Port '127.0.0.1' $Forward6Port 20 'forward6') {
+            Log ("      IPv6 转发 {0} 已启动" -f $Forward6Port) 'Green'
+        } else {
+            Log ("      [警告] IPv6 转发 {0} 没起来" -f $Forward6Port) 'Yellow'
+        }
+    }
+}
+
 # ---------- 小结 ----------
 $ips = Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue |
        Where-Object { $_.IPAddress -notmatch '^(127\.|169\.254\.)' } |
@@ -155,6 +173,12 @@ $ips = Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue |
 Log '------------------------------------------------' 'Cyan'
 Log ("  Nexent      : http://{0}:{1}" -f $Guest, $GuestPort) 'White'
 Log ("  Nexent 转发 : http://127.0.0.1:{0}" -f $ForwardPort) 'White'
+$v6 = Get-NetIPAddress -AddressFamily IPv6 -ErrorAction SilentlyContinue |
+      Where-Object { $_.IPAddress -notmatch '^(fe80|::1)' -and $_.SuffixOrigin -ne 'Random' } |
+      Select-Object -ExpandProperty IPAddress -First 1
+if ($v6) {
+    Log ("  Nexent IPv6 : http://[{0}]:{1}" -f $v6, $Forward6Port) 'White'
+}
 Log ("  MCP (SSE)   : http://127.0.0.1:{0}/sse" -f $McpPort) 'White'
 Log ("  采集质检SSE : http://127.0.0.1:{0}/sse" -f $CapturePort) 'White'
 Log ("  媒体服务    : http://127.0.0.1:{0}/" -f $MediaPort) 'White'

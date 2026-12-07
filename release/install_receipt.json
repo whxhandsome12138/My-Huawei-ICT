@@ -1,7 +1,7 @@
 {
   "schema": "install_receipt/1.0",
-  "generated_at": "2026-12-07T14:02:03+0800",
-  "elapsed_sec": 12.5,
+  "generated_at": "2026-12-07T14:19:55+0800",
+  "elapsed_sec": 12.9,
   "host": "DESKTOP-7P6D7IB",
   "levels": {
     "installation": "passed",
@@ -67,7 +67,7 @@
       "level": "activation",
       "check": "平台侧 guardrail 已打开，且含红旗兜底规则",
       "status": "passed",
-      "detail": "v76 enabled=True，规则 8 条，红旗相关 1 条"
+      "detail": "v77 enabled=True，规则 8 条，红旗相关 1 条"
     },
     {
       "level": "startup",

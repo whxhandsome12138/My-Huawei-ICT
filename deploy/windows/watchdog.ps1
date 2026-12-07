@@ -21,7 +21,8 @@ param(
     [int]$CapturePort = 9702,
     [int]$MediaPort = 9703,
     [int]$ForwardPort = 3300,
-    [string]$ForwardTarget = '192.168.138.128:3000'
+    [string]$ForwardTarget = '192.168.138.128:3000',
+    [int]$Forward6Port = 3301
 )
 
 $ErrorActionPreference = 'SilentlyContinue'
@@ -121,3 +122,8 @@ Ensure $McpPort     (Join-Path $Here 'launch_mcp.bat')     'mcp    ' "--port $Mc
 Ensure $CapturePort (Join-Path $Here 'launch_capture.bat') 'capture' "--port $CapturePort" "$CapturePort"
 Ensure $MediaPort   (Join-Path $Here 'launch_media.bat')   'media  ' "--port $MediaPort"   "$MediaPort"
 Ensure $ForwardPort (Join-Path $Here 'launch_forward.bat') 'forward' "--listen-port $ForwardPort" "--listen-port $ForwardPort --target $ForwardTarget"
+
+# Same box, IPv6 listener (:3301). Campus Wi-Fi often isolates clients inside the
+# same IPv4 /15 while the same IPv6 /64 still routes - this is the path a
+# teammate on another machine actually uses.
+Ensure $Forward6Port (Join-Path $Here 'launch_forward.bat') 'forward6' "--listen-host :: --listen-port $Forward6Port" "--listen-host :: --listen-port $Forward6Port --target $ForwardTarget" 
