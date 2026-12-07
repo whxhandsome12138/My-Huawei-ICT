@@ -310,17 +310,26 @@ def main() -> int:
         set_id = args.reuse_set
         # 复用集合前必须先核对名单：集合号传错时平台不会报错，只会默默拿 A 的分数比 B 的样本。
         st, body = api.call("GET", f"/api/evaluation-sets/{set_id}/cases?offset=0&limit=200")
-        items = ((body or {}).get("data") or {}).get("items") or []
+        # 这个接口在不同版本上返回过三种形状：{data:{items:[]}} / {items:[]} / 直接 list。
+        if isinstance(body, list):
+            items = body
+        elif isinstance(body, dict):
+            data = body.get("data")
+            items = (data.get("items") if isinstance(data, dict) else data) or body.get("items") or []
+        else:
+            items = []
         got = [(c.get("inputs") or {}).get("query", "").replace("评估样本 ", "") for c in items]
         want = [r["sample_id"] for r in rows]
-        if set(got) != set(want):
-            missing = sorted(set(want) - set(got))[:5]
-            extra = sorted(set(got) - set(want))[:5]
+        missing = sorted(set(want) - set(got))
+        extra = sorted(set(got) - set(want))
+        # --limit N 只是个前缀子集，允许「集合比本轮多」；只有真缺样本，或本轮是全量却有多余样本，才算错。
+        if missing or (extra and len(want) >= len(got)):
             raise SystemExit(
-                f"reuse-set {set_id} 的样本与本轮 ground truth 不一致：缺 {missing} 多 {extra}；"
+                f"reuse-set {set_id} 的样本与本轮 ground truth 不一致：缺 {missing[:5]} 多 {extra[:5]}；"
                 f"要用新集合就去掉 --reuse-set。"
             )
-        print(f"      reuse-set {set_id} 名单核对通过（{len(got)} 条）", flush=True)
+        note = f"（本轮 --limit 只取前 {len(want)} 条，集合内共 {len(got)} 条）" if extra else ""
+        print(f"      reuse-set {set_id} 名单核对通过（{len(got)} 条）{note}", flush=True)
     else:
         st, body = api.call(
             "POST",
