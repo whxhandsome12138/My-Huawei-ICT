@@ -154,7 +154,7 @@ def level_installation() -> list[Check]:
 def level_activation() -> list[Check]:
     out: list[Check] = []
 
-    c = Check("activation", "MCP 自检（9700，33 项断言）")
+    c = Check("activation", "MCP 自检（9700，34 项断言）")
     code, log = _run([sys.executable, str(ROOT / "mcp_server" / "selfcheck.py"), "--port", "9700"], timeout=180)
     m = re.search(r"(\d+)/(\d+) PASS", log or "")
     if code == 0 and m and m.group(1) == m.group(2):

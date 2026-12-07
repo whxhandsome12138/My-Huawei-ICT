@@ -170,19 +170,23 @@ class Api:
         self.cj = http.cookiejar.CookieJar()
         self.op = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(self.cj))
         self.email, self.password = email, password
+        # 自己记住刚登录拿到的 token。不要退回去用 TOKEN_FILE 里的旧 token：
+        # 旧 token 过期后仍能通过 Request 的 Authorization 头发出去，服务端会优先用它，
+        # 结果 /api/agent/* 一律 500（`Agent list error.` / `Get current version error.`），
+        # 而 /api/tool/list 这类不看用户的接口照常 200 —— 极难定位。
+        self.token: str | None = None
 
     def call(self, method: str, path: str, body=None, timeout: int = 60):
         data = json.dumps(body, ensure_ascii=False).encode("utf-8") if body is not None else None
         headers = {"Content-Type": "application/json; charset=utf-8", "Accept": "application/json"}
-        tok = next((c.value for c in self.cj if c.name == "nexent_access_token"), None)
-        if not tok and TOKEN_FILE.exists():
-            tok = TOKEN_FILE.read_text(encoding="utf-8").strip()
+        tok = self.token or next((c.value for c in self.cj if c.name == "nexent_access_token"), None)
         if tok:
             headers["Authorization"] = "Bearer " + tok
-            headers["Cookie"] = "nexent_access_token=" + tok
         req = urllib.request.Request(self.base + path, data=data, headers=headers, method=method)
         try:
-            with urllib.request.urlopen(req, timeout=timeout) as fh:
+            # 必须走 self.op（带 CookieProcessor），用全局 urlopen 会拿不到 Set-Cookie，
+            # cookie jar 一直是空的，于是退回文件里的旧 token → /api/agent/* 全 500。
+            with self.op.open(req, timeout=timeout) as fh:
                 return fh.status, json.loads(fh.read().decode("utf-8"))
         except urllib.error.HTTPError as e:
             try:
@@ -194,6 +198,13 @@ class Api:
         st, body = self.call("POST", "/api/user/signin", {"email": self.email, "password": self.password})
         if st != 200:
             raise SystemExit(f"signin failed: {st} {body}")
+        self.token = next((c.value for c in self.cj if c.name == "nexent_access_token"), None)
+        if self.token:
+            try:
+                TOKEN_FILE.parent.mkdir(parents=True, exist_ok=True)
+                TOKEN_FILE.write_text(self.token, encoding="utf-8")
+            except OSError:
+                pass
 
 
 def gt_ids(path: Path = DEFAULT_GT) -> list[str]:

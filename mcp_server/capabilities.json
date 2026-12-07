@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0",
-  "generated_at": "2026-12-07T04:12:15+00:00",
+  "generated_at": "2026-12-07T05:47:06+00:00",
   "generator": "tools/gen_capabilities.py",
   "sources": [
     "mcp_server/fixtures/real_query_criteria.json",
@@ -90,13 +90,20 @@
           "type": "string",
           "required": false,
           "note": "kinematics | observed_label | baseline_prediction，默认 kinematics"
+        },
+        {
+          "name": "include_candidates",
+          "type": "boolean",
+          "required": false,
+          "note": "true 时额外返回 candidates[]（全部候选偏离项 + 是否过阈值 + 未选中原因）；给审计与选点用，不要整段复述"
         }
       ],
       "outputs": [
         "quality{status,n_frames,valid_frames,valid_frame_ratio,reasons}",
         "features{feature_id -> {value,unit,evidence_level}}",
         "observed_label{cTS,cPO,cCF}",
-        "deviations[]{feature_id,direction,difference,reference{median,p25,p75,n_subjects}}"
+        "deviations[]{feature_id,direction,difference,reference{median,p25,p75,n_subjects}}",
+        "candidates[]（仅 include_candidates=true）{feature_id,family,threshold,passed,selected,suppressed_reason}"
       ],
       "error_codes": [
         "INVALID_ARGUMENT",

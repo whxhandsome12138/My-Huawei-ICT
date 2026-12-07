@@ -46,7 +46,7 @@ EXPECTED_TOOLS = {
     "inspect_capability",
 }
 EXPECTED_PROPS = {
-    "assess_exercise": {"sample_id", "mode"},
+    "assess_exercise": {"sample_id", "mode", "include_candidates"},
     "explain_deviation": {"sample_id", "feature_id"},
     "query_criteria": {"exercise_id"},
     "plan_session": {"sample_ids"},
@@ -300,6 +300,37 @@ async def run(port: int, out_dir: str, host: str = "127.0.0.1") -> int:
             await ck.check("B 工具", "长度族偏离可被 explain_deviation 解释（不再一律「证据里没有」）",
                            t_explain_length_family)
 
+            async def t_candidates_view() -> tuple[bool, str]:
+                # 只读候选视图：默认响应不许出现 candidates（否则模型会复述阈值与被抑制项，
+                # 2026-12-05 eval 254/255 已复现过齐刷刷掉分）；显式开启时要把候选摊开，
+                # 且默认 3 项必须全部落在 selected 里。
+                plain = await call("assess_exercise", {"sample_id": "Es2-099f0f68b24e82697bc2"})
+                pd = plain["data"]
+                if "candidates" in pd:
+                    return False, "默认响应里出现了 candidates（会诱发复述阈值）"
+                if (pd.get("deviation_rule") or {}).get("candidates_included") is not False:
+                    return False, "默认响应 candidates_included 不是 False"
+                env = await call("assess_exercise",
+                                 {"sample_id": "Es2-099f0f68b24e82697bc2", "include_candidates": True})
+                d = env["data"]
+                cands = d.get("candidates") or []
+                devs = [x["feature_id"] for x in (d.get("deviations") or [])]
+                selected = [c["feature_id"] for c in cands if c.get("selected")]
+                reasons = {c.get("suppressed_reason") for c in cands if not c.get("selected")}
+                ok = (
+                    len(cands) == 15
+                    and set(devs) <= set(selected)
+                    and len(devs) == 3
+                    and (d.get("deviation_rule") or {}).get("candidates_included") is True
+                    and "below_min_reportable_difference" in reasons
+                    and all(c.get("evidence_id") for c in cands)
+                    and all(c.get("threshold", {}).get("status") for c in cands)
+                )
+                return ok, f"candidates={len(cands)} selected={len(selected)} devs={devs} reasons={sorted(x for x in reasons if x)}"
+
+            await ck.check("B 工具", "只读候选视图（默认不给 / 开启后 15 项带阈值与排除原因）",
+                           t_candidates_view)
+
             async def t_threshold_filtering() -> tuple[bool, str]:
                 # c-0001 的原始场景：左侧峰值 +0.027°、左侧活动范围 +0.239° 差值太小，
                 # 1.0° 阈值下不该再出现在 deviations 里；同时评估响应不吐被抑制项明细。
@@ -311,7 +342,7 @@ async def run(port: int, out_dir: str, host: str = "127.0.0.1") -> int:
                 ok = (
                     "torso_tilt_left_peak" not in fids
                     and "torso_tilt_left_range" not in fids
-                    and set(rule) == {"applied", "criteria_version", "source", "selection"}
+                    and set(rule) == {"applied", "criteria_version", "source", "selection", "candidates_included"}
                     and "suppressed_below_threshold" not in d
                     and len(fids) == 3
                 )

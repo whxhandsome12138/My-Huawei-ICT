@@ -66,12 +66,14 @@ TOOLS = [
         "inputs": [
             {"name": "sample_id", "type": "string", "required": True, "note": "形如 Es2-<20 位十六进制>"},
             {"name": "mode", "type": "string", "required": False, "note": "kinematics | observed_label | baseline_prediction，默认 kinematics"},
+            {"name": "include_candidates", "type": "boolean", "required": False, "note": "true 时额外返回 candidates[]（全部候选偏离项 + 是否过阈值 + 未选中原因）；给审计与选点用，不要整段复述"},
         ],
         "outputs": [
             "quality{status,n_frames,valid_frames,valid_frame_ratio,reasons}",
             "features{feature_id -> {value,unit,evidence_level}}",
             "observed_label{cTS,cPO,cCF}",
             "deviations[]{feature_id,direction,difference,reference{median,p25,p75,n_subjects}}",
+            "candidates[]（仅 include_candidates=true）{feature_id,family,threshold,passed,selected,suppressed_reason}",
         ],
         "error_codes": ["INVALID_ARGUMENT", "SAMPLE_NOT_FOUND", "NOT_ASSESSED"],
         "tags": ["assessment", "kinematics", "core"],

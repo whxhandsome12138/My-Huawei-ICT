@@ -151,7 +151,7 @@ cd mcp_server
 pip install -r requirements.txt
 python server.py --port 9100
 # SSE: http://127.0.0.1:9100/sse     Streamable HTTP: http://127.0.0.1:9100/mcp
-python selfcheck.py --port 9100      # 30 项自检，应全 PASS
+python selfcheck.py --port 9100      # 34 项自检，应全 PASS
 ```
 
 或 Docker：

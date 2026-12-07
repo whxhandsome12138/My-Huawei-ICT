@@ -100,7 +100,7 @@ Get-NetTCPConnection -State Listen | Where-Object LocalPort -in 3300,9700,9702,9
 # 看门狗最近 10 条
 Get-Content "E:\study\3u\ICT\test\My-Huawei-ICT\deploy\windows\watchdog.log" -Tail 10
 
-# 端到端探活（33 项断言）
+# 端到端探活（34 项断言）
 cd E:\study\3u\ICT\test\My-Huawei-ICT\mcp_server
 .\.venv\Scripts\python.exe selfcheck.py --port 9700
 ```
@@ -231,6 +231,29 @@ python repo/tools/upload_kb_docs.py docs/DEVIATION.md
 ```
 
 **改了文档必须重灌**（先 `--rm` 再上传），旧块不会自动失效；否则智能体会引到上一版的阈值口径。当前索引 8 文件 / 100 块（`draftKIMORE.pdf` 65 + 7 份 md 共 35）。
+
+## 6.9 排查记录：`/api/agent/*` 一律 500，但 `/api/tool/list` 正常
+
+**症状**：安装回执的 activation 级挂在「guardrail 已打开」一条，detail 是 `v0 enabled=None 规则 0 条`；
+直接调 `GET /api/agent/3/current_version` 返回 `500 {"message": "Get current version error."}`，
+`/api/agent/list` 返回 `500 {"message": "Agent list error."}`，而同一个会话里 `/api/tool/list`、
+`/api/agent-evaluations` 全部 200。
+
+**根因（两个 bug 叠在一起）**：
+
+1. `tools/eval_guard.py` 的 `Api.call` 用的是**全局** `urllib.request.urlopen`，不是 `self.op`
+   （带 `HTTPCookieProcessor` 的那个 opener）。结果 signin 的 `Set-Cookie` 从来没进 cookie jar，
+   jar 永远为空。
+2. jar 为空时，代码退回读 `%TEMP%\nexent_tok.txt` 里的**旧 token** 塞进 `Authorization`。
+   平台优先信 `Authorization`，旧 token 已过期 → 用户上下文解析失败 → 只依赖用户/租户的
+   接口 500，不依赖用户的接口照常 200。`curl` 或新写的脚本（自己 signin、只用 cookie）
+   完全正常，所以极容易误判成「平台 bug」。
+
+**修法**：`call()` 改用 `self.op.open(...)`；`signin()` 之后把新 token 记在 `self.token`
+并写回 `nexent_tok.txt`；不再在未登录时用文件里的 token 兜底。
+
+**判据**：`python tools/install_receipt.py` 从 19/20 变成 **20/20**；`Api.signin()` 后
+`[(c.name, len(c.value)) for c in api.cj]` 应含 `nexent_access_token`（763 字符）。
 
 ## 7. 给 MCP 加了新工具之后（容易漏的一步）
 

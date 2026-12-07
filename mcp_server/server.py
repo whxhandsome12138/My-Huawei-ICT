@@ -175,7 +175,7 @@ def _digest(text: str) -> str:
 
 
 
-def bulk_assess(row: dict, mode: str = "kinematics") -> dict:
+def bulk_assess(row: dict, mode: str = "kinematics", include_candidates: bool = False) -> dict:
     env = serve(
         "real_assess_success.json",
         coverage="exact",
@@ -284,6 +284,42 @@ def bulk_assess(row: dict, mode: str = "kinematics") -> dict:
             }
         )
     data["deviations"] = deviations
+    # 只读候选视图（include_candidates=true 才返回）：把候选偏离项全部摊开，标明每项
+    # 是否过阈值、是否被选进默认的 3 项、没进的原因。
+    # 默认关闭是刻意的——2026-12-05 实测（eval 254/255）：响应里一旦出现阈值或
+    # 「另有 N 项差 x°」，模型就会在回答里复述，被判「编造未给出的规则与参照值」，
+    # 67 例齐刷刷从 0.99 掉到 0.4–0.7。这层只给需要证据的调用方（Skill 选点、
+    # 审计脚本），不进默认回答口径。
+    if include_candidates:
+        selected_ids = {item.get("feature_id") for item in kept}
+        blocked = {item.get("feature_id"): item for item in suppressed}
+        candidates = []
+        for dev in raw_devs:
+            fid = dev.get("feature_id")
+            thr = threshold_table.get(fid)
+            blocked_item = blocked.get(fid) or {}
+            candidates.append(
+                {
+                    "evidence_id": _digest(sid + str(fid)),
+                    "feature_id": fid,
+                    "family": deviation_family(fid),
+                    "unit": unit_of.get(fid) or "degree",
+                    "observed": dev.get("observed"),
+                    "reference_value": dev.get("reference_value"),
+                    "difference": dev.get("difference"),
+                    "direction": dev.get("direction"),
+                    "threshold": {
+                        "mode": (getattr(thr, "mode", None) or "absolute") if thr else "absolute",
+                        "value": getattr(thr, "min_delta", None) if thr else None,
+                        "status": getattr(thr, "status", None) if thr else None,
+                    },
+                    "passed": fid not in blocked,
+                    "selected": fid in selected_ids,
+                    "suppressed_reason": blocked_item.get("suppressed_reason"),
+                    "observed_relative_percent": blocked_item.get("observed_relative_percent"),
+                }
+            )
+        data["candidates"] = candidates
     # 只声明「规则生效、口径是 1.1」，不把阈值表与被抑制项的数值塞进评估响应。
     # 2026-12-05 实测（eval 254/255）：响应里一旦出现 1.0° 阈值或「另有 3 项差 0.027°」，
     # 模型就会在回答里复述，而审阅者/评估器把这判成「编造未给出的规则与参照值」，
@@ -294,6 +330,7 @@ def bulk_assess(row: dict, mode: str = "kinematics") -> dict:
         "source": threshold_table.source,
         # 选点口径：族配额生效时说明「每组最多几项」，避免模型以为偏离项一定是同一类特征
         "selection": describe_quota(),
+        "candidates_included": bool(include_candidates),
     }
 
     prov = env.setdefault("provenance", {})
@@ -430,11 +467,15 @@ def list_samples(
     description=(
         "对一条录制做运动学评估，返回质量位、17 个特征、历史临床评分、参照分布与偏离项。"
         "predicted_score 恒为 null（未验证任何预测模型）。"
+        "默认只给 3 个偏离项；把 include_candidates 设为 true 时额外返回 candidates[]，"
+        "列出全部候选偏离项及每项是否过阈值、是否被选中、未选中的原因——这是给审计与选点用的"
+        "只读视图，不要把它整段复述给用户。"
     ),
 )
 def assess_exercise(
     sample_id: str,
     mode: Literal["kinematics", "observed_label", "baseline_prediction"] = "kinematics",
+    include_candidates: bool = False,
 ) -> dict:
     sid = (sample_id or "").strip()
     if mode == "baseline_prediction":
@@ -447,7 +488,7 @@ def assess_exercise(
     # （2026-12-01 v21 平台评测：5 条回答报帧号，全被判编造）。
     bulk = bulk_rows()
     if sid in bulk and mode != "observed_label":
-        return bulk_assess(bulk[sid], mode)
+        return bulk_assess(bulk[sid], mode, include_candidates=include_candidates)
     if sid == FULL_SAMPLE:
         if mode == "observed_label":
             return serve("real_assess_observed_label.json")

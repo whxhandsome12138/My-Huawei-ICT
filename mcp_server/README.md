@@ -10,7 +10,7 @@
 
 ```powershell
 python -m mcp_server.server --port 9700        # 启动
-python -m mcp_server.selfcheck --port 9700     # 自测：33 项断言（A 发现 / B 工具 / C 失败 / D 能力目录）
+python -m mcp_server.selfcheck --port 9700     # 自测：34 项断言（A 发现 / B 工具 / C 失败 / D 能力目录）
 python tools/gen_capabilities.py               # 重新生成 capabilities.json 与 docs/capability-graph.md
 ```
 
@@ -42,6 +42,23 @@ python tools/gen_capabilities.py               # 重新生成 capabilities.json 
 | `skills/S*/SKILL.md` + `references/*.md` | 6 个技能、11 份参考文档 |
 
 目录规模：12 个工具 / 6 个技能 / 17 个特征 / 12 个类，94 条边（技能→工具、特征→类、工具→特征）。关系图见 `docs/capability-graph.md`（Mermaid，自动生成）。
+
+## 只读候选视图（`assess_exercise(include_candidates=true)`）
+
+默认响应只有 3 条偏离项，这是**呈现**口径。审计、对拍与「为什么这一项没进报告」的问题需要另一条路：
+
+```python
+assess_exercise(sample_id="Es2-099f0f68b24e82697bc2", include_candidates=True)
+```
+
+`data.candidates[]` 把 17 项特征里的 15 个可算偏离项全部摊开，每项带
+`{evidence_id, feature_id, family, unit, observed, reference_value, difference, direction,
+threshold{mode,value,status}, passed, selected, suppressed_reason, observed_relative_percent}`；
+`deviation_rule.candidates_included` 标明是否开启。
+
+**为什么默认关闭**：2026-12-05 的 eval 254/255 出现过「回答把被阈值挡下的项也讲出来」的
+连锁复述（齐刷刷掉分）。默认响应不带候选，模型就无从复述阈值；需要审计时显式打开，并自行承担
+「不要整段复述」的约束（工具描述里已写明）。
 
 ## 偏离点按族配额选取
 
@@ -77,7 +94,7 @@ python tools/gen_capabilities.py               # 重新生成 capabilities.json 
 
 多模态工具（`analyze_image` / `analyze_video` / `analyze_audio`）在目录里带
 `does_not_carry` / `misuse_consequence`，并锚定到 `class.Evidence`：它们产出的是证据条目，
-不是运动学读数——这条边界由 `selfcheck.py` 守着（第 30 项断言）。
+不是运动学读数——这条边界由 `selfcheck.py` 守着（多模态边界那条断言）。
 
 ## 已知限制
 

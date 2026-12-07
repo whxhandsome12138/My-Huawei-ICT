@@ -1,7 +1,7 @@
 {
   "schema": "install_receipt/1.0",
-  "generated_at": "2026-12-07T12:15:12+0800",
-  "elapsed_sec": 10.0,
+  "generated_at": "2026-12-07T14:02:03+0800",
+  "elapsed_sec": 12.5,
   "host": "DESKTOP-7P6D7IB",
   "levels": {
     "installation": "passed",
@@ -59,9 +59,9 @@
     },
     {
       "level": "activation",
-      "check": "MCP 自检（9700，33 项断言）",
+      "check": "MCP 自检（9700，34 项断言）",
       "status": "passed",
-      "detail": "33/33 PASS"
+      "detail": "34/34 PASS"
     },
     {
       "level": "activation",

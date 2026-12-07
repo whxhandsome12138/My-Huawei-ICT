@@ -2,7 +2,7 @@
 
 - 生成器：`tools/asset_quality_card.py`（确定性规则，无 LLM 判分；每条结论都给证据行）
 - 资产总数：47（工具 12 / 技能 6 / 特征 17 / 本体类 12）
-- 均分：**3.75**；低于 3.0 的资产：0 个
+- 均分：**3.74**；低于 3.0 的资产：0 个
 - `接口一致性` 只对工具有意义：有冻结契约的逐字段比对（`tool_schemas_frozen.json`），
   无契约的检查「每个参数是否自带类型与说明」。其余五维对所有类型通用。
 
@@ -45,7 +45,6 @@
 | `skill.S2_assess_explain` | skill | 5 | 5 | — | 4 | 4 | 3 | **4.2** |
 | `skill.S5_override` | skill | 4 | 5 | — | 4 | 5 | 3 | **4.2** |
 | `skill.S6_capture_check` | skill | 5 | 5 | — | 4 | 4 | 3 | **4.2** |
-| `tool.assess_exercise` | tool | 2 | 5 | 5 | 3 | 5 | 2 | **3.67** |
 | `tool.explain_deviation` | tool | 2 | 5 | 5 | 3 | 5 | 2 | **3.67** |
 | `tool.query_criteria` | tool | 2 | 5 | 5 | 3 | 5 | 2 | **3.67** |
 | `tool.plan_session` | tool | 2 | 5 | 5 | 3 | 5 | 2 | **3.67** |
@@ -54,6 +53,7 @@
 | `tool.analyze_image` | tool | 4 | 4 | 3 | 3 | 5 | 2 | **3.5** |
 | `tool.analyze_video` | tool | 4 | 4 | 3 | 3 | 5 | 2 | **3.5** |
 | `tool.analyze_audio` | tool | 4 | 4 | 3 | 3 | 5 | 2 | **3.5** |
+| `tool.assess_exercise` | tool | 2 | 5 | 3 | 3 | 5 | 2 | **3.33** |
 | `tool.check_video_capture` | tool | 2 | 5 | 5 | 3 | 4 | 1 | **3.33** |
 | `tool.dual_report` | tool | 2 | 5 | 3 | 3 | 4 | 2 | **3.17** |
 | `tool.knowledge_base_search` | tool | 2 | 4 | 3 | 3 | 5 | 1 | **3.0** |
@@ -340,15 +340,6 @@
 - **成本意识 4/5**：描述 157 字符；返回体偏大
 - **医学相关性 3/5**：依赖链可查、串接临床工具
 
-### `tool.assess_exercise` — 运动学评估
-
-- **风险披露 2/5**：边界/限制表述 0 处 []；错误码 3 个
-- **文档完备 5/5**：8/8 项齐；缺 无
-- **接口一致性 5/5**：冻结契约 2 字段；多出 无；缺 无
-- **可维护性 3/5**：源文件 `mcp_server/capabilities.json`、冻结契约
-- **成本意识 5/5**：描述 71 字符；返回体无大体积提示
-- **医学相关性 2/5**：依赖链可查
-
 ### `tool.explain_deviation` — 偏离解释与帧证据
 
 - **风险披露 2/5**：边界/限制表述 0 处 []；错误码 3 个
@@ -420,6 +411,15 @@
 - **可维护性 3/5**：源文件 `mcp_server/capabilities.json`、冻结契约
 - **成本意识 5/5**：描述 52 字符；返回体无大体积提示
 - **医学相关性 2/5**：锚定本体类
+
+### `tool.assess_exercise` — 运动学评估
+
+- **风险披露 2/5**：边界/限制表述 0 处 []；错误码 3 个
+- **文档完备 5/5**：8/8 项齐；缺 无
+- **接口一致性 3/5**：冻结契约 2 字段；多出 ['include_candidates']；缺 无
+- **可维护性 3/5**：源文件 `mcp_server/capabilities.json`、冻结契约
+- **成本意识 5/5**：描述 71 字符；返回体无大体积提示
+- **医学相关性 2/5**：依赖链可查
 
 ### `tool.check_video_capture` — 视频采集质检
 
