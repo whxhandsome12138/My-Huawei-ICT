@@ -1,0 +1,139 @@
+{
+  "schema": "install_receipt/1.0",
+  "generated_at": "2026-12-07T11:59:07+0800",
+  "elapsed_sec": 15.4,
+  "host": "DESKTOP-7P6D7IB",
+  "levels": {
+    "installation": "passed",
+    "activation": "passed",
+    "startup": "passed",
+    "business": "passed"
+  },
+  "counts": {
+    "passed": 20,
+    "failed": 0,
+    "unverified": 0
+  },
+  "checks": [
+    {
+      "level": "installation",
+      "check": "能力目录 capabilities.json",
+      "status": "passed",
+      "detail": "{'tool': 12, 'skill': 6, 'feature': 17, 'class': 12} edges=97"
+    },
+    {
+      "level": "installation",
+      "check": "阈值本体 features.ttl（criteria_version 1.2）",
+      "status": "passed",
+      "detail": "version=1.2 阈值=15 相对模式=3"
+    },
+    {
+      "level": "installation",
+      "check": "类边界注解 ontology.ttl",
+      "status": "passed",
+      "detail": "doesNotCarry=13 misuseConsequence=13"
+    },
+    {
+      "level": "installation",
+      "check": "技能与参考文档",
+      "status": "passed",
+      "detail": "SKILL.md=6 references=14 local-context=3"
+    },
+    {
+      "level": "installation",
+      "check": "环境画像 context_profile.json",
+      "status": "passed",
+      "detail": "--check 通过"
+    },
+    {
+      "level": "installation",
+      "check": "技能包 dist/*.zip",
+      "status": "passed",
+      "detail": "6 个包"
+    },
+    {
+      "level": "installation",
+      "check": "部署文件（Dockerfile / compose.yml / requirements.txt）",
+      "status": "passed",
+      "detail": "齐全"
+    },
+    {
+      "level": "activation",
+      "check": "MCP 自检（9700，33 项断言）",
+      "status": "passed",
+      "detail": "33/33 PASS"
+    },
+    {
+      "level": "activation",
+      "check": "平台侧 guardrail 已打开，且含红旗兜底规则",
+      "status": "passed",
+      "detail": "v76 enabled=True，规则 8 条，红旗相关 1 条"
+    },
+    {
+      "level": "startup",
+      "check": "端口 9700（kimore_eval MCP）",
+      "status": "passed",
+      "detail": "LISTEN"
+    },
+    {
+      "level": "startup",
+      "check": "端口 9702（capture_quality MCP）",
+      "status": "passed",
+      "detail": "LISTEN"
+    },
+    {
+      "level": "startup",
+      "check": "端口 9703（媒体服务）",
+      "status": "passed",
+      "detail": "LISTEN"
+    },
+    {
+      "level": "startup",
+      "check": "端口 3300（IPv4 转发）",
+      "status": "passed",
+      "detail": "LISTEN"
+    },
+    {
+      "level": "startup",
+      "check": "端口 3301（IPv6 转发）",
+      "status": "passed",
+      "detail": "[::1] 可连"
+    },
+    {
+      "level": "startup",
+      "check": "看门狗在（watchdog.ps1 进程 / 计划任务）",
+      "status": "passed",
+      "detail": "watchdog.ps1 进程在"
+    },
+    {
+      "level": "business",
+      "check": "assess_exercise 返回 3 项偏离且按族配额选点",
+      "status": "passed",
+      "detail": "3 项，selection=family_quota:angle<=2,length<=1"
+    },
+    {
+      "level": "business",
+      "check": "query_criteria 带 criteria 1.2 与参照口径",
+      "status": "passed",
+      "detail": "criteria=1.2 pool=数据集内 72 名受试者 / 76 段录制（含重复录制，按受试者聚合）；本次评估…"
+    },
+    {
+      "level": "business",
+      "check": "search_capabilities 口语查询能命中工具",
+      "status": "passed",
+      "detail": "1 条，含 check_image_posture"
+    },
+    {
+      "level": "business",
+      "check": "dual_report 能出两份 markdown（9702）",
+      "status": "passed",
+      "detail": "status=partial 康复师版 874 字 / 居家版 964 字 / warnings=1"
+    },
+    {
+      "level": "business",
+      "check": "dual_report 红旗硬门：命中即第 1 节、不给处方",
+      "status": "passed",
+      "detail": "hit=True，第 1 节为红旗，items=2"
+    }
+  ]
+}

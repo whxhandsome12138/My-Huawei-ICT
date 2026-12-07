@@ -188,7 +188,7 @@ def _threshold_table(thresholds: dict | None) -> list[dict]:
 def _clinician_md(media: list[dict], entries: list[dict], observations: list[str],
                   narrative: str, thresholds: list[dict], overall: str,
                   transcript: str = "", locate: dict | None = None,
-                  sample_id: str = "") -> str:
+                  sample_id: str = "", red_flags: list[str] | None = None) -> str:
     L: list[str] = []
     n = 0
 
@@ -202,6 +202,19 @@ def _clinician_md(media: list[dict], entries: list[dict], observations: list[str
     L.append("")
     L.append(f"生成时间：{datetime.now().strftime('%Y-%m-%d %H:%M')}")
     L.append("")
+
+    # 红旗信号是硬门：命中就不进常规结构，先写「需当面查体」，并明确本次不给训练相关建议。
+    # 顺序放在最前面，是为了让任何读者（含自动摘要）第一眼看到的就是它。
+    if red_flags:
+        head("红旗信号（需先当面查体，优先于本报告其余内容）")
+        L.append("自述或转写里出现了下列需要当面查体的信号：")
+        L.append("")
+        for f in red_flags:
+            L.append(f"- {f}")
+        L.append("")
+        L.append("**处置建议：先到骨科或康复科面诊，本报告不据此给出任何动作、组数、时长或频次建议；**"
+                 "下面关于素材质量与数据的内容可以照常看，但不要据此开始自主练习。")
+        L.append("")
 
     # 康复师最先要知道「这份数据是哪条、能不能用、在同批里处于什么位置」，
     # 所以定位节放在素材清单之前。
@@ -592,7 +605,8 @@ def build(media: list[dict], observations: list[str] | None = None,
     th_rows = _threshold_table(thresholds)
     advice = ac.build_advice(entries, media, narrative, transcript, overall)
     clin = _clinician_md(media, entries, observations, narrative, th_rows, overall,
-                         transcript, locate=locate, sample_id=sample_id)
+                         transcript, locate=locate, sample_id=sample_id,
+                         red_flags=advice["red_flags"])
     lay, lay_measured = _layperson_md(media, entries, observations, narrative, overall,
                                       transcript, advice=advice)
 
@@ -608,6 +622,14 @@ def build(media: list[dict], observations: list[str] | None = None,
         "entry_count": len(entries),
         "sample_id": sample_id or "",
         "locate": _locate_brief(locate),
+        "red_flag": {
+            "hit": bool(advice["red_flags"]),
+            "items": advice["red_flags"],
+            "action": "refer_first" if advice["red_flags"] else "none",
+            "suppressed": ["动作建议", "组数/时长/频次"] if advice["red_flags"] else [],
+            "rule": "命中红旗信号时，康复师版第 1 节固定为「红旗信号」，"
+                    "且报告不给出任何动作、组数、时长或频次建议。",
+        },
         "advice": {
             "priority": advice["priority"],
             "red_flags": advice["red_flags"],

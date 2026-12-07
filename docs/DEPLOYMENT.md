@@ -100,7 +100,7 @@ Get-NetTCPConnection -State Listen | Where-Object LocalPort -in 3300,9700,9702,9
 # 看门狗最近 10 条
 Get-Content "E:\study\3u\ICT\test\My-Huawei-ICT\deploy\windows\watchdog.log" -Tail 10
 
-# 端到端探活（30 项断言）
+# 端到端探活（33 项断言）
 cd E:\study\3u\ICT\test\My-Huawei-ICT\mcp_server
 .\.venv\Scripts\python.exe selfcheck.py --port 9700
 ```
@@ -195,6 +195,42 @@ Get-ChildItem "E:\study\3u\ICT\test\My-Huawei-ICT" -Recurse -Filter *.log |
 ```
 
 ---
+
+## 7. 安装回执（四级验证，`tools/install_receipt.py`）
+
+给队友或评审一台干净机器时，先跑一次回执，别靠口头说「装好了」。
+
+```bash
+python repo/tools/install_receipt.py            # 输出 repo/release/install_receipt.json
+```
+
+四级共 **20 项**，每级有失败项就非 0 退出；**没跑过的级别记 `unverified`，绝不记 `passed`**（这一点是跟 Sage-Med-Harness 学的，但比它更硬：我们在业务级真的调了一次工具）。
+
+| 级别 | 检查什么 | 当前 |
+| :-- | :-- | :-- |
+| installation | 能力目录 12/6/17/12 + 94 边；`features.ttl` criteria 1.2 / 15 阈值 / 3 相对；`ontology.ttl` 12 条不承载与误用注解；技能 6 个 + references ≥14 + 3 份 `local-context.md`；`context_profile.py --check`；6 个技能 zip；Dockerfile/compose | 7/7 |
+| activation | `selfcheck.py --port 9700` 全 PASS；平台工具表含 `search_capabilities` / `inspect_capability` / `assess_exercise` / `dual_report`；平台 guardrail 已打开且含红旗兜底规则 | 2/2 |
+| startup | 9700 / 9702 / 9703 / 3300 / 3301（IPv6 回环 `[::1]`）；watchdog 进程或计划任务在跑 | 6/6 |
+| business | 实调 `assess_exercise`（3 条偏离且 `selection` 是 `family_quota`）、`query_criteria`（criteria 1.2 + 参照池口径）、`search_capabilities("拍照看看站姿")` 命中 `check_image_posture`、`dual_report` 出两份 markdown 且红旗置顶 | 5/5 |
+
+两条踩过的坑：
+
+1. **guardrail 规则只写进草稿不算数**。`POST /api/agent/update` 写的是「当前版本」，只有 `POST /api/agent/{id}/publish` 之后规则才进入版本快照；`link_subagents.py` 会从 base 版本读 `verification_config` 再写回，所以**先改规则 → 直接 publish**，别在中间再跑一次 link。
+2. **`dual_report` 在 9702，不在 9700**；且只给 `narrative` 不给视频时返回 `status=partial`，那是契约允许的正常返回，不是失败（判据是 `status in ("ok","partial")` + 两份 markdown 都非空）。
+
+## 8. 知识库（ES 索引）怎么更新口径文档
+
+v2.5 没有 `/api/knowledge/*`，知识库就是 ES 索引 `GET /api/indices`；真正触发分块 + 向量化的是 **`POST /api/file/process`**（`/api/indices/{idx}/documents` 只登记，文件会永远停在 `WAIT_FOR_PROCESSING`）。
+
+```bash
+# 列出 / 检索 / 删除 / 上传（通用名自动加父目录前缀，避免 README.md 撞名）
+python repo/tools/upload_kb_docs.py --list
+python repo/tools/upload_kb_docs.py --search "为什么距离族用相对阈值" --top-k 3
+python repo/tools/upload_kb_docs.py --rm DEVIATION.md
+python repo/tools/upload_kb_docs.py docs/DEVIATION.md
+```
+
+**改了文档必须重灌**（先 `--rm` 再上传），旧块不会自动失效；否则智能体会引到上一版的阈值口径。当前索引 8 文件 / 100 块（`draftKIMORE.pdf` 65 + 7 份 md 共 35）。
 
 ## 7. 给 MCP 加了新工具之后（容易漏的一步）
 

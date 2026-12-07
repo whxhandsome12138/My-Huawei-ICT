@@ -1,7 +1,7 @@
 # 知识库检索验收（`liaoyudocs`，kb-m3 1024 维 + 重排）
 
 > 对应任务清单 **C4** 的收尾项。演示前自查用；结论可直接引用到文档第 6 章（智能体构建）。
-> 索引 `1-c2ddf4f406984294b2dcaf41137919d2` · 5 个文件 / 80 块 · 向量模型 `BAAI/bge-m3` · 重排 `BAAI/bge-reranker-v2-m3`
+> 索引 `1-c2ddf4f406984294b2dcaf41137919d2` · **8 个文件 / 100 块**（2026-12-07 追加口径文档后） · 向量模型 `BAAI/bge-m3` · 重排 `BAAI/bge-reranker-v2-m3`
 
 ## 1. 结论
 
@@ -86,3 +86,27 @@
 ```
 
 索引名与账号写在脚本顶部常量里（`evalbot.liaoyu@gmail.com`，DEV 角色，只读检索）。
+
+## 8. 2026-12-07 增量：口径文档进库
+
+阈值改成相对口径（`criteria_version 1.2`）、选点改成族配额（v75）之后，索引里必须同步，否则智能体会引到上一版说法。
+
+**新增 3 份**（`repo/tools/upload_kb_docs.py`）：
+
+| 文件 | 块数 | 为什么进库 |
+| :-- | :-: | :-- |
+| `ONTOLOGY_README.md` | 6 | 阈值 1.2 的来历与「距离族为什么用相对幅度」 |
+| `FEATURE_PROVENANCE.md` | 8 | 17 个特征的证据等级、脚本行号、论文出处 |
+| `RETRIEVAL.md` | 5 | 检索验收口径本身（被问到「你们怎么验证检索」时有据可依） |
+
+**重灌 1 份**：`DEVIATION.md` 4 块 → 5 块。原文「按 `criteria.json` 顺序取前 3 条」已被 v75 推翻，改为「族配额（角度≤2 + 长度≤1）+ 6.1 呈现门槛表 + 6.2 选点原因」。
+
+检索实测（top-1）：
+
+| 问题 | 命中 |
+| :-- | :-- |
+| 为什么距离族用相对阈值 18% | `ONTOLOGY_README.md` 的 18%/14.5%/13% 表 |
+| 为什么偏离项按族配额选（角度 2 长度 1） | `DEVIATION.md` §6 |
+| 37.489 为什么不算异常 | `DEVIATION.md` + `RETRIEVAL.md` |
+
+**操作要点**：改文档必须 `--rm` 再上传（旧块不会自动失效）；真正触发分块与向量化的是 `POST /api/file/process`，`POST /api/indices/{idx}/documents` 只登记、文件会停在 `WAIT_FOR_PROCESSING`。

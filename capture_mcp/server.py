@@ -491,6 +491,12 @@ def dual_report(
         locate=lc.locate(sample_id) if (sample_id or "").strip() else None,
         sample_id=(sample_id or "").strip(),
     )
+    rf = report.get("red_flag") or {}
+    if rf.get("hit"):
+        warnings.append(
+            "自述/转写里出现红旗信号（" + "、".join(rf.get("items") or [])
+            + "）：报告第 1 节已置顶「需当面查体」，且本次不给任何动作、组数、时长或频次建议。"
+        )
     if not media:
         warnings.append("本轮没有素材，报告里没有任何实测数据，只有自述。")
     if (sample_id or "").strip() and not report["locate"].get("found"):

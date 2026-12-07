@@ -22,6 +22,13 @@ REPORT_DIR = Path(os.environ.get("REPORT_DIR") or (HERE.parent / "media_share" /
 
 PASS: list[str] = []
 FAIL: list[str] = []
+SKIP: list[str] = []
+
+
+def skip(name: str, why: str) -> None:
+    """环境缺料（比如测试视频不存在）不是代码回归，单独计数，不算失败。"""
+    SKIP.append(name)
+    print(f"SKIP  {name}  {why}")
 
 
 def check(name: str, cond: bool, detail: str = "", fail_only: bool = False) -> None:
@@ -253,7 +260,7 @@ def main() -> int:
         # 被 server 包成 DECODE_FAILED「视频解码失败」，用户会以为文件坏了。
         late = res.get("late_entry")
         if late is None:
-            check("中途入镜：素材可构造", False, "media_share/pose_good.mp4 缺失，跳过")
+            skip("中途入镜：素材可构造", "media_share/pose_good.mp4 缺失，跳过错位回归用例")
         else:
             check("中途入镜：不报解码失败",
                   late.get("status") in ("ok", "partial", "rejected")
@@ -400,6 +407,25 @@ def main() -> int:
                   in (rf.get("layperson") or {}).get("markdown", "")
               and len((rf.get("advice") or {}).get("red_flags") or []) >= 2,
               str((rf.get("advice") or {}).get("red_flags")))
+        rf_flag = rf.get("red_flag") or {}
+        rf_clin = (rf.get("clinician") or {}).get("markdown", "")
+        check("红旗硬门：数据里带 red_flag.hit / action=refer_first",
+              rf_flag.get("hit") is True and rf_flag.get("action") == "refer_first"
+              and len(rf_flag.get("items") or []) >= 2,
+              str(rf_flag)[:160])
+        check("红旗硬门：康复师版第 1 节就是「红旗信号」（排在素材与定位之前）",
+              "### 1 红旗信号" in rf_clin
+              and rf_clin.index("### 1 红旗信号")
+                  < min([rf_clin.index(x) for x in ("结果定位", "采集质量逐项判定")
+                         if x in rf_clin] or [10 ** 9]),
+              "第 1 节不是红旗信号")
+        check("红旗硬门：命中时不出现动作/组数/频次处方",
+              not any(w in rf_clin for w in ("每天做", "每天练", "每组", "每周", "次/天", "分钟/次")),
+              "康复师版出现处方式表述", fail_only=True)
+        no_rf = (res["rep_narrative_only"].get("data") or {}).get("red_flag") or {}
+        check("红旗硬门：普通自述不误报（red_flag.hit=False）",
+              no_rf.get("hit") is False and no_rf.get("action") == "none",
+              str(no_rf)[:120])
 
         # ---- PDF 输出（v1.3 新增）
         pdf = rv.get("pdf") or {}
@@ -417,7 +443,7 @@ def main() -> int:
               all(f.get("elapsed_ms", 1e9) < 30000 for f in files),
               str([f.get("elapsed_ms") for f in files]))
 
-        print(f"\n结果：PASS {len(PASS)} / FAIL {len(FAIL)}")
+        print(f"\n结果：PASS {len(PASS)} / FAIL {len(FAIL)} / SKIP {len(SKIP)}")
         if FAIL:
             print("失败项：" + ", ".join(FAIL))
             return 1

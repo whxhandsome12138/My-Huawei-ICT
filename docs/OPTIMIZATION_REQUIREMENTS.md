@@ -579,6 +579,20 @@ python tools/evolution_log.py verdict EV-0016 --verdict retain --reason "..." \
 - **兜底**：失败样本自动进 `--retry-waves` 串行补跑（实测 1/6 失败，补跑后 6/6 齐）。
 - **工具**：`tools/platform_eval_shard.py`（`--preset fast` / `--preset full`，分片/子集/重试/合并），结果用 `tools/eval_guard.py` 读。
 
+### C3　知识库：口径文档进索引，改了就重灌　【P1-⑨，2026-12-07 已落地】
+
+「知识库真用」不是把文件拖进去就完事，要解决三件事：
+
+1. **索引里放什么**：口径类文档（`DEVIATION.md`、`LABELS_AND_REFERENCE.md`、`ERROR_CODES.md`、`COHORT_67_1.md`、`ONTOLOGY_README.md`、`FEATURE_PROVENANCE.md`、`RETRIEVAL.md`）+ 论文 PDF。不放 `DEPLOYMENT.md`（含内网地址与端口）。
+2. **怎么进**：`POST /api/file/upload` → **`POST /api/file/process`** → 轮询 `COMPLETED`。`/api/indices/{idx}/documents` 只登记不处理，文件会永远 `WAIT_FOR_PROCESSING`（本轮踩过）。
+3. **改了怎么办**：**先 `--rm` 再上传**，旧块不会自动失效。v75 把选点规则改成族配额后，`DEVIATION.md` 的「按 criteria 顺序取前 3 条」就成了错的，必须当天重灌；否则智能体问「为什么第 3 项是手间距」会引到上一版口径。
+
+工具：`repo/tools/upload_kb_docs.py`（`--list / --search / --rm / 上传`，通用文件名自动加父目录前缀，避免 `README.md` 撞名）。
+
+当前索引：**8 文件 / 100 块**（`draftKIMORE.pdf` 65 + 7 份 md 35）。检索实测：`"为什么距离族用相对阈值 18%"` 首条命中 `ONTOLOGY_README.md` 的阈值表；`"为什么偏离项按族配额选"` 首条命中 `DEVIATION.md` §6。
+
+**验收**：`docs/RETRIEVAL.md` 的 7 条问题 top-3 6/7；智能体侧按需检索（能给数值的问题直接走 MCP，只有「怎么判断/能不能」这类口径问题才查库）。
+
 ## 四、分工与边界
 
 | 项 | 归属 | 说明 |
@@ -619,7 +633,7 @@ python tools/evolution_log.py verdict EV-0016 --verdict retain --reason "..." \
 | 15 | 子智能体挂载 | `sub_agents` 非空、工具不重叠、主智能体仍直连评估 | `GET /api/agent/call_relationship/3` |
 | 16 | 开场白与示例问题 | 填的每条都能 1 轮内命中、无报错 | 逐条点一遍 |
 
-**回归要求**：`selfcheck.py` 现有 30 项断言全绿；新增断言覆盖 #1–#12（建议 +10 项）。
+**回归要求**：`selfcheck.py` 现有 33 项断言全绿；新增断言覆盖 #1–#12（建议 +10 项）。
 `eval/eval_set_es2.csv` 上的确定性指标（工具命中率、数字一致率、编造率）**不得回退**。
 拆分后额外复核：`docs/MULTITURN.md` 的 5 轮脚本平均轮次 ≤ 1.2、无 `max_steps` 触顶。
 
@@ -634,7 +648,7 @@ python tools/evolution_log.py verdict EV-0016 --verdict retain --reason "..." \
 | **P2（可与 P1 并行）** | B1 采集闭环 + B2 自适应采样 | ④ 的交互分，且演示时最直观 |
 | **P2'（半天，最划算）** | **B6 开场白与示例问题** | 只写文案、不碰代码，却是 ④ 第一眼能看到的东西；但示例 #4/#5/#6 依赖 A5/B1，先填前 3 条 |
 | **P3（有余力）** | B5 子智能体拆分 + B3 设备自适应 + B4 契约细化 | B5 决定 ① 能不能拿满；B3/B4 是加分项，不影响主线 |
-| **已落地（2026-12-06/07）** | C1 进化闭环（日志 + 回滚点 + CI 闸门）、C2 评测吞吐（快筛/分片/重试波）、P0-1 能力目录、P0-2 资产质量卡、P0-3 疗愈师环境画像、P0-5 分层评测、P0-6 评测加速 | 对应评分项③「算法创新性」与①「可沉淀」；v68 的回退是「可进化不只是能改，还能证明改错了」 |
+| **已落地（2026-12-06/07）** | C1 进化闭环（日志 + 回滚点 + CI 闸门）、C2 评测吞吐（快筛/分片/重试波）、C3 知识库口径同步、P0-1 能力目录、P0-2 资产质量卡、P0-3 疗愈师环境画像、P0-5 分层评测、P0-6 评测加速、P1-⑨⑩⑪（知识库真用 / guardrail + 红旗硬门 / 安装回执四级验证） | 对应评分项③「算法创新性」与①「可沉淀」；v68 的回退是「可进化不只是能改，还能证明改错了」 |
 
 > 建议 P0 做完先跑一次 67 段回放，把 §5 的 #1–#5 数字发给 C，C 据此更新 `docs/EVALUATION.md` 与配图 `F07_进化影响面`。
 
