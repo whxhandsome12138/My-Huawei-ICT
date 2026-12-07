@@ -209,10 +209,32 @@ if ($v6) {
 Log ("  MCP (SSE)   : http://127.0.0.1:{0}/sse" -f $McpPort) 'White'
 Log ("  采集质检SSE : http://127.0.0.1:{0}/sse" -f $CapturePort) 'White'
 Log ("  媒体服务    : http://127.0.0.1:{0}/" -f $MediaPort) 'White'
+if (Test-Port '127.0.0.1' $TlsPort) {
+    Log ("  >>> 语音版  : https://127.0.0.1:{0}/zh" -f $TlsPort) 'Green'
+    # 队友用哪条：Radmin(26.*) > 校园网(100.*) > 其它内网 > VMware 网段
+    $lan4 = $ips | Where-Object { $_ -notmatch '^127\.' } |
+            Sort-Object @{ Expression = {
+                if ($_ -like '26.*') { 0 } elseif ($_ -like '100.*') { 1 }
+                elseif ($_ -like '192.168.*') { 9 } else { 5 } } } |
+            Select-Object -First 1
+    if ($lan4) { Log ("  >>> 队友用  : https://{0}:{1}/zh" -f $lan4, $TlsPort) 'Green' }
+} else {
+    Log '  [提示] HTTPS 入口没起来，浏览器将打开 HTTP 版（麦克风不可用）' 'Yellow'
+}
 Log ("  本机地址    : {0}" -f ($ips -join '  ')) 'DarkGray'
 Log '  停止全部：运行「停止Nexent.bat」' 'DarkGray'
 Log '================================================' 'Cyan'
 
 if (-not $NoBrowser) {
-    Start-Process ("http://{0}:{1}" -f $Guest, $GuestPort)
+    # 语音输入（麦克风）只在安全上下文里可用，所以优先开 HTTPS 入口；
+    # HTTPS 没起来时才退回 HTTP 转发，最后才用虚拟机直连地址。
+    $open = if (Test-Port '127.0.0.1' $TlsPort) {
+        "https://127.0.0.1:{0}/zh" -f $TlsPort
+    } elseif (Test-Port '127.0.0.1' $ForwardPort) {
+        "http://127.0.0.1:{0}/zh" -f $ForwardPort
+    } else {
+        "http://{0}:{1}" -f $Guest, $GuestPort
+    }
+    Log ("  打开浏览器  : {0}" -f $open) 'White'
+    Start-Process $open
 }
