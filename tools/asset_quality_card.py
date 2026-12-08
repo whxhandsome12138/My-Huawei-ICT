@@ -17,6 +17,7 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import sys
 from pathlib import Path
@@ -25,7 +26,10 @@ sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
 ROOT = Path(__file__).resolve().parent.parent
 CAPS = ROOT / "mcp_server" / "capabilities.json"
-FROZEN = Path(r"F:\deepseek-harness\华为ICT\deliver\handoff\kimore_mcp_handoff_2026-11-24\contracts\tool_schemas_frozen.json")
+# 冻结契约放在仓库内，避免绝对路径导致 CI（Linux）读不到而静默降级评分：
+# 之前这里写死 F:\...\deliver\handoff\...\tool_schemas_frozen.json，CI 上文件不存在 →
+# frozen={} → 所有工具走「无冻结契约」分支，分数与证据文本都和本地不同 → --check 恒 STALE。
+FROZEN = Path(os.environ.get("LYF_FROZEN_CONTRACT") or (ROOT / "mcp_server" / "contracts" / "tool_schemas_frozen.json"))
 OUT_MD = ROOT / "docs" / "asset_quality_cards.md"
 
 RISK_WORDS = ["不能", "不适用", "禁止", "不要", "风险", "边界", "免责", "不代表", "不给", "不做",
