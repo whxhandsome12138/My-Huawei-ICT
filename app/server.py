@@ -33,6 +33,7 @@ from pathlib import Path
 from urllib.parse import urlparse, parse_qs, unquote
 
 import auth  # 邀请码登录与按编号授权，见 app/auth.py
+import limits  # 按账号限流、上传配额、磁盘水位，见 app/limits.py
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parent
@@ -244,6 +245,46 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(raw)
 
+    def _drain(self, cap: int) -> None:
+        """把请求体读掉再回绝。不读就关连接，浏览器只会报「网络错误」，看不到我们的说明。"""
+        try:
+            left = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            left = 0
+        if left <= 0 or left > cap:
+            self.close_connection = True
+            return
+        while left > 0:
+            chunk = self.rfile.read(min(left, 65536))
+            if not chunk:
+                break
+            left -= len(chunk)
+
+    def _blocked(self, info: dict, body_read: bool = False) -> None:
+        """限流/配额拒绝：429 或 507，带 Retry-After。
+
+        `body_read=False` 表示请求体还没读，要先读掉再回绝——否则客户端只会报「网络错误」，
+        看不到我们写的这句话。已经用 `_json_body()` 读过体的路径必须传 True，
+        不然会在这里等一段永远不会再来的字节，直接把连接挂死。"""
+        if not body_read:
+            self._drain(MAX_UPLOAD)
+        code = int(info.get("code") or 429)
+        retry = int(info.get("retry_after") or 0)
+        raw = json.dumps(
+            {"message": info.get("message") or "稍后再试", "retry_after": retry or None},
+            ensure_ascii=False,
+        ).encode("utf-8")
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(raw)))
+        self.send_header("Cache-Control", "no-store")
+        if retry:
+            self.send_header("Retry-After", str(retry))
+        if self.close_connection:
+            self.send_header("Connection", "close")
+        self.end_headers()
+        self.wfile.write(raw)
+
     def _body(self, limit: int = MAX_UPLOAD) -> bytes:
         n = int(self.headers.get("Content-Length") or 0)
         if n <= 0:
@@ -411,6 +452,7 @@ class Handler(BaseHTTPRequestHandler):
                 "upload_dir": str(UPLOAD_DIR),
                 "accounts": len(auth.load_accounts()),
                 "auth_required": True,
+                "limits": limits.snapshot(),
             },
         )
 
@@ -500,6 +542,15 @@ class Handler(BaseHTTPRequestHandler):
         ext = Path(safe).suffix.lower()
         if ext not in ALLOWED_EXT:
             return self._json(400, {"message": "只支持 %s" % "、".join(sorted(ALLOWED_EXT))})
+        size = int(self.headers.get("Content-Length") or 0)
+        if size <= 0:
+            return self._json(411, {"message": "缺少 Content-Length，直接传原始字节即可（30 MB 上限）"})
+        if size > MAX_UPLOAD:
+            self._drain(0)  # 过大就直接关连接，别为拒绝一个文件再读 30 MB
+            return self._json(413, {"message": "超过 %d MB 上限" % (MAX_UPLOAD // 1024 // 1024)})
+        ok, info = limits.upload_guard(sess["name"], size)
+        if not ok:
+            return self._blocked(info)
         try:
             raw = self._body()
         except ValueError as exc:
@@ -510,6 +561,8 @@ class Handler(BaseHTTPRequestHandler):
         stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
         target = UPLOAD_DIR / ("%s_%s%s" % (stamp, uuid.uuid4().hex[:6], ext))
         target.write_bytes(raw)
+        limits.add_upload(sess["name"], len(raw))
+        left = limits.usage(sess["name"])
         kind = "video" if ext in (".mp4", ".mov", ".m4v") else "image"
         self._json(
             201,
@@ -518,7 +571,10 @@ class Handler(BaseHTTPRequestHandler):
                 "name": target.name,
                 "bytes": len(raw),
                 "kind": kind,
-                "hint": "%s 已落盘。让智能体质检时，把 data.path 原样写进提问（服务器本地路径）。" % kind,
+                "today_mb": left["mb"],
+                "quota_mb": limits.UPLOAD_DAILY_MB,
+                "hint": "%s 已落盘。让智能体质检时，把 data.path 原样写进提问（服务器本地路径）。"
+                % kind,
             },
         )
 
@@ -537,6 +593,10 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(403, {"message": "这个编号不在你的授权范围内"})
         if subject:
             query = "（本次对话的受试者编号：%s，仅用于账本，不要复述给用户）\n%s" % (subject, query)
+
+        ok, info = limits.chat_guard(sess["name"])
+        if not ok:
+            return self._blocked(info, body_read=True)
 
         self.send_response(200)
         self.send_header("Content-Type", "text/event-stream; charset=utf-8")
@@ -583,6 +643,8 @@ class Handler(BaseHTTPRequestHandler):
                     self._log(query, subject, answer, tools, conversation, time.time() - started, sess)
         except Exception as exc:  # noqa: BLE001
             emit("error", {"message": "%s: %s" % (type(exc).__name__, exc)})
+        finally:
+            limits.chat_release(sess["name"])
 
     def _log(self, query, subject, answer, tools, conversation, elapsed, sess: dict) -> None:
         try:

@@ -265,7 +265,8 @@
         state.uploading = res.d;
         var pre = $("uploaded");
         pre.style.display = "block";
-        pre.textContent = res.d.path + "\n" + res.d.bytes + " 字节 · " + res.d.kind;
+        pre.textContent = res.d.path + "\n" + res.d.bytes + " 字节 · " + res.d.kind +
+          (res.d.quota_mb ? "\n今日已用 " + res.d.today_mb + " / " + res.d.quota_mb + " MB" : "");
         $("check").disabled = false;
         toast("已上传，可以质检了");
       })
