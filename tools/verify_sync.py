@@ -5,6 +5,7 @@
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import subprocess
@@ -13,7 +14,40 @@ from pathlib import Path
 from urllib.request import Request, urlopen
 
 REPO = "whxhandsome12138/My-Huawei-ICT"
-TOKEN = Path(os.environ["TEMP"]) / "gh_tok.txt"
+DEPLOY_DIR = r"E:\study\3u\ICT\test\My-Huawei-ICT"
+
+# 与 repo/tools/mirror_to_deploy.py 的白名单保持一致：部署副本不镜像这些路径，
+# 所以比对部署副本时要跳过，否则会永远报差异。
+_SKIP_DIRS = {".git", "__pycache__", ".pytest_cache", "node_modules",
+              "media_share", "release", "secrets", ".github"}
+_SKIP_SUFFIX = {".pyc", ".log", ".db", ".db-journal", ".zip"}
+
+
+def wanted(rel: Path) -> bool:
+    if any(part in _SKIP_DIRS for part in rel.parts):
+        return False
+    if rel.suffix.lower() in _SKIP_SUFFIX:
+        return False
+    return rel.parts[0] != "data"
+
+
+def is_deploy(local: str) -> bool:
+    return Path(local).resolve() == Path(DEPLOY_DIR).resolve()
+
+
+def _token_path() -> Path:
+    override = os.environ.get("LYF_GH_TOKEN_FILE", "").strip()
+    candidates = [Path(override)] if override else []
+    candidates += [Path(os.environ.get("TEMP", "")) / "gh_tok.txt",
+                   Path(__file__).resolve().parents[1] / "_gh_tok.txt",
+                   *([Path(__file__).resolve().parents[2] / "_gh_tok.txt"] if len(Path(__file__).resolve().parents) > 2 else [])]
+    for cand in candidates:
+        if str(cand) and cand.is_file():
+            return cand
+    raise SystemExit("找不到 GitHub token：设 LYF_GH_TOKEN_FILE，或放到 %TEMP%\\gh_tok.txt")
+
+
+TOKEN = _token_path()
 LOCALS = [
     r"E:\study\3u\ICT\test\My-Huawei-ICT",
     r"F:\deepseek-harness\华为ICT\repo",
@@ -36,6 +70,38 @@ def git(cwd: str, *args: str) -> str:
     r = subprocess.run(["git", "-C", cwd, "-c", "core.quotepath=false", *args],
                        env=env, capture_output=True)
     return r.stdout.decode("utf-8", errors="replace").strip()
+
+
+def blob_sha(data: bytes) -> str:
+    """git blob 的 sha1。文本文件按 LF 归一（Windows 检出的 CRLF 不影响比对），二进制原样。"""
+    try:
+        data.decode("utf-8")
+    except UnicodeDecodeError:
+        normalized = data
+    else:
+        normalized = data.replace(b"\r\n", b"\n")
+    header = f"blob {len(normalized)}\0".encode()
+    return hashlib.sha1(header + normalized).hexdigest()
+
+
+def tracked_paths(local: str) -> set[str]:
+    raw = subprocess.run(["git", "-C", local, "-c", "core.quotepath=false", "ls-files", "-z"],
+                         capture_output=True).stdout
+    return {p.decode("utf-8") for p in raw.split(b"\0") if p}
+
+
+def worktree_shas(local: str, paths: set[str]) -> tuple[dict[str, str], list[str]]:
+    """按给定路径读工作区文件算 blob sha；返回 (path -> sha, 磁盘上不存在的路径)。"""
+    root = Path(local)
+    shas: dict[str, str] = {}
+    missing: list[str] = []
+    for rel in sorted(paths):
+        f = root / rel
+        if not f.exists():
+            missing.append(rel)
+            continue
+        shas[rel] = blob_sha(f.read_bytes())
+    return shas, missing
 
 
 def main() -> int:
@@ -68,30 +134,31 @@ def main() -> int:
             continue
 
         head = git(local, "rev-parse", "HEAD")
-        ltree = git(local, "rev-parse", "HEAD^{tree}")
         status = git(local, "status", "--porcelain")
-        raw = git(local, "ls-tree", "-r", "HEAD")
-        local_files = {}
-        for line in raw.splitlines():
-            meta, path = line.split("\t", 1)
-            local_files[path] = meta.split()[2]
+        tracked = tracked_paths(local)
+        paths = set(remote_files) | tracked
+        if is_deploy(local):
+            # 部署副本按 mirror_to_deploy 的白名单比对：release/.github/data 等本来就不镜像
+            paths = {p for p in paths if wanted(Path(p))}
+        remote_cmp = {p: s for p, s in remote_files.items() if p in paths}
+        local_shas, missing = worktree_shas(local, paths)
 
-        print(f"  HEAD        = {head[:7]}{'' if head == remote_sha else '  <-- 与云端不同'}")
-        print(f"  tree        = {ltree[:12]}{'' if ltree == remote_tree else '  <-- 与云端不同'}")
-        print(f"  工作区      = {'clean' if not status else status.replace(chr(10), ' | ')}")
-        print(f"  文件数      = {len(local_files)}")
+        print(f"  HEAD        = {head[:7]}{'' if head == remote_sha else '  （与云端提交号不同属正常：API 推送会重造提交，内容相同即可）'}")
+        print(f"  工作区      = {'clean' if not status else f'索引与工作区不同（{len(status.splitlines())} 项；部署副本由 mirror 覆盖，属正常）'}")
+        print(f"  磁盘文件数  = {len(local_shas)}（跟踪 {len(tracked)}）")
 
-        only_remote = sorted(set(remote_files) - set(local_files))
-        only_local = sorted(set(local_files) - set(remote_files))
-        diff = sorted(p for p in set(remote_files) & set(local_files)
-                      if remote_files[p] != local_files[p])
+        only_remote = sorted(set(remote_cmp) - set(local_shas))
+        only_local = sorted(set(local_shas) - set(remote_cmp))
+        diff = sorted(p for p in set(remote_cmp) & set(local_shas)
+                      if remote_cmp[p] != local_shas[p])
         print(f"  仅云端有    = {len(only_remote)}" + (f"  {only_remote[:5]}" if only_remote else ""))
         print(f"  仅本地有    = {len(only_local)}" + (f"  {only_local[:5]}" if only_local else ""))
         print(f"  内容不同    = {len(diff)}" + (f"  {diff[:5]}" if diff else ""))
+        if missing:
+            print(f"  路径文件缺失 = {len(missing)}  {missing[:5]}")
 
-        same = (head == remote_sha and ltree == remote_tree
-                and not only_remote and not only_local and not diff and not status)
-        print(f"  结论        = {'一致' if same else '不一致'}")
+        same = not only_remote and not only_local and not diff and not missing
+        print(f"  结论        = {'一致（按文件内容比对）' if same else '不一致'}")
         ok = ok and same
 
     print()
