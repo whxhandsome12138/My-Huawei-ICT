@@ -34,19 +34,31 @@ header {
 
 .brand {
   display: flex;
-  align-items: baseline;
-  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 8px;
 }
 
 .brand h1 {
   font-size: 17px;
   margin: 0;
   letter-spacing: 0.02em;
+  flex: 0 0 auto;
+  white-space: nowrap;
 }
 
 .brand span {
   font-size: 12px;
   color: var(--muted);
+}
+
+/* 状态长、编号多的时候，先压状态那一行，别把标题挤成两行 */
+#health {
+  flex: 1 1 0;
+  min-width: 48px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .subject-bar {
@@ -92,6 +104,9 @@ main {
 }
 
 section { display: none; }
+
+/* 登录门不是 tab，它自己有显示权（section 默认 none，靠 .on 才出来） */
+#gate { display: block; }
 section.on { display: block; }
 
 .card {
@@ -250,6 +265,31 @@ pre.path {
   word-break: break-all;
   white-space: pre-wrap;
 }
+
+.who {
+  font-size: 12px;
+  color: var(--accent);
+  margin-left: auto;
+  white-space: nowrap;
+}
+
+button.ghost.tiny {
+  padding: 2px 8px;
+  font-size: 12px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.gate { margin-top: 6px; }
+
+/* hidden 属性要压住 #gate 的 display:block，否则登录后卡片还挂在页面上 */
+#gate[hidden] { display: none; }
+
+.gate input { letter-spacing: 0.12em; text-transform: uppercase; }
+
+body.locked main > section:not(#gate) { display: none; }
+body.locked nav { display: none; }
+body.locked .subject-bar { display: none; }
 
 footer {
   text-align: center;

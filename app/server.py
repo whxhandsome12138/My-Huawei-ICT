@@ -4,6 +4,7 @@
 * App 不直连 Nexent：Key 只在这里，客户端拿不到。
 * 只做五件事：流式转发对话、上传素材、查账本、取报告、查到期清单。
 * 账本直接读本地 SQLite（mcp_server/history.py），不绕 MCP；报告只按白名单文件名回传。
+* 登录用邀请码（app/data/accounts.json），每个账号只看得见分配给他的受试者编号。
 
 跑法：
     python app/server.py                 # 默认 0.0.0.0:9740
@@ -30,6 +31,8 @@ from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlparse, parse_qs, unquote
+
+import auth  # 邀请码登录与按编号授权，见 app/auth.py
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parent
@@ -271,6 +274,79 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(raw)
 
+    # -- 登录与授权 --------------------------------------------------------
+
+    def _session(self) -> dict | None:
+        """从 Cookie 解出会话；签名不对 / 过期都当没登录。"""
+        if not hasattr(self, "_sess_cache"):
+            raw = None
+            for part in (self.headers.get("Cookie") or "").split(";"):
+                key, _, value = part.strip().partition("=")
+                if key == auth.COOKIE:
+                    raw = value
+                    break
+            self._sess_cache = auth.verify(raw)
+        return self._sess_cache
+
+    def _login_required(self) -> None:
+        self._json(401, {"message": "未登录或会话已过期，请用邀请码登录", "login": "/api/login"})
+
+    def _set_cookie(self, value: str, max_age: int) -> None:
+        bits = [
+            "%s=%s" % (auth.COOKIE, value),
+            "Path=/",
+            "HttpOnly",
+            "SameSite=Lax",
+            "Max-Age=%d" % max_age,
+        ]
+        if (self.headers.get("X-Forwarded-Proto") or "").lower() == "https":
+            bits.append("Secure")
+        self.send_header("Set-Cookie", "; ".join(bits))
+
+    def _me(self, sess: dict) -> dict:
+        return {
+            "name": sess["name"],
+            "role": sess["role"],
+            "admin": auth.is_admin(sess),
+            "subjects": sess["subjects"],
+            "expires_at": sess["expires_at"],
+        }
+
+    def _login(self) -> None:
+        ip = self.client_address[0]
+        wait = auth.locked(ip)
+        if wait > 0:
+            return self._json(429, {"message": "试错太多次，%.0f 秒后再试" % wait})
+        try:
+            data = self._json_body()
+        except ValueError as exc:
+            return self._json(400, {"message": str(exc)})
+        account = auth.login(str(data.get("code") or ""))
+        if account is None:
+            auth.note_failure(ip)
+            return self._json(401, {"message": "邀请码不对"})
+        auth.clear_failures(ip)
+        token = auth.issue(account)
+        sess = auth.verify(token) or {"name": account["name"], "role": account["role"],
+                                      "subjects": account["subjects"], "expires_at": 0}
+        body = json.dumps(self._me(sess), ensure_ascii=False).encode("utf-8")
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self._set_cookie(token, auth.SESSION_TTL)
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _logout(self) -> None:
+        body = b'{"ok": true}'
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self._set_cookie("", 0)
+        self.end_headers()
+        self.wfile.write(body)
+
     # -- GET -------------------------------------------------------------
     def do_GET(self):
         u = urlparse(self.path)
@@ -291,15 +367,23 @@ class Handler(BaseHTTPRequestHandler):
                 return self._static(path.lstrip("/"), "image/png")
             if path == "/api/health":
                 return self._health()
+            if path == "/api/me":
+                sess = self._session()
+                if sess is None:
+                    return self._login_required()
+                return self._json(200, self._me(sess))
+            sess = self._session()
+            if sess is None:
+                return self._login_required()
             if path == "/api/reports":
                 limit = int((qs.get("limit") or ["50"])[0])
-                return self._json(200, {"items": list_reports(max(1, min(limit, 200)))})
+                return self._reports(max(1, min(limit, 200)), sess)
             if path == "/api/report":
-                return self._report((qs.get("name") or [""])[0])
+                return self._report((qs.get("name") or [""])[0], sess)
             if path == "/api/history":
-                return self._history(qs)
+                return self._history(qs, sess)
             if path == "/api/due":
-                return self._json(200, due_summary())
+                return self._due(sess)
             self._json(404, {"message": "没有这个接口：%s" % path})
         except Exception as exc:  # noqa: BLE001 - 单文件服务，出错就回 500
             self._json(500, {"message": "%s: %s" % (type(exc).__name__, exc)})
@@ -325,13 +409,47 @@ class Handler(BaseHTTPRequestHandler):
                 "reports": len(list_reports(1000)),
                 "ledger_records": n,
                 "upload_dir": str(UPLOAD_DIR),
+                "accounts": len(auth.load_accounts()),
+                "auth_required": True,
             },
         )
 
-    def _report(self, name: str):
+    def _reports(self, limit: int, sess: dict) -> None:
+        owners = auth.owner_map()
+        items = []
+        for row in list_reports(max(limit * 4, 200)):
+            owner = owners.get(row["name"])
+            if not (auth.is_admin(sess) or (owner and auth.may_see(sess, owner))):
+                continue
+            row = dict(row)
+            row["subject_id"] = owner
+            items.append(row)
+        self._json(200, {"items": items[:limit]})
+
+    def _due(self, sess: dict) -> None:
+        data = due_summary()
+        if not data.get("available"):
+            return self._json(200, data)
+        items = [it for it in data.get("items", []) if auth.may_see(sess, it.get("subject_id", ""))]
+        data = dict(data)
+        data["items"] = items
+        data["needs_attention"] = len(items)
+        data["scope"] = "all" if auth.is_admin(sess) else sess["subjects"]
+        self._json(200, data)
+
+    def _report(self, name: str, sess: dict):
         path = report_file(name)
         if path is None:
             return self._json(404, {"message": "报告不存在或文件名不合法"})
+        owner = auth.owner_map().get(name)
+        if not auth.is_admin(sess):
+            if owner is None:
+                return self._json(
+                    403,
+                    {"message": "这份报告没有归属记录，只有管理员能取；请让触发它的对话带上受试者编号"},
+                )
+            if not auth.may_see(sess, owner):
+                return self._json(403, {"message": "这份报告不属于你名下的受试者"})
         raw = path.read_bytes()
         ctype = "application/pdf" if path.suffix.lower() == ".pdf" else "text/markdown; charset=utf-8"
         self.send_response(200)
@@ -343,11 +461,13 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(raw)
 
-    def _history(self, qs):
+    def _history(self, qs, sess: dict):
         subject = (qs.get("subject_id") or [""])[0]
         weeks = int((qs.get("weeks") or ["12"])[0])
         if not SUBJECT_RE.match(subject or ""):
             return self._json(400, {"message": "subject_id 只能用字母数字与 _ . -，长度 2–32"})
+        if not auth.may_see(sess, subject):
+            return self._json(403, {"message": "这个编号不在你的授权范围内"})
         history = history_module()
         db = ledger_path()
         if not db.exists():
@@ -359,13 +479,20 @@ class Handler(BaseHTTPRequestHandler):
     # -- POST ------------------------------------------------------------
     def do_POST(self):
         u = urlparse(self.path)
+        if u.path == "/api/login":
+            return self._login()
+        if u.path == "/api/logout":
+            return self._logout()
+        sess = self._session()
+        if sess is None:
+            return self._login_required()
         if u.path == "/api/chat":
-            return self._chat()
+            return self._chat(sess)
         if u.path == "/api/upload":
-            return self._upload(parse_qs(u.query))
+            return self._upload(parse_qs(u.query), sess)
         self._json(404, {"message": "没有这个接口：%s" % u.path})
 
-    def _upload(self, qs):
+    def _upload(self, qs, sess: dict):
         name = (qs.get("name") or [""])[0]
         if not name:
             return self._json(400, {"message": "缺少文件名（?name=xxx.mp4）"})
@@ -395,7 +522,7 @@ class Handler(BaseHTTPRequestHandler):
             },
         )
 
-    def _chat(self):
+    def _chat(self, sess: dict):
         try:
             data = self._json_body()
         except ValueError as exc:
@@ -406,6 +533,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(400, {"message": "query 不能为空"})
         if subject and not SUBJECT_RE.match(subject):
             return self._json(400, {"message": "subject_id 只能用字母数字与 _ . -，长度 2–32"})
+        if subject and not auth.may_see(sess, subject):
+            return self._json(403, {"message": "这个编号不在你的授权范围内"})
         if subject:
             query = "（本次对话的受试者编号：%s，仅用于账本，不要复述给用户）\n%s" % (subject, query)
 
@@ -448,15 +577,19 @@ class Handler(BaseHTTPRequestHandler):
                             "conversation_id": conversation,
                         },
                     )
-                    self._log(query, subject, answer, tools, conversation, time.time() - started)
+                    claimed = auth.claim_reports(subject, started, REPORT_DIR) if subject else []
+                    if claimed:
+                        emit("reports", {"subject_id": subject, "names": claimed})
+                    self._log(query, subject, answer, tools, conversation, time.time() - started, sess)
         except Exception as exc:  # noqa: BLE001
             emit("error", {"message": "%s: %s" % (type(exc).__name__, exc)})
 
-    def _log(self, query, subject, answer, tools, conversation, elapsed) -> None:
+    def _log(self, query, subject, answer, tools, conversation, elapsed, sess: dict) -> None:
         try:
             LOG.parent.mkdir(parents=True, exist_ok=True)
             row = {
                 "ts": datetime.now().strftime("%Y-%m-%dT%H:%M:%S"),
+                "account": sess["name"],
                 "subject_id": subject or None,
                 "conversation_id": conversation,
                 "tools": tools,

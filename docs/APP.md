@@ -25,14 +25,19 @@ kimore_eval MCP 9700 / capture_quality MCP 9702
 
 | 方法 | 路径 | 作用 | 备注 |
 | --- | --- | --- | --- |
-| GET | `/api/health` | 自检 | 返回 agent 名、北向地址、Key 是否就位、报告数、账本条数 |
-| POST | `/api/chat` | 对话（SSE） | 入参 `{query, subject_id}`；出参流 `meta` / `tool` / `delta` / `done` / `error` |
+| GET | `/api/health` | 自检 | 返回 agent 名、北向地址、Key 是否就位、报告数、账本条数、账号数、是否要求登录 |
+| POST | `/api/login` | 邀请码登录 | 入参 `{code}`；成功 `Set-Cookie: app_session=…`（HttpOnly, SameSite=Lax, 12 h），回身份与可见编号；错码 401，连错 5 次锁 60 s 回 429 |
+| POST | `/api/logout` | 退出 | 清 Cookie |
+| GET | `/api/me` | 当前身份 | `{name, role, admin, subjects}`；未登录 401 |
+| POST | `/api/chat` | 对话（SSE） | 入参 `{query, subject_id}`；出参流 `meta` / `tool` / `delta` / `reports` / `done` / `error` |
 | POST | `/api/upload?name=` | 上传素材 | 原始字节直传；30 MB 上限；后缀白名单；落 `media_share/uploads/` |
-| GET | `/api/reports?limit=` | 报告列表 | `pdf` / `markdown`，带大小与时间 |
-| GET | `/api/report?name=` | 下载报告 | 只允许 `reports/` 下的 `pdf`/`md`，越界一律 404 |
-| GET | `/api/history?subject_id=&weeks=` | 随访时间线 | 复用 `mcp_server/history.py`，只算同动作相邻两次的差值 |
-| GET | `/api/due` | 到期清单 | 复用 `followup_scheduler.build`，返回 `interval_days` 与 `counts` |
+| GET | `/api/reports?limit=` | 报告列表 | 只列这个账号能看的；`pdf` / `markdown`，带大小、时间与 `subject_id` |
+| GET | `/api/report?name=` | 下载报告 | 只允许 `reports/` 下的 `pdf`/`md`；越界 404，非本账号名下 403 |
+| GET | `/api/history?subject_id=&weeks=` | 随访时间线 | 复用 `mcp_server/history.py`；无权限的编号 403 |
+| GET | `/api/due` | 到期清单 | 复用 `followup_scheduler.build`；按账号可见编号过滤 |
 | GET | `/` `/app.js` `/styles.css` `/manifest.webmanifest` `/sw.js` `/icons/*` | 静态资源 | 含 PWA 安装所需 manifest 与 service worker |
+
+**默认拒绝**：除静态资源与 `/api/health` 外，所有接口都先要会话；没会话一律 401，前端统一回登录卡。
 
 SSE 事件约定（前端只依赖这五种）：
 
@@ -59,6 +64,26 @@ Nexent 的 `/nb/v1/chat/run` **不发 `event:` 帧头**，事件类型在 JSON �
 `meta.conversation_id` 恒为 `null`，账本里的审计字段一直是空的——2026-12-08 修）。最后一帧
 `answer_phase=complete` 的 `content` 是空串，拼正文时丢掉，不然会多出空分片。
 
+### 2.2 账号与授权（2026-12-08 补）
+
+**为什么是邀请码，不是账号密码。** 用的人是三到五个康复师，注册、找回密码、短信验证码都是纯负担；一个能撤销的码就够。码只在服务器上存哈希（`sha256(code.upper())`），库里被看到也拿不到码本身。
+
+- 账号文件：`app/data/accounts.json`（不进 git，模板见 `app/accounts.example.json`）。用 `tools/make_invite.py` 生成：
+
+  ```powershell
+  python repo\tools\make_invite.py --name "康复师-王" --subjects sub-C03 sub-T09 --write
+  python repo\tools\make_invite.py --name "研究者-廖" --role admin --write
+  python repo\tools\make_invite.py --list
+  ```
+
+- 会话：`app_session` Cookie，值是 `b64(payload).b64(hmac_sha256(secret, b64))`，payload `{n 姓名, r 角色, s 可见编号, e 过期}`。密钥由 `LYF_APP_SECRET` 指定，否则落在 `app/data/app_secret.txt` 并自动生成。改密钥 = 全体下线。
+- 授权规则：
+  - 只有 `subjects` 里列出的编号能评估、能查时间线；不在名单里一律 403（默认拒绝）。
+  - 报告没有编号字段（文件名只有时间戳），所以归属靠**事件认领**：一次带编号的对话结束后，把这段时间内新生成/变化的报告记到该编号名下（`app/data/report_owner.jsonl`）。历史那 600 多份孤儿报告只有 `role=admin` 能看。
+  - 到期清单按可见编号过滤后再返回，`scope` 字段说明过滤了哪些。
+- 限速：同一码连错 5 次锁 60 s（内存态，重启即清）。
+- 自检：`python repo\tools\auth_smoke.py`（临时目录造账号与报告，独立端口起实例，19 条断言全过才返回 0）。
+
 ## 3. 四个屏
 
 | 屏 | 做什么 | 依赖接口 |
@@ -84,7 +109,8 @@ E:\study\3u\ICT\启动Nexent.bat
 - 北向：`NEXENT_BASE`（默认 `http://127.0.0.1:3300`）、`LYF_AGENT_NAME`（默认 `yaoheng_assess`）。
 - Key：`NEXENT_API_KEY`，未设时读 `%TEMP%\nexent_api_key.txt`。
 - 账本：`LYF_HISTORY_DB` 可指向另一份 `history.db`，默认 `mcp_server/data/history.db`。
-- 对话留痕：每次 `/api/chat` 往 `app/data/chat_log.jsonl` 追加一行（问题摘要、工具名、耗时、字数），**不落正文**。
+- 对话留痕：每次 `/api/chat` 往 `app/data/chat_log.jsonl` 追加一行（问题摘要、工具名、耗时、字数、账号），**不落正文**。
+- 账号与会话：`LYF_ACCOUNTS` 指向账号文件（默认 `app/data/accounts.json`）；`LYF_APP_SECRET` 固定会话密钥（默认自动生成并存 `app/data/app_secret.txt`）；`LYF_APP_DATA` 换个数据目录。
 
 ## 5. 验收记录（2026-12-07，本机）
 
@@ -99,16 +125,21 @@ E:\study\3u\ICT\启动Nexent.bat
 | `/api/chat` 再验（2026-12-08） | 200，38.9 s，239 事件，10 次工具（`assess_exercise` ×3），1,726 字，`conversation_id = 486` |
 | 越界路径 | `../mcp_server/server.py` → 404 |
 | 静态资源 | `/`、`/app.js`、`/manifest.webmanifest`、`/sw.js`、`/icons/icon-192.png` 全 200 |
+| 未登录访问 `/api/reports` | 401，提示用邀请码登录 |
+| 错码 / 5 次连错 | 401 / 429（2026-12-08，`auth_smoke.py` 19 条断言全过） |
+| 康复师码登录 | 200，`subjects ["sub-C03","sub-T09"]`；别人编号查时间线 403 |
+| 报告越权 | 非名下报告 403，无归属报告仅 admin 可取 |
 
-## 6. 上线前必须补的四件事
+## 6. 上线前必须补的三件事
 
 1. **真域名 + 真证书。** 现在走 `http://127.0.0.1:9740`，手机上访问要么局域网 IP（非安全上下文，浏览器会禁麦克风），要么 3443 的 HTTPS 入口。要让人真用，得有一个域名指向这台机，证书换成受信任的（Let's Encrypt 或校内 CA）。
-2. **上传限流与配额。** 目前只有 30 MB 上限，没有按人限速；公开前至少加「每 IP 每分钟 N 次」和「磁盘剩余低于 X GB 拒绝」。
-3. **报告鉴权。** `/api/report` 现在只挡路径穿越，不验身份——同一局域网的人猜到文件名就能下。真要上线，给报告加一次性 token 或登录态。
-4. **语音替代方案。** 浏览器自带的语音输入依赖安全上下文；在纯 HTTP 下要换成「先录音上传 → 服务端调 STT（9710 ws 中转 → `qwen-audio-3.1-realtime-plus`）」。
+2. **上传限流与配额。** 目前只有 30 MB 上限，没有按人限速；公开前至少加「每账号每分钟 N 次」和「磁盘剩余低于 X GB 拒绝」。
+3. **语音替代方案。** 浏览器自带的语音输入依赖安全上下文；在纯 HTTP 下要换成「先录音上传 → 服务端调 STT（9710 ws 中转 → `qwen-audio-3.1-realtime-plus`）」。
+
+（报告鉴权已在 2026-12-08 补上，见 §2.2：默认拒绝 + 编号白名单 + 报告归属认领，`auth_smoke.py` 19 条断言覆盖。）
 
 ## 7. 不做什么
 
-- 不做账号体系：这一版是「一台机器、一个团队」的内部工具，受试者只用去标识编号（`sub-xxx`）。
+- 不做注册/找回密码/短信：只用邀请码，管理员在 `accounts.json` 里发与撤（见 §2.2）。
 - 不做离线评估：service worker 只缓存壳（`/`、`/app.js`、`/styles.css`），对话与报告必须联网——缓存一份旧报告比没有报告更危险。
 - 不在前端算任何指标：所有数值都来自工具返回，前端只负责显示。

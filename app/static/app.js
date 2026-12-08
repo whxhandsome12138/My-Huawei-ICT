@@ -11,6 +11,7 @@
     uploading: null,
     controller: null,
     tools: [],
+    account: null,
   };
 
   // ------------------------------------------------------------ 小工具
@@ -27,6 +28,74 @@
     return String(s == null ? "" : s)
       .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
       .replace(/"/g, "&quot;");
+  }
+
+  // 任何接口回 401 都说明会话没了，直接退回登录屏，不显示半截数据。
+  function needLogin() {
+    state.account = null;
+    document.body.classList.add("locked");
+    $("gate").hidden = false;
+    $("who").textContent = "";
+    $("logout").hidden = true;
+  }
+
+  function api(url, opts) {
+    return fetch(url, opts).then(function (r) {
+      if (r.status === 401) { needLogin(); throw new Error("需要登录"); }
+      return r;
+    });
+  }
+
+  function unlock(me) {
+    state.account = me;
+    document.body.classList.remove("locked");
+    $("gate").hidden = true;
+    $("logout").hidden = false;
+    $("who").textContent = me.admin
+      ? me.name + " · 管理员"
+      : me.name + " · " + (me.subjects.length ? me.subjects.length + " 个编号" : "无编号");
+    // 只有一个编号的账号，直接把编号填好，省一次输入。
+    if (!state.subject && me.subjects.length === 1) {
+      state.subject = me.subjects[0];
+      $("subject").value = state.subject;
+    }
+    $("loginHint").textContent = me.admin
+      ? "管理员：可看全部编号与无归属报告。"
+      : "可看：" + (me.subjects.join("、") || "（尚未分配编号）");
+    loadDue();
+    loadReports();
+  }
+
+  function boot() {
+    api("/api/me").then(function (r) { return r.json(); })
+      .then(unlock)
+      .catch(function () { needLogin(); });
+  }
+
+  function doLogin() {
+    var code = ($("code").value || "").trim();
+    if (!code) { toast("先填邀请码"); return; }
+    $("login").disabled = true;
+    fetch("/api/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ code: code }),
+    }).then(function (r) {
+      return r.json().then(function (d) { return { ok: r.ok, d: d }; });
+    }).then(function (res) {
+      if (!res.ok) { toast(res.d.message || "登录失败"); return; }
+      $("code").value = "";
+      unlock(res.d);
+      toast("已登录 · " + res.d.name);
+    }).catch(function () {
+      toast("登录失败：连不上后端");
+    }).then(function () {
+      $("login").disabled = false;
+    });
+  }
+
+  function doLogout() {
+    fetch("/api/logout", { method: "POST" }).then(function () { needLogin(); });
   }
 
   function mdToHtml(text) {
@@ -125,7 +194,7 @@
     state.controller = ctrl;
     var answer = "";
 
-    fetch("/api/chat", {
+    api("/api/chat", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ query: q, subject_id: state.subject || null }),
@@ -187,7 +256,7 @@
     if (!f) { toast("先选一个文件"); return; }
     if (f.size > 30 * 1024 * 1024) { toast("超过 30 MB，先压一下"); return; }
     $("upload").disabled = true;
-    fetch("/api/upload?name=" + encodeURIComponent(f.name), {
+    api("/api/upload?name=" + encodeURIComponent(f.name), {
       method: "POST",
       body: f,
     }).then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
@@ -216,7 +285,7 @@
   // ------------------------------------------------------------ 随访
 
   function loadDue() {
-    fetch("/api/due").then(function (r) { return r.json(); }).then(function (d) {
+    api("/api/due").then(function (r) { return r.json(); }).then(function (d) {
       var box = $("due");
       if (!d.available) { box.innerHTML = '<span class="empty">' + esc(d.hint || "暂无") + "</span>"; return; }
       if (!d.items.length) {
@@ -243,7 +312,7 @@
     var subject = $("histSubject").value.trim();
     if (!subject) { toast("先填编号"); return; }
     var weeks = $("histWeeks").value;
-    fetch("/api/history?subject_id=" + encodeURIComponent(subject) + "&weeks=" + weeks)
+    api("/api/history?subject_id=" + encodeURIComponent(subject) + "&weeks=" + weeks)
       .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
       .then(function (res) {
         var box = $("history");
@@ -286,7 +355,7 @@
   // ------------------------------------------------------------ 报告
 
   function loadReports() {
-    fetch("/api/reports?limit=60").then(function (r) { return r.json(); }).then(function (d) {
+    api("/api/reports?limit=60").then(function (r) { return r.json(); }).then(function (d) {
       var box = $("reports");
       if (!d.items.length) { box.innerHTML = '<span class="empty">还没有报告。</span>'; return; }
       // 手机上不做 4 列表格：文件名太长会把类型/大小/时间挤成空列，
@@ -319,10 +388,13 @@
   $("loadHist").addEventListener("click", loadHistory);
   $("reloadReports").addEventListener("click", loadReports);
 
+  $("login").addEventListener("click", doLogin);
+  $("code").addEventListener("keydown", function (e) { if (e.key === "Enter") doLogin(); });
+  $("logout").addEventListener("click", doLogout);
+
   initSubject();
   loadHealth();
-  loadDue();
-  loadReports();
+  boot();
 
   if ("serviceWorker" in navigator) {
     navigator.serviceWorker.register("/sw.js").catch(function () { /* 壳离线缓存失败不阻塞 */ });

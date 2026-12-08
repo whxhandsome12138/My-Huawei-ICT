@@ -1,0 +1,15 @@
+{
+  "accounts": [
+    {
+      "name": "康复师-王",
+      "code": "LYF-XXXX-YYYY",
+      "subjects": ["sub-C03", "sub-T09"],
+      "role": "clinician"
+    },
+    {
+      "name": "研究者-廖",
+      "role": "admin",
+      "code": "LYF-ADMIN-ONLY"
+    }
+  ]
+}

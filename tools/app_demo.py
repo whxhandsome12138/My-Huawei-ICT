@@ -2,7 +2,7 @@
 """在真机尺寸下跑一次完整评估，然后把过程和回答截下来。
 
 用法：
-  python repo/tools/app_demo.py --out shots/app_评估.png
+  python repo/tools/app_demo.py --out shots/app_评估.png [--code LYF-XXXX-XXXX]
   python repo/tools/app_demo.py --url http://127.0.0.1:9740/ --subject sub-C03 \
       --query "Es2-467acf3acb6a8191d6ef 这次偏离在哪？" --timeout 180
 
@@ -52,6 +52,36 @@ async def run(args) -> int:
             )
             await c.send("Page.navigate", {"url": args.url})
             await asyncio.sleep(3)
+
+            if args.code:
+                typed = """
+                (() => {
+                  const g = document.querySelector('#gate');
+                  if (!g || g.hidden) return 'already-in';
+                  const box = document.querySelector('#code');
+                  box.value = %s;
+                  box.dispatchEvent(new Event('input', {bubbles:true}));
+                  document.querySelector('#login').click();
+                  return 'logging-in';
+                })()
+                """ % json.dumps(args.code)
+                r = await c.send("Runtime.evaluate", {"expression": typed, "returnByValue": True})
+                print("login:", r.get("result", {}).get("value"))
+                await asyncio.sleep(2.5)
+                probe_me = "document.querySelector('#gate').hidden ? 'in' : 'still-out'"
+                r = await c.send("Runtime.evaluate", {"expression": probe_me, "returnByValue": True})
+                state = r.get("result", {}).get("value")
+                print("gate:", state)
+                if state != "in":
+                    print("登录没成功（码不对或服务没起），截图后退出")
+                    shot = await c.send(
+                        "Page.captureScreenshot", {"format": "png", "captureBeyondViewport": True}
+                    )
+                    os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)
+                    with open(args.out, "wb") as fh:
+                        fh.write(base64.b64decode(shot["data"]))
+                    print("saved", args.out)
+                    return 4
 
             fill = """
             (() => {
@@ -115,6 +145,7 @@ def main() -> None:
     ap.add_argument("--url", default="http://127.0.0.1:9740/")
     ap.add_argument("--out", default="app_shot.png")
     ap.add_argument("--subject", default="sub-C03")
+    ap.add_argument("--code", default="", help="邀请码；给了就先登录")
     ap.add_argument("--query", default=DEFAULT_QUERY)
     ap.add_argument("--port", type=int, default=9301)
     ap.add_argument("--width", type=int, default=390)
