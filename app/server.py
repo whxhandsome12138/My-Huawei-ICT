@@ -315,6 +315,69 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(raw)
 
+    def _apk(self) -> None:
+        """发安卓安装包。构建：python tools/build_apk.py（产物在 app/dist/lyf.apk）。"""
+        path = HERE / "dist" / "lyf.apk"
+        if not path.is_file():
+            return self._json(404, {"message": "还没有打包 APK，先在仓库里跑 python tools/build_apk.py"})
+        raw = path.read_bytes()
+        self.send_response(200)
+        self.send_header("Content-Type", "application/vnd.android.package-archive")
+        self.send_header("Content-Disposition", 'attachment; filename="lyf.apk"')
+        self.send_header("Content-Length", str(len(raw)))
+        self.send_header("Cache-Control", "no-cache")
+        self.end_headers()
+        self.wfile.write(raw)
+
+    def _download(self) -> None:
+        """手机扫码/输入的下载页。不走登录——装 App 本身不需要权限。"""
+        host = (self.headers.get("Host") or "127.0.0.1:9740").strip()
+        link = "http://%s/apk/lyf.apk" % host
+        size = ""
+        apk = HERE / "dist" / "lyf.apk"
+        if apk.is_file():
+            size = "%.0f KB" % (apk.stat().st_size / 1024.0)
+        html = """<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>装到手机 · 聊愈有方</title>
+<style>
+body{margin:0;padding:28px 20px 40px;font:16px/1.7 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+     color:#1b1b1b;background:#fafaf8;max-width:520px}
+h1{font-size:20px;margin:0 0 4px}
+p,li{color:#444}
+.sub{color:#777;font-size:14px;margin:0 0 22px}
+a.btn{display:block;text-align:center;padding:14px;border-radius:12px;background:#16805c;color:#fff;
+      text-decoration:none;font-weight:600;margin:18px 0 6px}
+a.btn:active{background:#116a4b}
+code{background:#f0efec;padding:1px 5px;border-radius:4px;font-size:14px;word-break:break-all}
+.box{background:#fff;border:1px solid #e8e6e1;border-radius:14px;padding:16px 18px;margin:16px 0}
+ol{padding-left:20px;margin:8px 0}
+.note{font-size:14px;color:#666}
+</style></head><body>
+<h1>聊愈有方 · 安卓 App</h1>
+<p class="sub">一个壳，里面就是我们那套界面；不用应用商店，直接装。</p>
+<a class="btn" href="/apk/lyf.apk">下载 APK%(size)s</a>
+<p class="note">下载地址：<code>%(link)s</code></p>
+<div class="box">
+<ol>
+  <li>手机连上同一个 Wi-Fi（后端在这台电脑上跑着）。</li>
+  <li>点上面的按钮下载，浏览器问「是否安装未知应用」时选允许。</li>
+  <li>装完打开，App 会自己连 <code>%(link_base)s</code>；连不上就长按页面空白处 →「换服务器地址」。</li>
+  <li>用邀请码登录，编号会按邀请码的授权范围自动带出来。</li>
+</ol>
+</div>
+<p class="note">报告在 App 里直接看：点报告名会下载 PDF 再交给系统阅读器，文件存在 App 自己的目录里，卸载即清。</p>
+<p class="note">电脑上想用网页版，直接开 <code>http://%(host)s/</code> 就行，两边是同一套接口。</p>
+</body></html>""" % {"size": ("（%s）" % size) if size else "", "link": link,
+                       "link_base": "http://" + host, "host": host}
+        raw = html.encode("utf-8")
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(raw)))
+        self.send_header("Cache-Control", "no-cache")
+        self.end_headers()
+        self.wfile.write(raw)
+
     # -- 登录与授权 --------------------------------------------------------
 
     def _session(self) -> dict | None:
@@ -406,6 +469,11 @@ class Handler(BaseHTTPRequestHandler):
                 return self._static("sw.js", "text/javascript; charset=utf-8")
             if path.startswith("/icons/"):
                 return self._static(path.lstrip("/"), "image/png")
+            # 装 App 不需要登录：下载页与安装包都放在鉴权检查之前
+            if path in ("/download", "/apk", "/apk/"):
+                return self._download()
+            if path in ("/apk/lyf.apk", "/apk/app.apk", "/app.apk"):
+                return self._apk()
             if path == "/api/health":
                 return self._health()
             if path == "/api/me":

@@ -1,6 +1,6 @@
-# 最小 App（PWA）：把智能体接到手机上
+# 最小 App：网页版 + 安卓壳（PWA / APK）
 
-这一份是「聊愈有方」的第一版客户端。它不是把 Nexent 页面塞进 WebView，而是**自建一个薄后端 + 一个可安装的网页应用**：后端拿北向 Key 去调智能体，前端只跟后端说话。
+这一份是「聊愈有方」的第一版客户端。它不是把 Nexent 页面塞进 WebView，而是**自建一个薄后端 + 一套同一份前端代码**：后端拿北向 Key 去调智能体，前端只跟后端说话。前端有两种装法——手机浏览器直接开（PWA），或者装一个几乎空心的安卓壳（`app/android/`，见 §2.4）。
 
 ## 1. 为什么中间要有一层
 
@@ -36,6 +36,8 @@ kimore_eval MCP 9700 / capture_quality MCP 9702
 | GET | `/api/history?subject_id=&weeks=` | 随访时间线 | 复用 `mcp_server/history.py`；无权限的编号 403 |
 | GET | `/api/due` | 到期清单 | 复用 `followup_scheduler.build`；按账号可见编号过滤 |
 | GET | `/` `/app.js` `/styles.css` `/manifest.webmanifest` `/sw.js` `/icons/*` | 静态资源 | 含 PWA 安装所需 manifest 与 service worker |
+| GET | `/download` | 安卓下载页 | 不用登录；按 `Host` 头拼出手机能点的绝对地址 |
+| GET | `/apk/lyf.apk` | 安卓安装包 | `application/vnd.android.package-archive`，发的是 `app/dist/lyf.apk` |
 
 **默认拒绝**：除静态资源与 `/api/health` 外，所有接口都先要会话；没会话一律 401，前端统一回登录卡。
 
@@ -102,6 +104,29 @@ Nexent 的 `/nb/v1/chat/run` **不发 `event:` 帧头**，事件类型在 JSON �
 - 自检：`python repo\tools\limits_smoke.py`（假上游 + 临时目录，11 条断言：限流 429、配额 429、磁盘 507、并发闸门、释放后可再问）。
 - 注意：配额统计的是「被接受的上传字节数」，删文件不会退回额度——目前没有删除接口，真要做回收再说。
 
+### 2.4 安卓壳（APK，2026-12-08 补）
+
+手机不该每次都开浏览器敲 IP。所以有一个最薄的壳：`app/android/` 里只有一个 `MainActivity`（全屏 WebView）和一个只读 `ReportProvider`。界面、登录、限流全在后端，壳只补浏览器给不了的三件事：
+
+- **文件选择**：`onShowFileChooser` 把 `<input type=file>` 接到系统相册/文件管理器——素材上传没有它就废了。
+- **报告落地**：点报告名时，壳用同一份 Cookie 自己把 PDF 下到 App 私有目录（`getExternalFilesDir()/reports`），再用 `content://com.lyf.app.files/…` 交给系统阅读器。WebView 自己下会丢进「下载」目录且打不开。
+- **记住地址**：默认 `http://100.81.23.253:9740`；连不上就显示错误屏让人改地址，或者长按页面空白处 →「换服务器地址」，写进 `SharedPreferences`。
+
+装法：手机浏览器打开 `http://<内网IP>:9740/download` →「下载 APK」→ 允许安装未知来源。**不需要域名，也不需要证书**（`usesCleartextTraffic="true"` 明文直连），代价是只能在同一个局域网里用；要跨网用，还是得走 §6 那条隧道/域名。
+
+构建（不装 Gradle，直接用 SDK 自带的工具链）：
+
+```powershell
+python repo\tools\build_apk.py      # → app\dist\lyf.apk（约 28 KB）
+python repo\tools\make_icon.py      # 换图标时跑一遍，顺带刷新网页版图标
+```
+
+- 流程：`aapt2 compile/link` → `javac -source 8 -target 8` → `d8` → `zipalign` → `apksigner`（v2/v3 签名）。
+- **两个硬坑**：① aapt2 在 Windows 上打不开含中文的路径（本仓库是 `F:\deepseek-harness\华为ICT`），脚本先把源码暂存到 `C:\Android\build\lyf` 再编；② build-tools **34.0.0 的 d8（R8 8.2.2）**读我们的匿名内部类会崩（`NullPointerException: String.length() …`），**35.0.0** 正常，脚本按版本号取最高的那个。
+- 签名：`C:\Android\keystore\lyf-debug.keystore`（首次自动生成，口令都是 `android`）。**换了 keystore，旧包就不能覆盖安装**，只能卸载重装——真发布前把它定下来、备份好。
+- 壳里的分派逻辑：`shouldOverrideUrlLoading` 里 `/api/report` 拦成下载、`base` 之外的链接交给系统浏览器、`blob:`/`data:` 交回 WebView。`target="_blank"` 在 `setSupportMultipleWindows(false)` 下走的是同一个回调，不会漏。
+- 环境：Android SDK 在 `C:\Android\sdk`（`build-tools;35.0.0`、`platforms;android-34`、`platform-tools`），JDK 用 `C:\Program Files\Java\jdk-22`。`sdkmanager --licenses` 在管道里喂 `y` 不生效，license 文件是手写进 `C:\Android\sdk\licenses\` 的。
+
 ## 3. 四个屏
 
 | 屏 | 做什么 | 依赖接口 |
@@ -130,6 +155,7 @@ E:\study\3u\ICT\启动Nexent.bat
 - 对话留痕：每次 `/api/chat` 往 `app/data/chat_log.jsonl` 追加一行（问题摘要、工具名、耗时、字数、账号），**不落正文**。
 - 账号与会话：`LYF_ACCOUNTS` 指向账号文件（默认 `app/data/accounts.json`）；`LYF_APP_SECRET` 固定会话密钥（默认自动生成并存 `app/data/app_secret.txt`）；`LYF_APP_DATA` 换个数据目录。
 - 限流与配额：`LYF_CHAT_PER_MIN`（4）、`LYF_CHAT_CONCURRENT`（1）、`LYF_UPLOAD_PER_MIN`（6）、`LYF_UPLOAD_PER_HOUR`（40）、`LYF_UPLOAD_DAILY_MB`（500）、`LYF_MIN_FREE_GB`（3）；设 0 表示该条不限制。
+- 安卓包：`python repo\tools\build_apk.py` 出 `app/dist/lyf.apk`（随 `mirror_to_deploy.py` 一起进部署目录，`/apk/lyf.apk` 就发它）。App 里的默认后端地址是 `MainActivity.DEFAULT_BASE`，换机器改这一行再重打。
 
 ## 5. 验收记录（2026-12-07，本机）
 
@@ -150,16 +176,21 @@ E:\study\3u\ICT\启动Nexent.bat
 | 报告越权 | 非名下报告 403，无归属报告仅 admin 可取 |
 | 上传第 7 次（2026-12-08 实机） | 429，`Retry-After: 60`，文案「上传太频繁（每分钟最多 6 个）」 |
 | 限流与配额 | `limits_smoke.py` 11/11：429×3、507、并发闸门、释放后可再问 |
+| APK 构建（2026-12-08） | `build_apk.py` 成功：28.5 KB，`minSdk 24` / `targetSdk 34`，v2 + v3 签名，label「聊愈有方」 |
+| `/download`、`/apk/lyf.apk` | 200；下载到手 29,139 B，sha256 与 `app/dist/lyf.apk` 一致；下载页按 `Host` 拼出 `http://100.81.23.253:9740/apk/lyf.apk` |
+| 真机安装与首启 | **未验**（宿主机没有连着手机，也没装模拟器）：壳在真机上的首次启动、文件选择、PDF 打开都要人工过一遍 |
 
-## 6. 上线前必须补的两件事
+## 6. 上线前还剩的一件事
 
-1. **真域名 + 真证书。** 现在走 `http://127.0.0.1:9740`，手机上访问要么局域网 IP（非安全上下文，浏览器会禁麦克风），要么 3443 的 HTTPS 入口。要让人真用，得有一个域名指向这台机，证书换成受信任的（Let's Encrypt 或校内 CA）。
-2. **语音替代方案。** 浏览器自带的语音输入依赖安全上下文；在纯 HTTP 下要换成「先录音上传 → 服务端调 STT（9710 ws 中转 → `qwen-audio-3.1-realtime-plus`）」。
+1. **语音替代方案。** 浏览器自带的语音输入依赖安全上下文；在纯 HTTP 下要换成「先录音上传 → 服务端调 STT（9710 ws 中转 → `qwen-audio-3.1-realtime-plus`）」。安卓壳可以给 `RECORD_AUDIO` 与 `getUserMedia`，没证书也能录，所以这条比走浏览器更顺。
 
-（报告鉴权 2026-12-08 补上，见 §2.2，`auth_smoke.py` 19 条断言；上传限流与配额同日补上，见 §2.3，`limits_smoke.py` 11 条断言。）
+（「真域名 + 受信任证书」只在**手机走浏览器**时才必须——PWA 的 service worker、麦克风都要求安全上下文。现在装 APK 壳，明文 HTTP 直连内网 IP 就够用；哪天要跨网/给别人用，再按下面的老办法补：域名 + DNS-01 证书（lego + Caddy `reverse_proxy 127.0.0.1:9740`），或 Cloudflare Tunnel / Tailscale Funnel 做出站隧道。）
+
+（报告鉴权 2026-12-08 补上，见 §2.2，`auth_smoke.py` 19 条断言；上传限流与配额同日补上，见 §2.3，`limits_smoke.py` 11 条断言；安卓壳同日补上，见 §2.4。）
 
 ## 7. 不做什么
 
 - 不做注册/找回密码/短信：只用邀请码，管理员在 `accounts.json` 里发与撤（见 §2.2）。
+- 不上应用商店、不做自动更新：APK 从 `/download` 下，改版就重下；换服务器地址靠长按菜单，不重装。
 - 不做离线评估：service worker 只缓存壳（`/`、`/app.js`、`/styles.css`），对话与报告必须联网——缓存一份旧报告比没有报告更危险。
 - 不在前端算任何指标：所有数值都来自工具返回，前端只负责显示。
