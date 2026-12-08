@@ -21,6 +21,7 @@
 """
 from __future__ import annotations
 
+import difflib
 import hashlib
 import json
 import sys
@@ -325,6 +326,17 @@ def build() -> dict[str, str]:
     return files
 
 
+def _print_diff(name: str, have: str, want: str) -> None:
+    """校验失败时打印差异摘要，让 CI 日志直接说明哪里不同。"""
+    lines = list(difflib.unified_diff(
+        have.splitlines(), want.splitlines(), fromfile="committed", tofile="regenerated", lineterm="", n=0))
+    print(f"[dataset] DIFF {name}: {len(lines)} 行差异，前 12 行：")
+    for line in lines[:12]:
+        print("  " + line[:300])
+    if len(lines) > 12:
+        print(f"  ... 还有 {len(lines) - 12} 行")
+
+
 def main(argv: list[str]) -> int:
     files = build()
     if "--check" in argv:
@@ -333,6 +345,8 @@ def main(argv: list[str]) -> int:
             path = OUT / name
             if not path.exists() or path.read_text(encoding="utf-8") != text:
                 stale.append(name)
+                have = path.read_text(encoding="utf-8") if path.exists() else ""
+                _print_diff(name, have, text)
         for name in stale:
             print(f"[dataset] STALE: release/dataset_v1/{name}")
         if stale:
