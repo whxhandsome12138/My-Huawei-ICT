@@ -18,7 +18,7 @@
 | `records.jsonl` | 67 | 每条 = 一个样本：帧级质量、17 项特征、3 条偏离项、三项分数 |
 | `feedback.jsonl` | 0 | 康复师在复核页上的采纳/驳回（当前为空，接口已就绪） |
 | `corrections.jsonl` | 3 | 本体修正条目（阈值从「待定」到「已定」的每一次裁定） |
-| `evolution.jsonl` | 27 | 版本演进与裁决（retain / rollback / inconclusive） |
+| `evolution.jsonl` | 28 | 版本演进与裁决（retain / rollback / inconclusive） |
 
 人群分布（`records.jsonl` 的 `group` 字段；`label_bucket` 是 cTS 三分位粗分档，用来做分层对比而不暴露原始量表分）：
 
