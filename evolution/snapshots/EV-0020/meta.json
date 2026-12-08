@@ -8,12 +8,12 @@
   "files": [
     {
       "path": "agent/system-prompt.md",
-      "sha256": "1dfb880d8af1da0013b80f60f4c7d942f853b79fd35071c1a78aebc5f1776e9e",
+      "sha256": "4a54056de416e1398978a2ec549c9ce1baec8358d12a870bc94df28f54c39e1c",
       "bytes": 22347
     },
     {
       "path": "mcp_server/fixtures/real_query_criteria.json",
-      "sha256": "879b73a67bd6f0980fd432df7c07bedb61b6b40ce7a09fb786b05c2151fd97d8",
+      "sha256": "eeeeec32a2ece6629b84d73bec220a39a10fc2701d0c151cf8e75d5a63285696",
       "bytes": 10377
     },
     {

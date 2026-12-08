@@ -8,7 +8,7 @@
   "files": [
     {
       "path": "agent/system-prompt.md",
-      "sha256": "1dfb880d8af1da0013b80f60f4c7d942f853b79fd35071c1a78aebc5f1776e9e",
+      "sha256": "4a54056de416e1398978a2ec549c9ce1baec8358d12a870bc94df28f54c39e1c",
       "bytes": 22347
     },
     {
@@ -28,12 +28,12 @@
     },
     {
       "path": "skills/README.md",
-      "sha256": "105f741e3df491d378ea2aaab701570afa0f57bf9ba88dc3e562ea4d4d78e149",
+      "sha256": "5227c1a19eead3ccbee87a151c0fa40eb1617aff791c25dc087864577ecacd2c",
       "bytes": 5878
     },
     {
       "path": "skills/S1_intake/SKILL.md",
-      "sha256": "2a01dd404e55c78973f3719e2660354a5a81f577751c0ec9283bc3149ffae903",
+      "sha256": "e000cfffe96d418161ea3755f81ab45871c1c9d056256b733c7132baf467627a",
       "bytes": 2760
     },
     {
@@ -48,12 +48,12 @@
     },
     {
       "path": "skills/S1_intake/references/local-context.md",
-      "sha256": "4e930abdde8327056e664b96a7265a1208445c0667f530196424eb1d41456813",
+      "sha256": "8542bf65207327c2384d601962d0d0552172d084b45c2b75d94e2e3b37819bf7",
       "bytes": 2178
     },
     {
       "path": "skills/S2_assess_explain/SKILL.md",
-      "sha256": "d742608516ca07cc6ff0d7a50e0c08a2badf650bae908760ea21e17a238a8f7c",
+      "sha256": "6cd62dcc9ff47d64171908cb86526291589017c0bd62b412834a167839fb9f1a",
       "bytes": 3729
     },
     {
@@ -73,7 +73,7 @@
     },
     {
       "path": "skills/S2_assess_explain/references/local-context.md",
-      "sha256": "5feab75ac5883263b40ed4145d4f19bdee7a01be2f1e4095a685cd5c4efa01e9",
+      "sha256": "c3e5b05738530197a889b1af8d851b95bb7e8bff07cf6cc2be88ba5de8e03b3e",
       "bytes": 2181
     },
     {
@@ -93,7 +93,7 @@
     },
     {
       "path": "skills/S4_followup/SKILL.md",
-      "sha256": "7eecbac65bd1f8c3718ca3a9858f1c80e740e1a2ee85e34656b913ca90df7104",
+      "sha256": "0b0dc9094ee48cbbdec6c7564568c1d197fe15175c6c431102f8b94e4165a8c7",
       "bytes": 2626
     },
     {
@@ -103,7 +103,7 @@
     },
     {
       "path": "skills/S4_followup/references/local-context.md",
-      "sha256": "865a391820e0694969766c46d04b42eb04b929edc28046857aa62c8af5480fa7",
+      "sha256": "dadb798cdd955406a71a4ea4f13fc2a621be70c0ead2a03231bdca6053a5b03a",
       "bytes": 2175
     },
     {

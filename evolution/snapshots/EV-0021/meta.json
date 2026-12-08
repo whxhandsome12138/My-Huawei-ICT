@@ -18,17 +18,17 @@
     },
     {
       "path": "ontology/features.ttl",
-      "sha256": "b05e7c7b1d730d4655ef9cec02925e8950dbe2b0ae3d594de8c29d461bcf6bcc",
+      "sha256": "2d8192d99536c5763d7cf2b4b8db6abdb95d160668f9a1cc968eef7924851133",
       "bytes": 16021
     },
     {
       "path": "ontology/shapes.ttl",
-      "sha256": "43ce9dff4b5efde6cbeac2911edf762bb1fad4e9df520662266c9ff78df296dd",
+      "sha256": "bfb6339851c46f4c40ec75c59e4e739fadc207ec91905d44f8362c77dfc7eae6",
       "bytes": 13954
     },
     {
       "path": "tools/gen_ontology_features.py",
-      "sha256": "1d41ba02a14cc6603931e0d2377273e632b4e3682cb20d3b35579522dec47a28",
+      "sha256": "1a96c51d64150e992ce6b36aa212d55deae4609c17de388867da3eebdf6cfad8",
       "bytes": 13036
     }
   ]

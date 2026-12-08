@@ -53,10 +53,23 @@ def now_ts() -> str:
 
 
 def sha(path: Path) -> str:
+    """按 LF 归一后的字节算哈希。
+
+    仓库里同一份文件在不同机器上可能是 CRLF（Windows autocrlf=true）或 LF（Linux 检出），
+    直接对原始字节取 sha256 会让 CI 上的快照校验全红。这里把 CRLF 归一成 LF 再算，
+    并处理跨 chunk 边界的 \\r。
+    """
     h = hashlib.sha256()
+    carry = b""
     with path.open("rb") as fh:
         for chunk in iter(lambda: fh.read(1 << 20), b""):
-            h.update(chunk)
+            chunk = carry + chunk
+            carry = b""
+            if chunk.endswith(b"\r"):
+                carry, chunk = b"\r", chunk[:-1]
+            h.update(chunk.replace(b"\r\n", b"\n"))
+    if carry:
+        h.update(carry.replace(b"\r\n", b"\n"))
     return h.hexdigest()
 
 
@@ -238,6 +251,38 @@ def cmd_show(args) -> int:
     return 0
 
 
+def cmd_rehash(args) -> int:
+    """把所有快照 meta.json 里的 sha256 重算成「LF 归一」口径。
+
+    历史快照是在 Windows（autocrlf=true，工作区 CRLF）下记录的，记的是 CRLF 字节哈希；
+    Linux 检出是 LF，直接对比会全红。这里以快照副本自身为准重算，预览后加 --apply 落盘。
+    """
+    changed = 0
+    for meta_path in sorted(SNAPS.glob("EV-*/meta.json")):
+        meta = json.loads(meta_path.read_text(encoding="utf-8"))
+        snap_dir = meta_path.parent
+        dirty = False
+        for f in meta.get("files", []):
+            copy = snap_dir / f["path"]
+            if not copy.is_file():
+                print(f"  跳过（快照副本缺失）{meta['id']} {f['path']}")
+                continue
+            new = sha(copy)
+            if new != f.get("sha256"):
+                print(f"  {meta['id']} {f['path']}  {str(f.get('sha256'))[:12]} -> {new[:12]}")
+                f["sha256"] = new
+                dirty = True
+        if dirty:
+            changed += 1
+            if args.apply:
+                meta_path.write_text(
+                    json.dumps(meta, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n"
+                )
+    verb = "已写回" if args.apply else "预览（加 --apply 落盘）"
+    print(f"[rehash] {verb}：{changed} 个快照有差异")
+    return 0
+
+
 def cmd_restore(args) -> int:
     hit = next((e for e in read_entries() if e["id"] == args.id), None)
     if not hit:
@@ -385,6 +430,10 @@ def main(argv: list[str]) -> int:
     p.add_argument("id")
     p.add_argument("--apply", action="store_true")
     p.set_defaults(func=cmd_restore)
+
+    p = sub.add_parser("rehash", help="按 LF 归一重算所有快照的 sha256（跨平台迁移用）")
+    p.add_argument("--apply", action="store_true", help="不加只预览差异")
+    p.set_defaults(func=cmd_rehash)
 
     args = parser.parse_args(argv)
     return args.func(args)
