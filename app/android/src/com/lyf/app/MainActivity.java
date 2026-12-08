@@ -8,6 +8,9 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
+import android.media.AudioFormat;
+import android.media.AudioRecord;
+import android.media.MediaRecorder;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
@@ -19,6 +22,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.webkit.CookieManager;
 import android.webkit.DownloadListener;
+import android.webkit.JavascriptInterface;
 import android.webkit.PermissionRequest;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
@@ -35,12 +39,16 @@ import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.net.URLDecoder;
+
+import org.json.JSONObject;
 
 /**
  * 聊愈有方 · 手机壳。
@@ -56,6 +64,11 @@ public class MainActivity extends Activity {
     private static final String DEFAULT_BASE = "http://100.81.23.253:9740";
     private static final int REQ_FILE = 1001;
     private static final int REQ_MIC = 1002;
+    private static final int REQ_MIC_JS = 1003;
+
+    /** 语音：直接录 16 kHz / 单声道 / 16 bit PCM，正好是 /api/stt 要的格式。 */
+    private static final int VOICE_RATE = 16000;
+    private static final int VOICE_MAX_MS = 60000;
 
     private WebView web;
     private ProgressBar bar;
@@ -67,6 +80,10 @@ public class MainActivity extends Activity {
     private boolean mainFrameFailed = false;
     private ValueCallback<Uri[]> pendingFiles;
     private PermissionRequest pendingPerm;
+
+    private volatile boolean recording = false;
+    private AudioRecord recorder;
+    private long recStarted = 0L;
 
     private final Handler ui = new Handler(Looper.getMainLooper());
 
@@ -115,6 +132,10 @@ public class MainActivity extends Activity {
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
         s.setUserAgentString(s.getUserAgentString() + " LyfApp/1.0");
+
+        // 语音：页面里点 🎤 时 app.js 发现 window.LYF 就走这里，原生录音 + 上传，
+        // 因为 http 页面在 WebView 里也拿不到 navigator.mediaDevices。
+        web.addJavascriptInterface(new VoiceBridge(), "LYF");
 
         web.setWebViewClient(new WebViewClient() {
             @Override
@@ -239,6 +260,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        recording = false;      // 页面被销毁时别让麦克风一直开着
         if (web != null) {
             web.setWebChromeClient(null);
             web.destroy();
@@ -261,6 +283,16 @@ public class MainActivity extends Activity {
 
     @Override
     public void onRequestPermissionsResult(int code, String[] perms, int[] results) {
+        if (code == REQ_MIC_JS) {
+            boolean granted = results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED;
+            if (granted) {
+                startRecord();
+            } else {
+                toast("没给麦克风权限，语音用不了");
+                callVoice(null, "没给麦克风权限，语音用不了");
+            }
+            return;
+        }
         if (code == REQ_MIC && pendingPerm != null) {
             boolean ok = results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED;
             if (ok) {
@@ -321,6 +353,231 @@ public class MainActivity extends Activity {
         errorText.setText("连不上后端。\n" + why
                 + "\n\n手机要和跑后端的那台电脑在同一个 Wi-Fi / 局域网，地址不对可以在下面改。");
         errorBox.setVisibility(View.VISIBLE);
+    }
+
+    // ------------------------------------------------------------ 语音（录音 → 文字）
+
+    /** 注入成 window.LYF：页面只调一个 record()，是开始还是结束由这里判断。 */
+    public class VoiceBridge {
+        @JavascriptInterface
+        public boolean available() {
+            return true;
+        }
+
+        @JavascriptInterface
+        public void record() {
+            ui.post(new Runnable() {
+                @Override
+                public void run() {
+                    toggleRecord();
+                }
+            });
+        }
+    }
+
+    private void toggleRecord() {
+        if (recording) {
+            recording = false;   // 录音线程自己收尾、上传；这里只翻标记
+            return;
+        }
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, REQ_MIC_JS);
+            return;
+        }
+        startRecord();
+    }
+
+    private void startRecord() {
+        int min = AudioRecord.getMinBufferSize(VOICE_RATE, AudioFormat.CHANNEL_IN_MONO,
+                AudioFormat.ENCODING_PCM_16BIT);
+        int bufSize = Math.max(min * 4, 16384);
+        try {
+            recorder = new AudioRecord(MediaRecorder.AudioSource.MIC, VOICE_RATE,
+                    AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, bufSize);
+        } catch (Exception e) {
+            toast("开不了麦克风：" + e.getMessage());
+            return;
+        }
+        if (recorder.getState() != AudioRecord.STATE_INITIALIZED) {
+            recorder.release();
+            recorder = null;
+            toast("麦克风被别的应用占着，过一会儿再试");
+            return;
+        }
+        recording = true;
+        recStarted = System.currentTimeMillis();
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                ByteArrayOutputStream pcm = new ByteArrayOutputStream();
+                short[] buf = new short[4096];
+                try {
+                    recorder.startRecording();
+                    while (recording) {
+                        int n = recorder.read(buf, 0, buf.length);
+                        if (n <= 0) {
+                            break;
+                        }
+                        byte[] bytes = new byte[n * 2];
+                        for (int i = 0; i < n; i++) {
+                            bytes[2 * i] = (byte) (buf[i] & 0xff);
+                            bytes[2 * i + 1] = (byte) ((buf[i] >> 8) & 0xff);
+                        }
+                        pcm.write(bytes, 0, bytes.length);
+                        if (System.currentTimeMillis() - recStarted > VOICE_MAX_MS) {
+                            break;
+                        }
+                    }
+                } catch (Exception e) {
+                    // 读失败也别丢了已经录到的部分
+                    recError = e.getMessage() == null ? e.toString() : e.getMessage();
+                } finally {
+                    recording = false;
+                    try {
+                        recorder.stop();
+                    } catch (Exception ignored) {
+                        // 没 start 过会抛，忽略
+                    }
+                    try {
+                        recorder.release();
+                    } catch (Exception ignored) {
+                        // 同上
+                    }
+                    recorder = null;
+                }
+                if (recError != null) {
+                    callVoice(null, "录音出错：" + recError);
+                    recError = null;
+                    return;
+                }
+                byte[] raw = pcm.toByteArray();
+                if (raw.length < VOICE_RATE / 2) {   // 不到 0.5 秒
+                    callVoice(null, "太短了，按住多说两个字再停");
+                    return;
+                }
+                callVoiceBusy(true);
+                try {
+                    callVoice(sttOnce(toWav(raw, VOICE_RATE)), null);
+                } catch (Exception e) {
+                    callVoice(null, e.getMessage() == null ? e.toString() : e.getMessage());
+                }
+            }
+        }, "voice-rec").start();
+    }
+
+    private volatile String recError = null;
+
+    /** 把整段语音交给后端 /api/stt，返回识别出的文字。 */
+    private String sttOnce(byte[] wav) throws Exception {
+        String url = base + "/api/stt";
+        HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+        c.setRequestMethod("POST");
+        c.setConnectTimeout(15000);
+        c.setReadTimeout(120000);
+        c.setDoOutput(true);
+        c.setFixedLengthStreamingMode(wav.length);
+        c.setRequestProperty("Content-Type", "audio/wav");
+        String cookie = CookieManager.getInstance().getCookie(url);
+        if (cookie != null && !cookie.isEmpty()) {
+            c.setRequestProperty("Cookie", cookie);
+        }
+        OutputStream out = c.getOutputStream();
+        try {
+            out.write(wav);
+        } finally {
+            out.close();
+        }
+        int code = c.getResponseCode();
+        String body = readText(code >= 400 ? c.getErrorStream() : c.getInputStream());
+        if (code == 401) {
+            throw new Exception("登录过期了，回 App 重新登录");
+        }
+        JSONObject obj;
+        try {
+            obj = new JSONObject(body);
+        } catch (Exception e) {
+            throw new Exception("服务器返回的不是 JSON（HTTP " + code + "）："
+                    + body.substring(0, Math.min(120, body.length())));
+        }
+        if (code == 200) {
+            return obj.optString("text", "");
+        }
+        throw new Exception(obj.optString("message", "HTTP " + code));
+    }
+
+    private static String readText(InputStream in) throws Exception {
+        if (in == null) {
+            return "";
+        }
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        byte[] buf = new byte[4096];
+        int n;
+        try {
+            while ((n = in.read(buf)) > 0) {
+                out.write(buf, 0, n);
+            }
+        } finally {
+            in.close();
+        }
+        return new String(out.toByteArray(), "UTF-8");
+    }
+
+    /** 16 bit 单声道 PCM → WAV 字节（44 字节头，全小端）。 */
+    private static byte[] toWav(byte[] pcm, int rate) {
+        ByteArrayOutputStream o = new ByteArrayOutputStream(44 + pcm.length);
+        o.write('R'); o.write('I'); o.write('F'); o.write('F');
+        le32(o, 36 + pcm.length);
+        o.write('W'); o.write('A'); o.write('V'); o.write('E');
+        o.write('f'); o.write('m'); o.write('t'); o.write(' ');
+        le32(o, 16);
+        le16(o, 1);              // PCM
+        le16(o, 1);              // 单声道
+        le32(o, rate);
+        le32(o, rate * 2);       // 每秒字节数
+        le16(o, 2);              // 块对齐
+        le16(o, 16);             // 位深
+        o.write('d'); o.write('a'); o.write('t'); o.write('a');
+        le32(o, pcm.length);
+        o.write(pcm, 0, pcm.length);
+        return o.toByteArray();
+    }
+
+    private static void le32(ByteArrayOutputStream o, int v) {
+        o.write(v & 0xff);
+        o.write((v >> 8) & 0xff);
+        o.write((v >> 16) & 0xff);
+        o.write((v >> 24) & 0xff);
+    }
+
+    private static void le16(ByteArrayOutputStream o, int v) {
+        o.write(v & 0xff);
+        o.write((v >> 8) & 0xff);
+    }
+
+    private void callVoice(final String text, final String err) {
+        final String js = "window.__lyfVoice&&window.__lyfVoice("
+                + (text == null ? "null" : JSONObject.quote(text)) + ","
+                + (err == null ? "null" : JSONObject.quote(err)) + ")";
+        ui.post(new Runnable() {
+            @Override
+            public void run() {
+                if (web != null) {
+                    web.evaluateJavascript(js, null);
+                }
+            }
+        });
+    }
+
+    private void callVoiceBusy(boolean on) {
+        final String js = "window.__lyfVoiceBusy&&window.__lyfVoiceBusy(" + (on ? "true" : "false") + ")";
+        ui.post(new Runnable() {
+            @Override
+            public void run() {
+                if (web != null) {
+                    web.evaluateJavascript(js, null);
+                }
+            }
+        });
     }
 
     // ------------------------------------------------------------ 报告下载

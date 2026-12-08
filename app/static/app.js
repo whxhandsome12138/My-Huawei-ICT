@@ -371,6 +371,65 @@
     }).catch(function () { $("reports").innerHTML = '<span class="empty">读取失败</span>'; });
   }
 
+  // ------------------------------------------------------------ 语音
+
+  // 安卓壳（app/android 的 MainActivity）会注入 window.LYF：它自己开麦克风录音、
+  // 自己 POST /api/stt，再把文字回灌到 window.__lyfVoice。
+  // 浏览器里拿不到麦克风（http 不是安全上下文，navigator.mediaDevices 根本没有），
+  // 所以退化成「挑一个 WAV 文件 → 识别」。
+  var voiceBusy = false;
+
+  function voiceFill(text) {
+    var cur = $("query").value.trim();
+    $("query").value = cur ? cur + "\n" + text : text;
+  }
+
+  function voiceUI(on) {
+    voiceBusy = on;
+    var b = $("mic");
+    b.disabled = on;
+    b.textContent = on ? "识别中…" : "🎤 语音";
+  }
+
+  window.__lyfVoice = function (text, err) {
+    voiceUI(false);
+    if (err) { toast(String(err)); return; }
+    if (!text) { toast("没听清，再说一遍"); return; }
+    voiceFill(text);
+    toast("已转成文字，确认一下再发");
+  };
+
+  // 壳在「刚停止录音、正在上传识别」这一刻把按钮置灰，免得连点。
+  window.__lyfVoiceBusy = function (on) { voiceUI(!!on); };
+
+  function voice() {
+    if (voiceBusy) return;
+    if (window.LYF && window.LYF.record) {
+      toast("正在录音，说完再点一次");
+      try { window.LYF.record(); } catch (e) { toast("开不了麦克风：" + e.message); }
+      return;
+    }
+    $("voiceFile").click();
+  }
+
+  function voiceUpload(file) {
+    if (!file) return;
+    if (!/\.wav$/i.test(file.name) && !/audio\/(wav|x-wav|wave)/i.test(file.type)) {
+      toast("只认 WAV。安卓 App 里点麦克风最省事；电脑上先用录音软件另存为 WAV");
+      return;
+    }
+    voiceUI(true);
+    api("/api/stt", { method: "POST", headers: { "Content-Type": "audio/wav" }, body: file })
+      .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, status: r.status, d: d }; }); })
+      .then(function (res) {
+        if (!res.ok) { throw new Error(res.d.message || ("HTTP " + res.status)); }
+        voiceFill(res.d.text);
+        toast("音频 " + res.d.seconds + " 秒，识别 " + res.d.ms + " ms");
+      })
+      .catch(function (e) { toast("没转成：" + e.message); })
+      .finally(function () { voiceUI(false); });
+  }
+
   // ------------------------------------------------------------ 启动
 
   document.querySelectorAll("nav button").forEach(function (b) {
@@ -388,6 +447,12 @@
   $("check").addEventListener("click", checkMedia);
   $("loadHist").addEventListener("click", loadHistory);
   $("reloadReports").addEventListener("click", loadReports);
+  $("mic").addEventListener("click", voice);
+  $("voiceFile").addEventListener("change", function () {
+    var f = this.files && this.files[0];
+    this.value = "";
+    voiceUpload(f);
+  });
 
   $("login").addEventListener("click", doLogin);
   $("code").addEventListener("keydown", function (e) { if (e.key === "Enter") doLogin(); });

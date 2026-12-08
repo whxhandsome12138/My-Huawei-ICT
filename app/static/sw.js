@@ -1,5 +1,5 @@
 /* 只缓存壳，不缓存任何 /api/* 响应（报告、账本、回答都不能落到磁盘缓存里）。 */
-const CACHE = "lyf-shell-v2";
+const CACHE = "lyf-shell-v3";
 const SHELL = ["/", "/app.js", "/styles.css", "/manifest.webmanifest", "/icons/icon-192.png"];
 
 self.addEventListener("install", (e) => {

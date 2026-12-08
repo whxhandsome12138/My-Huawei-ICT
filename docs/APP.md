@@ -31,6 +31,7 @@ kimore_eval MCP 9700 / capture_quality MCP 9702
 | GET | `/api/me` | 当前身份 | `{name, role, admin, subjects}`；未登录 401 |
 | POST | `/api/chat` | 对话（SSE） | 入参 `{query, subject_id}`；出参流 `meta` / `tool` / `delta` / `reports` / `done` / `error` |
 | POST | `/api/upload?name=` | 上传素材 | 原始字节直传；30 MB 上限；后缀白名单；落 `media_share/uploads/` |
+| POST | `/api/stt` | 语音转文字 | `audio/wav`（16 bit PCM，≤12 MB、≤90 s）；回 `{text, seconds, ms, language, emotion}`；见 §2.5 |
 | GET | `/api/reports?limit=` | 报告列表 | 只列这个账号能看的；`pdf` / `markdown`，带大小、时间与 `subject_id` |
 | GET | `/api/report?name=` | 下载报告 | 只允许 `reports/` 下的 `pdf`/`md`；越界 404，非本账号名下 403 |
 | GET | `/api/history?subject_id=&weeks=` | 随访时间线 | 复用 `mcp_server/history.py`；无权限的编号 403 |
@@ -127,11 +128,25 @@ python repo\tools\make_icon.py      # 换图标时跑一遍，顺带刷新网页
 - 壳里的分派逻辑：`shouldOverrideUrlLoading` 里 `/api/report` 拦成下载、`base` 之外的链接交给系统浏览器、`blob:`/`data:` 交回 WebView。`target="_blank"` 在 `setSupportMultipleWindows(false)` 下走的是同一个回调，不会漏。
 - 环境：Android SDK 在 `C:\Android\sdk`（`build-tools;35.0.0`、`platforms;android-34`、`platform-tools`），JDK 用 `C:\Program Files\Java\jdk-22`。`sdkmanager --licenses` 在管道里喂 `y` 不生效，license 文件是手写进 `C:\Android\sdk\licenses\` 的。
 
+### 2.5 语音输入（2026-12-08 补）
+
+手机上最想要的是「说一句」。但纯 HTTP 页面拿不到 `navigator.mediaDevices`，浏览器里录不了音。所以录音放在前端/壳，转写放在服务端，**不走实时 WS**：
+
+- 端点 `POST /api/stt`：`Content-Type: audio/wav`，体就是 WAV 字节（≤12 MB、≤90 s），必须登录。回 `{text, seconds, ms, language, emotion, request_id}`。
+- `app/stt.py`：先用 `wave` + `array` 归一成 16 kHz / 单声道 / 16 bit（统一了省心），再**同步** POST 到 `https://dashscope.aliyuncs.com/api/v1/services/aigc/multimodal-generation/generation`（`data:audio/wav;base64,…` + `asr_options.language=zh`），模型 `qwen3-asr-flash`。5 MB / 11.6 s 的语音约 **1–2 s** 出文本。
+- 为什么不用 Nexent 自带的 `/api/voice/stt/ws`：它要浏览器把 DashScope key 放进首帧（key 就漏到前端了），而且 guest 到 dashscope 的 wss 出站不通，得靠 `ws_relay.py` 在 host 转发。同步 HTTP 一个请求解决，也不占长连接。
+- Key：`LYF_STT_KEY` → `DASHSCOPE_API_KEY` → `app/data/stt_key.txt`（**不入库**，`.gitignore` 已忽略 `app/data/`）→ `%TEMP%\stt_key.txt`。没 key 时 `/api/stt` 回 503，`/api/health` 的 `stt_key_present` 为 `false`。
+- 限流：`LYF_STT_PER_MIN`（默认 8——这个要按秒问上游要钱，比对话更紧），超了 429 + `Retry-After`。
+- 错误码都说人话：415 不是 WAV / 不是 16 bit、400 空、422 没听清、413 超 90 秒、503 没配 key、502 上游报错、504 连不上。
+- 前端两条路：**装了 APK 壳** → 按钮走原生 `AudioRecord`（16 kHz PCM，点一下开始、再点结束，最长 60 s），壳自己拼 44 字节 WAV 头再 POST，回来的文本塞进输入框；**手机浏览器** → 按钮退化成「选一个 WAV 文件」。想在浏览器里直接录，得先有 §6 的 HTTPS。
+- 拒绝路径同样先 `_drain()` 再回（401/415/413），否则手机端只看到「网络错误」——和 §2.3 是同一个坑。
+- 自检：`python repo\tools\stt_smoke.py 某段.wav --server http://127.0.0.1:9740 --code <邀请码>`（8 条断言：找到 key、直连出文本、服务端 200、错 Content-Type / 假 WAV 415、无 Cookie 401）。
+
 ## 3. 四个屏
 
 | 屏 | 做什么 | 依赖接口 |
 | --- | --- | --- |
-| 对话 | 输入一句话 → 流式看回答 + 工具轨迹；可填受试者编号把这次评估记进账本 | `POST /api/chat` |
+| 对话 | 输入一句话（可点「🎤 语音」说一句）→ 流式看回答 + 工具轨迹；可填受试者编号把这次评估记进账本 | `POST /api/chat`、`POST /api/stt` |
 | 素材 | 选本地视频上传 → 「让智能体质检」 | `POST /api/upload` → `POST /api/chat`（把落盘路径原样写进提问） |
 | 随访 | 按受试者编号查时间线；看谁到期 | `GET /api/history`、`GET /api/due` |
 | 报告 | 列本机报告，点开下载 | `GET /api/reports`、`GET /api/report` |
@@ -156,6 +171,7 @@ E:\study\3u\ICT\启动Nexent.bat
 - 账号与会话：`LYF_ACCOUNTS` 指向账号文件（默认 `app/data/accounts.json`）；`LYF_APP_SECRET` 固定会话密钥（默认自动生成并存 `app/data/app_secret.txt`）；`LYF_APP_DATA` 换个数据目录。
 - 限流与配额：`LYF_CHAT_PER_MIN`（4）、`LYF_CHAT_CONCURRENT`（1）、`LYF_UPLOAD_PER_MIN`（6）、`LYF_UPLOAD_PER_HOUR`（40）、`LYF_UPLOAD_DAILY_MB`（500）、`LYF_MIN_FREE_GB`（3）；设 0 表示该条不限制。
 - 安卓包：`python repo\tools\build_apk.py` 出 `app/dist/lyf.apk`（随 `mirror_to_deploy.py` 一起进部署目录，`/apk/lyf.apk` 就发它）。App 里的默认后端地址是 `MainActivity.DEFAULT_BASE`，换机器改这一行再重打。
+- 语音：`LYF_STT_KEY`（未设时读 `app/data/stt_key.txt` 或 `%TEMP%\stt_key.txt`）；`LYF_STT_PER_MIN`（8）。
 
 ## 5. 验收记录（2026-12-07，本机）
 
@@ -177,16 +193,22 @@ E:\study\3u\ICT\启动Nexent.bat
 | 上传第 7 次（2026-12-08 实机） | 429，`Retry-After: 60`，文案「上传太频繁（每分钟最多 6 个）」 |
 | 限流与配额 | `limits_smoke.py` 11/11：429×3、507、并发闸门、释放后可再问 |
 | APK 构建（2026-12-08） | `build_apk.py` 成功：28.5 KB，`minSdk 24` / `targetSdk 34`，v2 + v3 签名，label「聊愈有方」 |
+| APK 重打（含录音，2026-12-08） | 32.5 KB，权限含 `RECORD_AUDIO` |
+| `/api/stt`（2026-12-08，部署副本） | 真 11.6 s WAV（509,870 B）→ 200，2.1 s，文本准确（`emotion: neutral`）；`application/json` → 415；假 WAV → 415；未登录 → 401 带提示；连点到第 9 次 → 429「语音识别太频繁（每分钟最多 8 次）」 |
+| 语音按钮渲染 | 手机宽 390 截图：按钮行「开始评估 / 🎤 语音 / 中断」，风格一致（`media_share\app_shots\app_语音按钮.png`） |
+| `stt_smoke.py` | 8/8：直连 1.1 s 出文本；部署副本 200（1.2 s / 1105 ms / 43 字）；错 Content-Type 415；假 WAV 415；无 Cookie 401 |
 | `/download`、`/apk/lyf.apk` | 200；下载到手 29,139 B，sha256 与 `app/dist/lyf.apk` 一致；下载页按 `Host` 拼出 `http://100.81.23.253:9740/apk/lyf.apk` |
 | 真机安装与首启 | **未验**（宿主机没有连着手机，也没装模拟器）：壳在真机上的首次启动、文件选择、PDF 打开都要人工过一遍 |
 
-## 6. 上线前还剩的一件事
+## 6. 上线前还剩
 
-1. **语音替代方案。** 浏览器自带的语音输入依赖安全上下文；在纯 HTTP 下要换成「先录音上传 → 服务端调 STT（9710 ws 中转 → `qwen-audio-3.1-realtime-plus`）」。安卓壳可以给 `RECORD_AUDIO` 与 `getUserMedia`，没证书也能录，所以这条比走浏览器更顺。
+语音这件事 2026-12-08 补上了（见 §2.5）：现在是「说一句 → 转成文字 → 走原来的对话」，不再是缺口。
 
-（「真域名 + 受信任证书」只在**手机走浏览器**时才必须——PWA 的 service worker、麦克风都要求安全上下文。现在装 APK 壳，明文 HTTP 直连内网 IP 就够用；哪天要跨网/给别人用，再按下面的老办法补：域名 + DNS-01 证书（lego + Caddy `reverse_proxy 127.0.0.1:9740`），或 Cloudflare Tunnel / Tailscale Funnel 做出站隧道。）
+真正还差的是**人工过一遍真机**：装 APK、首次授权麦克风、说一句看文本有没有落进输入框、选素材、打开报告（对应 §5 最后一行）。宿主机没有连着手机也没有模拟器，这一步只能用手做。
 
-（报告鉴权 2026-12-08 补上，见 §2.2，`auth_smoke.py` 19 条断言；上传限流与配额同日补上，见 §2.3，`limits_smoke.py` 11 条断言；安卓壳同日补上，见 §2.4。）
+（「真域名 + 受信任证书」只在**手机走浏览器**时才必须——PWA 的 service worker、浏览器内录音都要求安全上下文。现在装 APK 壳，明文 HTTP 直连内网 IP 就够用，录音走原生 `AudioRecord` 也不受限制；哪天要跨网/给别人用，再按下面的老办法补：域名 + DNS-01 证书（lego + Caddy `reverse_proxy 127.0.0.1:9740`），或 Cloudflare Tunnel / Tailscale Funnel 做出站隧道。）
+
+（报告鉴权 2026-12-08 补上，见 §2.2，`auth_smoke.py` 19 条断言；上传限流与配额同日补上，见 §2.3，`limits_smoke.py` 11 条断言；安卓壳同日补上，见 §2.4；语音输入同日补上，见 §2.5。）
 
 ## 7. 不做什么
 
@@ -194,3 +216,4 @@ E:\study\3u\ICT\启动Nexent.bat
 - 不上应用商店、不做自动更新：APK 从 `/download` 下，改版就重下；换服务器地址靠长按菜单，不重装。
 - 不做离线评估：service worker 只缓存壳（`/`、`/app.js`、`/styles.css`），对话与报告必须联网——缓存一份旧报告比没有报告更危险。
 - 不在前端算任何指标：所有数值都来自工具返回，前端只负责显示。
+- 不做实时语音对话：整段录音整段转写，没有「边说边出字」。真要流式，得把 DashScope key 留在服务端做 WS 转发，是另一个工程。

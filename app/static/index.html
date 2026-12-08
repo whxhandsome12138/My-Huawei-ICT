@@ -54,9 +54,11 @@
       <textarea id="query" placeholder="例：Es2-467acf3acb6a8191d6ef 这次偏离在哪？参照分布多少人？"></textarea>
       <div class="row" style="margin-top:10px">
         <button class="primary" id="send">开始评估</button>
+        <button class="ghost" id="mic" title="说一句，转成文字">🎤 语音</button>
         <button class="ghost" id="stop" disabled>中断</button>
         <span class="hint" id="chat-hint">一次完整评估约 40–70 秒</span>
       </div>
+      <input id="voiceFile" type="file" accept="audio/*" hidden>
       <div class="hint">快捷问题：
         <span class="pill quick">我上次评估是两周前，帮我看看这几次有没有变化</span>
         <span class="pill quick">把这次的偏离项和参照分布讲清楚，数值带单位</span>

@@ -45,6 +45,9 @@ UPLOAD_PER_MIN = _int_env("LYF_UPLOAD_PER_MIN", 6)
 UPLOAD_PER_HOUR = _int_env("LYF_UPLOAD_PER_HOUR", 40)
 UPLOAD_DAILY_MB = _int_env("LYF_UPLOAD_DAILY_MB", 500)
 MIN_FREE_GB = _float_env("LYF_MIN_FREE_GB", 3.0)
+# 语音识别按次计费（按音频时长算），比对话便宜但也不该无限刷：一分钟 8 次
+# 够一个康复师慢慢说，连点十下会被挡住。
+STT_PER_MIN = _int_env("LYF_STT_PER_MIN", 8)
 
 _lock = threading.Lock()
 _window: dict[tuple[str, str], deque] = {}
@@ -182,6 +185,17 @@ def upload_guard(key: str, nbytes: int) -> tuple[bool, dict]:
     return True, {}
 
 
+def stt_guard(key: str) -> tuple[bool, dict]:
+    ok, retry = _allow("stt", key, STT_PER_MIN, 60)
+    if not ok:
+        return False, {
+            "code": 429,
+            "retry_after": retry,
+            "message": "语音识别太频繁（每分钟最多 %d 次）。%d 秒后再试。" % (STT_PER_MIN, retry),
+        }
+    return True, {}
+
+
 def snapshot() -> dict:
     return {
         "chat_per_min": CHAT_PER_MIN,
@@ -190,5 +204,6 @@ def snapshot() -> dict:
         "upload_per_hour": UPLOAD_PER_HOUR,
         "upload_daily_mb": UPLOAD_DAILY_MB,
         "min_free_gb": MIN_FREE_GB,
+        "stt_per_min": STT_PER_MIN,
         "disk_free_gb": disk_free_gb(),
     }

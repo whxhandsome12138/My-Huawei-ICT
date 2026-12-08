@@ -1,52 +1,132 @@
-r"""语音识别链路冒烟：本机 WAV -> Nexent 后端 /voice/stt/ws -> DashScope。
+r"""语音转写冒烟：直连 app/stt.py，再打一遍部署副本的 /api/stt。
 
-用法：python repo\tools\stt_smoke.py [音频.wav]
-要求：后端 STT 模型已配置（Qwen3-ASR realtime），且本机 9710 转发在跑。
-注意：每帧 8192 字节（前端 ScriptProcessor 4096 样本，16 kHz/16 bit），
-      用小帧（640 B）只会转写出前几个字。
+用法：
+    python repo\tools\stt_smoke.py                        # 只测直连（默认音频 media_share\voice_note.wav）
+    python repo\tools\stt_smoke.py 某段.wav
+    python repo\tools\stt_smoke.py --server http://127.0.0.1:9740 --code LYF-XXXX-XXXX
+
+直连部分要 DashScope key（见 app/stt.py:key()）；打服务那段还要一个能登录的邀请码。
+断言：直连出非空文本；服务端真 WAV 200、错 Content-Type 415、假 WAV 415、无 Cookie 401。
 """
+import json
 import os
-import asyncio, json, sys, wave, time
-import numpy as np
-import websockets
-KEY = os.environ.get("DASHSCOPE_API_KEY", "")
-WAV = sys.argv[1] if len(sys.argv) > 1 else r"F:\deepseek-harness\华为ICT\_asr_short.wav"
-URL = "ws://127.0.0.1:3300/api/voice/stt/ws"
+import sys
+import time
+import urllib.error
+import urllib.request
 
-def load(path):
-    with wave.open(path, "rb") as w:
-        ch, sw, fr, n = w.getnchannels(), w.getsampwidth(), w.getframerate(), w.getnframes()
-        a = np.frombuffer(w.readframes(n), dtype="<i2").astype(np.float32)
-    if ch > 1:
-        a = a.reshape(-1, ch).mean(axis=1)
-    if fr != 16000:
-        idx = np.linspace(0, len(a) - 1, int(len(a) * 16000 / fr))
-        a = np.interp(idx, np.arange(len(a)), a)
-    return a.astype("<i2").tobytes()
+HERE = os.path.dirname(os.path.abspath(__file__))
+APP = os.path.join(os.path.dirname(HERE), "app")
+sys.path.insert(0, APP)
 
-async def main():
-    pcm = load(WAV)
-    print("dur:", round(len(pcm) / 32000, 2))
-    cfg = {"language": "zh", "api_key": KEY, "model": "qwen3-asr-flash-realtime",
-           "base_url": "ws://192.168.138.1:9710/api-ws/v1/realtime"}
-    t0 = time.time()
-    async with websockets.connect(URL, open_timeout=10, ping_interval=None) as ws:
-        await ws.send(json.dumps(cfg))
-        print("ready:", (await asyncio.wait_for(ws.recv(), 8))[:40])
-        for i in range(0, len(pcm), 8192):
-            await ws.send(pcm[i:i + 8192])
-            await asyncio.sleep(0.256)
-        for _ in range(60):
-            await ws.send(b"\x00" * 8192)
-            await asyncio.sleep(0.256)
-        end = time.time() + 10
-        while time.time() < end:
-            try:
-                msg = await asyncio.wait_for(ws.recv(), 2)
-            except asyncio.TimeoutError:
-                break
-            ev = json.loads(msg)
-            mark = "FINAL" if ev.get("is_final") else ""
-            print(f"  +{time.time()-t0:5.1f}s {mark:5} {ev.get('text') or str(msg)[:90]}")
-asyncio.run(main())
+DEFAULT_WAV = os.path.join(
+    os.path.dirname(os.path.dirname(HERE)), "media_share", "voice_note.wav"
+)
 
+fails = []
+
+
+def check(name, ok, detail=""):
+    print(f"  [{'ok' if ok else 'FAIL'}] {name}{(' — ' + str(detail)) if detail else ''}")
+    if not ok:
+        fails.append(name)
+
+
+def parse_args(argv):
+    wav, server, code = DEFAULT_WAV, "", ""
+    i = 0
+    while i < len(argv):
+        a = argv[i]
+        if a == "--server":
+            i += 1
+            server = argv[i].rstrip("/")
+        elif a == "--code":
+            i += 1
+            code = argv[i]
+        else:
+            wav = a
+        i += 1
+    return wav, server, code
+
+
+def post(url, body, headers, timeout=180):
+    req = urllib.request.Request(url, data=body, method="POST")
+    for k, v in headers.items():
+        req.add_header(k, v)
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            return r.status, r.headers, r.read()
+    except urllib.error.HTTPError as e:
+        return e.code, e.headers, e.read()
+
+
+def main():
+    wav, server, code = parse_args(sys.argv[1:])
+    if not os.path.exists(wav):
+        print(f"音频不存在：{wav}")
+        return 2
+    raw = open(wav, "rb").read()
+    print(f"音频 {wav}  {len(raw):,} B")
+
+    import stt
+
+    print("1) 直连 stt.transcribe()")
+    if not stt.key():
+        check("找到 DashScope key", False, "没有 LYF_STT_KEY / app/data/stt_key.txt / %TEMP%\\stt_key.txt")
+    else:
+        check("找到 DashScope key", True, stt.key()[:10] + "…")
+        t0 = time.time()
+        try:
+            res = stt.transcribe(raw)
+            check("转写返回文本", bool(res["text"]), f"{time.time() - t0:.1f} s，{res['seconds']} s 音频")
+            print("     文本：" + res["text"])
+            check("带 language / emotion", bool(res.get("language")), f"{res.get('language')} / {res.get('emotion')}")
+        except stt.SttError as e:
+            check("转写返回文本", False, f"{e.code} {e.message}")
+
+    if not server:
+        print("2) 跳过 /api/stt（没给 --server）")
+    elif not code:
+        print("2) 跳过 /api/stt（没给 --code）")
+    else:
+        print(f"2) 部署副本 {server}/api/stt")
+        st, hdrs, body = post(server + "/api/login", json.dumps({"code": code}).encode(),
+                              {"Content-Type": "application/json"})
+        check("邀请码登录", st == 200, st)
+        if st != 200:
+            return 1
+        cookie = (hdrs.get("Set-Cookie") or "").split(";")[0]
+        check("拿到会话 Cookie", cookie.startswith("app_session="), cookie[:24] + "…")
+
+        t0 = time.time()
+        st, _, body = post(server + "/api/stt", raw,
+                           {"Content-Type": "audio/wav", "Cookie": cookie})
+        ok = st == 200
+        detail = f"{time.time() - t0:.1f} s"
+        if ok:
+            j = json.loads(body)
+            detail += f"，{j.get('ms')} ms，{len(j.get('text') or '')} 字"
+            print("     文本：" + (j.get("text") or ""))
+        else:
+            detail += f"，{body[:120]!r}"
+        check("真 WAV → 200", ok, detail)
+        if ok:
+            check("文本非空", bool(j.get("text")), len(j.get("text") or ""))
+
+        st, _, body = post(server + "/api/stt", b"{}",
+                           {"Content-Type": "application/json", "Cookie": cookie})
+        check("错 Content-Type → 415", st == 415, f"{st} {body[:80]!r}")
+
+        st, _, body = post(server + "/api/stt", b"not a wave file at all",
+                           {"Content-Type": "audio/wav", "Cookie": cookie})
+        check("假 WAV → 415", st == 415, f"{st} {body[:80]!r}")
+
+        st, _, body = post(server + "/api/stt", raw, {"Content-Type": "audio/wav"})
+        check("无 Cookie → 401", st == 401, f"{st} {body[:80]!r}")
+
+    print(f"\n{'全部通过' if not fails else '失败：' + ', '.join(fails)}")
+    return 0 if not fails else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

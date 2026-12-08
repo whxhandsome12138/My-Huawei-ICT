@@ -34,6 +34,7 @@ from urllib.parse import urlparse, parse_qs, unquote
 
 import auth  # 邀请码登录与按编号授权，见 app/auth.py
 import limits  # 按账号限流、上传配额、磁盘水位，见 app/limits.py
+import stt  # 语音转文字（Qwen3-ASR-Flash），见 app/stt.py
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parent
@@ -47,6 +48,7 @@ AGENT = os.environ.get("LYF_AGENT_NAME", "yaoheng_assess")
 KEY_FILE = Path(os.environ.get("TEMP") or "/tmp") / "nexent_api_key.txt"
 
 MAX_UPLOAD = 30 * 1024 * 1024
+MAX_AUDIO = 12 * 1024 * 1024  # 90 秒 16 kHz 单声道约 2.9 MB，留足余量
 ALLOWED_EXT = {".mp4", ".mov", ".m4v", ".jpg", ".jpeg", ".png", ".webp"}
 NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,119}$")
 SUBJECT_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{1,31}$")
@@ -393,6 +395,8 @@ ol{padding-left:20px;margin:8px 0}
         return self._sess_cache
 
     def _login_required(self) -> None:
+        # POST 带体时也要先读掉，否则客户端写一半就被关，只报「网络错误」。
+        self._drain(MAX_UPLOAD)
         self._json(401, {"message": "未登录或会话已过期，请用邀请码登录", "login": "/api/login"})
 
     def _set_cookie(self, value: str, max_age: int) -> None:
@@ -520,6 +524,7 @@ ol{padding-left:20px;margin:8px 0}
                 "upload_dir": str(UPLOAD_DIR),
                 "accounts": len(auth.load_accounts()),
                 "auth_required": True,
+                "stt_key_present": bool(stt.key()),
                 "limits": limits.snapshot(),
             },
         )
@@ -600,15 +605,48 @@ ol{padding-left:20px;margin:8px 0}
             return self._chat(sess)
         if u.path == "/api/upload":
             return self._upload(parse_qs(u.query), sess)
+        if u.path == "/api/stt":
+            return self._stt(sess)
+        self._drain(MAX_UPLOAD)
         self._json(404, {"message": "没有这个接口：%s" % u.path})
+
+    def _stt(self, sess: dict):
+        """整段语音 → 文字。前端（安卓壳）传 16 bit PCM WAV 原始字节。"""
+        ok, info = limits.stt_guard(sess["name"])
+        if not ok:
+            return self._blocked(info)  # 体还没读，_blocked 会按 Content-Length 读掉再回
+        ctype = (self.headers.get("Content-Type") or "").split(";")[0].strip().lower()
+        if ctype not in ("audio/wav", "audio/x-wav", "audio/wave", "application/octet-stream"):
+            self._drain(MAX_AUDIO)
+            return self._json(415, {"message": "只收 audio/wav（16 bit PCM）。当前 Content-Type 是 %s。" % (ctype or "空")})
+        size = int(self.headers.get("Content-Length") or 0)
+        if size <= 0:
+            return self._json(411, {"message": "缺少 Content-Length，直接传 WAV 原始字节。"})
+        if size > MAX_AUDIO:
+            self._drain(MAX_AUDIO)
+            return self._json(413, {"message": "一段最多 %d MB（约 90 秒）。" % (MAX_AUDIO // 1024 // 1024)})
+        try:
+            raw = self._body(MAX_AUDIO)
+        except ValueError as exc:
+            return self._json(413, {"message": str(exc)})
+        try:
+            result = stt.transcribe(raw)
+        except stt.SttError as exc:
+            # 415 格式不对 / 422 没听清 / 429 太频繁 / 502 上游错 / 503 没配置 Key
+            return self._json(exc.code, {"message": exc.message})
+        except Exception as exc:  # noqa: BLE001 - 兜底，别让一段音频把服务打挂
+            return self._json(500, {"message": "%s: %s" % (type(exc).__name__, exc)})
+        self._json(200, result)
 
     def _upload(self, qs, sess: dict):
         name = (qs.get("name") or [""])[0]
         if not name:
+            self._drain(MAX_UPLOAD)
             return self._json(400, {"message": "缺少文件名（?name=xxx.mp4）"})
         safe = re.sub(r"[^A-Za-z0-9._-]", "_", name)
         ext = Path(safe).suffix.lower()
         if ext not in ALLOWED_EXT:
+            self._drain(MAX_UPLOAD)
             return self._json(400, {"message": "只支持 %s" % "、".join(sorted(ALLOWED_EXT))})
         size = int(self.headers.get("Content-Length") or 0)
         if size <= 0:

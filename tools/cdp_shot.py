@@ -133,6 +133,15 @@ async def shoot(args) -> None:
             await c.send("Page.navigate", {"url": args.url})
             await asyncio.sleep(args.wait)
 
+            # 任意 JS：用来在我们的 App 里填邀请码登录，比注入 Cookie 稳
+            for snippet in ([args.js] if args.js else []):
+                res = await c.send(
+                    "Runtime.evaluate",
+                    {"expression": snippet, "returnByValue": True, "awaitPromise": True},
+                )
+                print("js:", res.get("result", {}).get("value"))
+                await asyncio.sleep(args.click_wait)
+
             if args.click:
                 js = (
                     "(() => {const els=[...document.querySelectorAll('*')];"
@@ -198,6 +207,7 @@ def main() -> None:
     ap.add_argument("--wait", type=float, default=6.0)
     ap.add_argument("--click", default="")
     ap.add_argument("--click-wait", type=float, default=3.0)
+    ap.add_argument("--js", default="", help="页面加载后执行的 JS（例如填表单登录）")
     ap.add_argument("--scroll", type=int, default=0)
     ap.add_argument("--full", action="store_true")
     args = ap.parse_args()
