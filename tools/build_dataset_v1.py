@@ -78,8 +78,18 @@ def family_of(feature_id: str | None) -> str:
     return "unknown"
 
 
+def _lf_bytes(path: Path) -> bytes:
+    """读原始字节并把 CRLF 归一成 LF。
+
+    MANIFEST 里的 sources 指纹必须跨平台稳定：Windows（core.autocrlf=true）工作区是 CRLF，
+    Linux 检出是 LF，直接对原始字节取 sha256 会让 CI 上 --check 恒判 STALE。
+    """
+    data = path.read_bytes()
+    return data.replace(b"\r\n", b"\n")
+
+
 def sha256(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
+    return hashlib.sha256(_lf_bytes(path)).hexdigest()
 
 
 def read_jsonl(path: Path) -> list[dict]:
@@ -283,7 +293,7 @@ def build() -> dict[str, str]:
     sources = []
     for path in (GT, EVAL, INDEX, CORR, EVO):
         if path.exists():
-            sources.append({"file": path.relative_to(REPO).as_posix(), "bytes": path.stat().st_size, "sha256": sha256(path)})
+            sources.append({"file": path.relative_to(REPO).as_posix(), "bytes": len(_lf_bytes(path)), "sha256": sha256(path)})
     manifest = {
         "dataset": "liaoyuyoufang-feedback-v1",
         "license": "MIT (derived records); upstream KIMORE terms for the raw data",
