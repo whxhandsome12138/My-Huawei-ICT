@@ -274,8 +274,40 @@ def datasheet(records: list[dict], feedback: list[dict], corrections: list[dict]
 """
 
 
+def diagnose(records: list[dict]) -> None:
+    """打印生成条件的指纹；CI 与本地不一致时先看这几行。"""
+    sel = _selection_module()
+    quota = {}
+    if sel is not None:
+        try:
+            quota = sel.family_quota()
+        except Exception as exc:  # noqa: BLE001
+            quota = {"error": str(exc)}
+    applied = None
+    try:
+        sys.path.insert(0, str(REPO / "mcp_server"))
+        import ontology_thresholds as ot  # type: ignore
+
+        table = ot.load()
+        applied = getattr(table, "applied", None)
+        criteria = getattr(table, "criteria_version", None)
+        n_features = len(getattr(table, "features", {}) or {})
+    except Exception as exc:  # noqa: BLE001
+        criteria = f"unavailable: {exc}"
+        n_features = None
+    tally: dict[str, int] = {}
+    for rec in records:
+        for dev in rec.get("deviations", []):
+            fam = dev.get("family") or "?"
+            tally[fam] = tally.get(fam, 0) + 1
+    print(f"[dataset] diag python={sys.version.split()[0]} selection={'ok' if sel else 'fallback'} "
+          f"quota={quota} thresholds_applied={applied} criteria={criteria} features={n_features} "
+          f"tally={dict(sorted(tally.items()))}")
+
+
 def build() -> dict[str, str]:
     records = load_records()
+    diagnose(records)
     feedback: list[dict] = []
     for cand in FEEDBACK_CANDIDATES:
         if cand.exists():
