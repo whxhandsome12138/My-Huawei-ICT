@@ -38,11 +38,26 @@ SSE 事件约定（前端只依赖这五种）：
 
 | event | data | 用途 |
 | --- | --- | --- |
-| `meta` | `{agent, at}` | 开流，前端清屏并显示「正在调用」 |
-| `tool` | `{name, status, ms}` | 画工具调用轨迹 |
+| `meta` | `{conversation_id, agent}` | 开流；`conversation_id` 来自 Nexent 的 `conversation_created`（见 §2.1），存下来做审计 |
+| `tool` | `{name, n}` | 画工具调用轨迹；`n` 是第几次调用 |
 | `delta` | 明文片段 | 追加正文 |
-| `done` | `{elapsed_s, chars, tools[]}` | 收流，`tools` 用于核对「有没有真调工具」 |
+| `done` | `{elapsed_s, chars, tools[], conversation_id}` | 收流，`tools` 用于核对「有没有真调工具」 |
 | `error` | `{message}` | 失败原因，前端原样显示，不吞 |
+
+### 2.1 北向 SSE 的真实形状（踩过的坑）
+
+Nexent 的 `/nb/v1/chat/run` **不发 `event:` 帧头**，事件类型在 JSON 的 `type` 字段里；而且
+`conversation_created` 的 id 是嵌在 `content` 里的：
+
+```json
+{"type":"conversation_created","content":{"conversation_id":486}}
+{"type":"final_answer","content":"……","answer_phase":"delta"}
+{"type":"final_answer","content":"","answer_phase":"complete"}
+```
+
+所以后端取 id 要读 `payload["content"]["conversation_id"]`（`server.py` 之前只读顶层，
+`meta.conversation_id` 恒为 `null`，账本里的审计字段一直是空的——2026-12-08 修）。最后一帧
+`answer_phase=complete` 的 `content` 是空串，拼正文时丢掉，不然会多出空分片。
 
 ## 3. 四个屏
 
@@ -66,8 +81,8 @@ E:\study\3u\ICT\启动Nexent.bat
 ```
 
 - 端口：`9740`（可用 `--port` 或环境变量 `LYF_APP_PORT` 覆盖）。
-- 北向：`LYF_NEXENT_BASE`（默认 `http://127.0.0.1:3300`）、`LYF_AGENT_ID`（默认 `yaoheng_assess`）。
-- Key：`LYF_NEXENT_API_KEY`，未设时依次读 `%TEMP%\nexent_api_key.txt`、`repo\secrets\nexent_api_key.txt`。
+- 北向：`NEXENT_BASE`（默认 `http://127.0.0.1:3300`）、`LYF_AGENT_NAME`（默认 `yaoheng_assess`）。
+- Key：`NEXENT_API_KEY`，未设时读 `%TEMP%\nexent_api_key.txt`。
 - 账本：`LYF_HISTORY_DB` 可指向另一份 `history.db`，默认 `mcp_server/data/history.db`。
 - 对话留痕：每次 `/api/chat` 往 `app/data/chat_log.jsonl` 追加一行（问题摘要、工具名、耗时、字数），**不落正文**。
 
@@ -81,6 +96,7 @@ E:\study\3u\ICT\启动Nexent.bat
 | `/api/history?subject_id=sc-probe` | 2 条记录，17 项差值，`median_interval_days 1` |
 | `/api/due` | `interval_days 14`，`counts.total 2`，`ok 2` |
 | `/api/report?name=...pdf` | 200，`application/pdf`，148,718 B |
+| `/api/chat` 再验（2026-12-08） | 200，38.9 s，239 事件，10 次工具（`assess_exercise` ×3），1,726 字，`conversation_id = 486` |
 | 越界路径 | `../mcp_server/server.py` → 404 |
 | 静态资源 | `/`、`/app.js`、`/manifest.webmanifest`、`/sw.js`、`/icons/icon-192.png` 全 200 |
 

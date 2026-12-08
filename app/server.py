@@ -198,15 +198,23 @@ def stream_chat(query: str, timeout: int):
                     continue
                 kind = ev or payload.get("type") or ""
                 if kind == "conversation_created":
-                    yield ("meta", {"conversation_id": payload.get("conversation_id")})
+                    # Nexent 的实际形状：{"type":"conversation_created","content":{"conversation_id":485}}
+                    content = payload.get("content")
+                    cid = content.get("conversation_id") if isinstance(content, dict) else None
+                    if cid is None:
+                        cid = payload.get("conversation_id")
+                    if cid is not None:
+                        yield ("meta", {"conversation_id": str(cid)})
                 elif kind == "tool":
                     name = payload.get("tool_name") or (payload.get("tool") or {}).get("name")
                     if name:
                         yield ("tool", {"name": name})
                 elif kind == "final_answer":
-                    text = payload.get("content") or payload.get("answer") or payload.get("text") or ""
-                    if isinstance(text, str) and text:
-                        yield ("delta", {"text": text})
+                    piece = payload.get("content")
+                    if not isinstance(piece, str):
+                        piece = payload.get("answer") if isinstance(payload.get("answer"), str) else ""
+                    if piece:
+                        yield ("delta", {"text": piece})
     finally:
         conn.close()
         yield ("done", {"elapsed_s": round(time.time() - started, 1)})
