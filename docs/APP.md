@@ -37,7 +37,8 @@ kimore_eval MCP 9700 / capture_quality MCP 9702
 | GET | `/api/history?subject_id=&weeks=` | 随访时间线 | 复用 `mcp_server/history.py`；无权限的编号 403 |
 | GET | `/api/due` | 到期清单 | 复用 `followup_scheduler.build`；按账号可见编号过滤 |
 | GET | `/` `/app.js` `/styles.css` `/manifest.webmanifest` `/sw.js` `/icons/*` | 静态资源 | 含 PWA 安装所需 manifest 与 service worker |
-| GET | `/download` | 安卓下载页 | 不用登录；按 `Host` 头拼出手机能点的绝对地址 |
+| GET | `/download` | 安卓下载页 | 不用登录；按 `Host` 头拼出手机能点的绝对地址，并内嵌下载二维码 |
+| GET | `/download/qr.png` | 下载二维码 | PNG，内容是 `http://<Host>/apk/lyf.apk`；按 Host 内存缓存，依赖 `segno`（没装就退化成不显示） |
 | GET | `/apk/lyf.apk` | 安卓安装包 | `application/vnd.android.package-archive`，发的是 `app/dist/lyf.apk` |
 
 **默认拒绝**：除静态资源与 `/api/health` 外，所有接口都先要会话；没会话一律 401，前端统一回登录卡。
@@ -114,6 +115,8 @@ Nexent 的 `/nb/v1/chat/run` **不发 `event:` 帧头**，事件类型在 JSON �
 - **记住地址**：默认 `http://100.81.23.253:9740`；连不上就显示错误屏让人改地址，或者长按页面空白处 →「换服务器地址」，写进 `SharedPreferences`。
 
 装法：手机浏览器打开 `http://<内网IP>:9740/download` →「下载 APK」→ 允许安装未知来源。**不需要域名，也不需要证书**（`usesCleartextTraffic="true"` 明文直连），代价是只能在同一个局域网里用；要跨网用，还是得走 §6 那条隧道/域名。
+
+不想在手机上敲 IP：在**电脑**浏览器打开同一个 `/download`，页面上有一张二维码（`/download/qr.png`，由 `segno` 现场画），手机扫一下就进下载。二维码里带的是「当前访问用的 Host」，所以用 `192.168.x.x` 打开就编出内网地址，用 `100.81.x.x` 打开就编出那个地址——手机上要能连通哪个就用哪个打开。
 
 构建（不装 Gradle，直接用 SDK 自带的工具链）：
 
@@ -198,6 +201,7 @@ E:\study\3u\ICT\启动Nexent.bat
 | 语音按钮渲染 | 手机宽 390 截图：按钮行「开始评估 / 🎤 语音 / 中断」，风格一致（`media_share\app_shots\app_语音按钮.png`） |
 | `stt_smoke.py` | 8/8：直连 1.1 s 出文本；部署副本 200（1.2 s / 1105 ms / 43 字）；错 Content-Type 415；假 WAV 415；无 Cookie 401 |
 | `/download`、`/apk/lyf.apk` | 200；下载到手 29,139 B，sha256 与 `app/dist/lyf.apk` 一致；下载页按 `Host` 拼出 `http://100.81.23.253:9740/apk/lyf.apk` |
+| `/download/qr.png`（2026-12-08） | 200 `image/png`，264×264；下载页内嵌并显示「扫这张码直接装」；`/download` 1,702 B |
 | 真机安装与首启 | **未验**（宿主机没有连着手机，也没装模拟器）：壳在真机上的首次启动、文件选择、PDF 打开都要人工过一遍 |
 
 ## 6. 上线前还剩

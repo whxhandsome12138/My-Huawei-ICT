@@ -20,6 +20,7 @@
 from __future__ import annotations
 
 import argparse
+import io
 import json
 import os
 import re
@@ -35,6 +36,13 @@ from urllib.parse import urlparse, parse_qs, unquote
 import auth  # 邀请码登录与按编号授权，见 app/auth.py
 import limits  # 按账号限流、上传配额、磁盘水位，见 app/limits.py
 import stt  # 语音转文字（Qwen3-ASR-Flash），见 app/stt.py
+
+try:  # 二维码只有在下载页用得上，缺了不影响其它功能
+    import segno
+except Exception:  # pragma: no cover
+    segno = None
+
+_QR_CACHE: dict[str, bytes] = {}
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parent
@@ -331,6 +339,24 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(raw)
 
+    def _qr(self) -> None:
+        """手机的下载二维码：把当前 Host 拼出的下载地址画成 PNG（手机扫一下就能装）。"""
+        if segno is None:
+            return self._json(503, {"message": "没装 segno：python -m pip install segno"})
+        host = (self.headers.get("Host") or "127.0.0.1:9740").strip()
+        url = "http://%s/apk/lyf.apk" % host
+        raw = _QR_CACHE.get(url)
+        if raw is None:
+            buf = io.BytesIO()
+            segno.make(url, error="m").save(buf, kind="png", scale=8, border=2)
+            raw = _QR_CACHE[url] = buf.getvalue()
+        self.send_response(200)
+        self.send_header("Content-Type", "image/png")
+        self.send_header("Content-Length", str(len(raw)))
+        self.send_header("Cache-Control", "public, max-age=600")
+        self.end_headers()
+        self.wfile.write(raw)
+
     def _download(self) -> None:
         """手机扫码/输入的下载页。不走登录——装 App 本身不需要权限。"""
         host = (self.headers.get("Host") or "127.0.0.1:9740").strip()
@@ -339,6 +365,11 @@ class Handler(BaseHTTPRequestHandler):
         apk = HERE / "dist" / "lyf.apk"
         if apk.is_file():
             size = "%.0f KB" % (apk.stat().st_size / 1024.0)
+        qr = ""
+        if segno is not None:
+            qr = ('<div class="box" style="text-align:center">'
+                  '<img src="/download/qr.png" alt="下载二维码" width="220" height="220">'
+                  '<p class="note" style="margin:8px 0 0">手机连上同一个 Wi-Fi 后扫这张码，直接装</p></div>')
         html = """<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>装到手机 · 聊愈有方</title>
@@ -360,6 +391,7 @@ ol{padding-left:20px;margin:8px 0}
 <p class="sub">一个壳，里面就是我们那套界面；不用应用商店，直接装。</p>
 <a class="btn" href="/apk/lyf.apk">下载 APK%(size)s</a>
 <p class="note">下载地址：<code>%(link)s</code></p>
+%(qr)s
 <div class="box">
 <ol>
   <li>手机连上同一个 Wi-Fi（后端在这台电脑上跑着）。</li>
@@ -371,7 +403,7 @@ ol{padding-left:20px;margin:8px 0}
 <p class="note">报告在 App 里直接看：点报告名会下载 PDF 再交给系统阅读器，文件存在 App 自己的目录里，卸载即清。</p>
 <p class="note">电脑上想用网页版，直接开 <code>http://%(host)s/</code> 就行，两边是同一套接口。</p>
 </body></html>""" % {"size": ("（%s）" % size) if size else "", "link": link,
-                       "link_base": "http://" + host, "host": host}
+                       "link_base": "http://" + host, "host": host, "qr": qr}
         raw = html.encode("utf-8")
         self.send_response(200)
         self.send_header("Content-Type", "text/html; charset=utf-8")
@@ -476,6 +508,8 @@ ol{padding-left:20px;margin:8px 0}
             # 装 App 不需要登录：下载页与安装包都放在鉴权检查之前
             if path in ("/download", "/apk", "/apk/"):
                 return self._download()
+            if path in ("/download/qr.png", "/download/qr"):
+                return self._qr()
             if path in ("/apk/lyf.apk", "/apk/app.apk", "/app.apk"):
                 return self._apk()
             if path == "/api/health":
