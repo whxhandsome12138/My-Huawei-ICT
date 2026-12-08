@@ -263,14 +263,19 @@
             esc(fmt(c.after)) + "</td><td>" + esc(fmt(c.delta)) + "</td></tr>";
         }).join("");
         var warn = (d.warnings || []).map(function (w) { return '<div class="hint">· ' + esc(w) + "</div>"; }).join("");
-        box.innerHTML = warn +
+        box.innerHTML = scrollWrap(warn +
           "<table><thead><tr><th>日期</th><th>动作</th><th>偏离项</th><th>帧数</th></tr></thead><tbody>" +
           rows + "</tbody></table>" +
           (changes ? "<h2 style=\"margin-top:14px\">相邻两次的变化</h2><table><thead><tr><th>特征</th><th>前</th><th>后</th><th>差值</th></tr></thead><tbody>" +
             changes + "</tbody></table>" : '<div class="hint">只有一次记录，暂时没有可比的两点。</div>') +
-          '<div class="hint">只列数值差，不判断好转或恶化。</div>';
+          '<div class="hint">只列数值差，不判断好转或恶化。</div>');
       })
       .catch(function () { $("history").innerHTML = '<span class="empty">读取失败</span>'; });
+  }
+
+  // 4 列以上的表格在 390 px 屏上会溢出，套一层横向滚动。
+  function scrollWrap(html) {
+    return html.replace(/<table>/g, '<div class="scroll"><table>').replace(/<\/table>/g, "</table></div>");
   }
 
   function fmt(v) {
@@ -284,12 +289,15 @@
     fetch("/api/reports?limit=60").then(function (r) { return r.json(); }).then(function (d) {
       var box = $("reports");
       if (!d.items.length) { box.innerHTML = '<span class="empty">还没有报告。</span>'; return; }
-      box.innerHTML = "<table><thead><tr><th>文件</th><th>类型</th><th>大小</th><th>时间</th></tr></thead><tbody>" +
+      // 手机上不做 4 列表格：文件名太长会把类型/大小/时间挤成空列，
+      // 改成「文件名一行 + 元信息一行」的列表。
+      box.innerHTML = '<div class="file-list">' +
         d.items.map(function (it) {
-          return "<tr><td><a href=\"/api/report?name=" + encodeURIComponent(it.name) +
-            "\" target=\"_blank\" rel=\"noopener\">" + esc(it.name) + "</a></td><td>" + esc(it.kind) +
-            "</td><td>" + Math.round(it.bytes / 1024) + " KB</td><td>" + esc(it.mtime) + "</td></tr>";
-        }).join("") + "</tbody></table>";
+          return '<div class="item"><a href="/api/report?name=' + encodeURIComponent(it.name) +
+            '" target="_blank" rel="noopener">' + esc(it.name) + "</a>" +
+            '<div class="meta">' + esc(it.kind) + " · " + Math.round(it.bytes / 1024) +
+            " KB · " + esc(it.mtime) + "</div></div>";
+        }).join("") + "</div>";
     }).catch(function () { $("reports").innerHTML = '<span class="empty">读取失败</span>'; });
   }
 
