@@ -24,6 +24,7 @@ from __future__ import annotations
 import difflib
 import hashlib
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -303,6 +304,10 @@ def diagnose(records: list[dict]) -> None:
     print(f"[dataset] diag python={sys.version.split()[0]} selection={'ok' if sel else 'fallback'} "
           f"quota={quota} thresholds_applied={applied} criteria={criteria} features={n_features} "
           f"tally={dict(sorted(tally.items()))}")
+    if applied is False and os.environ.get("LYF_ALLOW_DEGRADED", "").strip() not in {"1", "true", "yes"}:
+        raise SystemExit(
+            "[dataset] 阈值表没加载（applied=False）：records 会退化成「全部可报告」，"
+            "与线上呈现不一致。请先 `pip install rdflib`；确要生成降级版本，设 LYF_ALLOW_DEGRADED=1。")
 
 
 def build() -> dict[str, str]:

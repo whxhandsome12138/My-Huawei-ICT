@@ -53,6 +53,10 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: Install deps
+        # 阈值表要读 ontology/features.ttl（rdflib）；缺了会静默退化成「全部可报告」，
+        # 数据集与能力卡就和本地对不上（2026-12-08 catalog 红就是这么来的）。
+        run: python -m pip install --quiet rdflib
       - name: Capability catalog is in sync with sources
         run: python tools/gen_capabilities.py --check
       - name: Asset quality cards regenerate
