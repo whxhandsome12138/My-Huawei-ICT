@@ -74,6 +74,8 @@
 - `agent_run/clinician_case2.pdf` / `layperson_case2.pdf`：正面素材 + 站姿照 + 语音自述，
   康复师版 2545 字、居家版 2395 字；报告里带「语音转写（原文引用）」与「训练者自述（原文引用）」。
 - `agent_run/shots/*.png`：四份报告的整页截图，可直接进说明文档 PPT。
+- `evidence_compare_crop.png`：合格 / 需重拍的对照图（左=正面全身入镜，右=背面拍手腕越过画面上沿，
+  取视频 A 第 45 帧 t=1.50 s，手腕最高点 y=−0.083，即 8.3% 出画）。
 
 ## 4 复现
 
@@ -86,6 +88,9 @@ python tools\_agent_app_test.py
 
 # 3) App 界面截图（Chrome headless + CDP，登录→提问→等完成→整页截）
 python tools\_app_chat_shot.py
+
+# 4) 合格 vs 需重拍对照图（取视频 A 第 45 帧，手腕越过画面上沿那一帧）
+python tools\_build_compare.py
 ```
 
 三个脚本都在 `F:\deepseek-harness\华为ICT\tools\`（工作区侧，不进仓库），依赖：
