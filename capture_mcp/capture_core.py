@@ -8,8 +8,12 @@
 """
 from __future__ import annotations
 
+import hashlib
 import math
 import os
+import re
+import shutil
+import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -57,6 +61,55 @@ TH = {
 _MODEL_DIR = Path(__file__).resolve().parent / "models"
 _LANDMARKER = None
 
+# Windows 上 mediiapipe 与 OpenCV 的 C++ 侧都用窄字符（ANSI）打开路径：
+# 仓库落在 `F:\...\华为ICT\` 这种含中文的目录时，模型报
+# `FileNotFoundError: Unable to open file at ...\pose_landmarker_full.task`、
+# 图片报 `ValueError: 无法读取图片`，看起来像文件不存在，其实只是路径编码。
+# 统一在这里过一道：路径含非 ASCII 字符就复制到 %TEMP% 下的纯 ASCII 目录再交底层打开。
+_ASCII_CACHE = Path(tempfile.gettempdir()) / "lyfcap-ascii"
+
+
+def _is_ascii(text: str) -> bool:
+    try:
+        text.encode("ascii")
+        return True
+    except UnicodeEncodeError:
+        return False
+
+
+def _ascii_copy(path: str | os.PathLike) -> str:
+    """返回底层能打开的路径：本来就是 ASCII 就原样返回，否则复制到 %TEMP%。"""
+    src = Path(path).resolve()
+    text = str(src)
+    if _is_ascii(text):
+        return text
+    digest = hashlib.sha1(text.encode("utf-8")).hexdigest()[:12]
+    stem = re.sub(r"[^0-9A-Za-z._-]+", "_", src.name).strip("_") or "file"
+    _ASCII_CACHE.mkdir(parents=True, exist_ok=True)
+    dst = _ASCII_CACHE / f"{digest}_{stem}"
+    # 按大小判断是否需要重拷：模型 5–9 MB，每次调用都复制会明显拖慢首次评估。
+    if not dst.exists() or dst.stat().st_size != src.stat().st_size:
+        shutil.copy2(src, dst)
+    return str(dst)
+
+
+def _read_image(path: str | os.PathLike) -> np.ndarray | None:
+    """读图：cv2.imread 优先，失败退 np.fromfile+imdecode，再失败走 ASCII 副本。"""
+    text = str(path)
+    img = cv2.imread(text)
+    if img is not None:
+        return img
+    try:
+        buf = np.fromfile(text, dtype=np.uint8)
+        if buf.size:
+            img = cv2.imdecode(buf, cv2.IMREAD_COLOR)
+    except Exception:
+        img = None
+    if img is not None:
+        return img
+    alt = _ascii_copy(path)
+    return cv2.imread(alt) if alt != text else None
+
 
 def _landmarker():
     """惰性加载 PoseLandmarker（lite 优先，full 兜底）。"""
@@ -70,7 +123,7 @@ def _landmarker():
         path = _MODEL_DIR / name
         if path.exists():
             opts = vision.PoseLandmarkerOptions(
-                base_options=BaseOptions(model_asset_path=str(path)),
+                base_options=BaseOptions(model_asset_path=_ascii_copy(path)),
                 running_mode=vision.RunningMode.IMAGE,
                 num_poses=1,
                 min_pose_detection_confidence=0.4,
@@ -104,7 +157,7 @@ def _detect(frame_bgr: np.ndarray) -> dict[str, tuple[float, float, float]] | No
 # ---------------------------------------------------------------- 基础指标
 
 def probe(path: str | os.PathLike) -> dict[str, Any]:
-    cap = cv2.VideoCapture(str(path))
+    cap = cv2.VideoCapture(_ascii_copy(path))
     if not cap.isOpened():
         raise ValueError(f"无法打开视频：{path}")
     info = {
@@ -176,7 +229,7 @@ def _stability(frames: list[np.ndarray]) -> float | None:
 
 def assess_video(path: str | os.PathLike, sample_n: int = 12) -> dict[str, Any]:
     info = probe(path)
-    cap = cv2.VideoCapture(str(path))
+    cap = cv2.VideoCapture(_ascii_copy(path))
     frames = _sample_frames(cap, sample_n)
     cap.release()
     if not frames:
@@ -271,7 +324,7 @@ def _video_vision(path: str | os.PathLike) -> list[dict]:
         import json as _json
         import urllib.request as _url
 
-        cap = cv2.VideoCapture(str(path))
+        cap = cv2.VideoCapture(_ascii_copy(path))
         frames = _sample_frames(cap, 4)
         cap.release()
         if not frames:
@@ -448,7 +501,7 @@ def _judge_video(info, brightness, sharpness, stability, coverage, ratio,
 # ---------------------------------------------------------------- 图片检测
 
 def assess_image(path: str | os.PathLike) -> dict[str, Any]:
-    img = cv2.imread(str(path))
+    img = _read_image(path)
     if img is None:
         raise ValueError(f"无法读取图片：{path}")
     h, w = img.shape[:2]

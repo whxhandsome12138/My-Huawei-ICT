@@ -166,3 +166,28 @@ $env:NO_PROXY = "127.0.0.1,localhost"
 ```
 
 不用关代理，也不影响别的程序。
+
+---
+
+## 12. 采集质检报「Unable to open file at …」/「无法读取图片」，但文件明明在那儿
+
+现象（路径里带中文时必现）：
+
+```
+FileNotFoundError: Unable to open file at F:\deepseek-harness\华为ICT\repo\capture_mcp\models\pose_landmarker_full.task
+ValueError: 无法读取图片：F:\...\微信图片_20261209190455_571_55.jpg
+```
+
+原因不是文件缺失，是 **mediapipe 与 OpenCV 的 C++ 侧用窄字符（ANSI）打开路径**，遇到中文目录或
+中文文件名就变成乱码路径。Python 侧 `Path.exists()` 返回 `True`，所以现象看着很矛盾。
+
+`capture_core.py` 已内置兜底：路径含非 ASCII 字符时，先复制到 `%TEMP%\lyfcap-ascii\` 再交给底层
+（模型按大小缓存，不会每次重拷）；读图额外走 `np.fromfile` + `cv2.imdecode`。
+
+自检（会打印模型目录是否 ASCII，并跑一遍中文目录 + 中文文件名）：
+
+```powershell
+python capture_mcp\selfcheck.py --port 9712      # 别用正被占用的端口
+```
+
+这类问题的典型触发场景：仓库克隆到 `F:\...\华为ICT\`、用户上传的素材叫「微信图片_xxx.jpg」。
