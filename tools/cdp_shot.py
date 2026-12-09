@@ -138,6 +138,7 @@ async def shoot(args) -> None:
                 res = await c.send(
                     "Runtime.evaluate",
                     {"expression": snippet, "returnByValue": True, "awaitPromise": True},
+                    timeout=args.js_timeout,
                 )
                 print("js:", res.get("result", {}).get("value"))
                 await asyncio.sleep(args.click_wait)
@@ -208,6 +209,8 @@ def main() -> None:
     ap.add_argument("--click", default="")
     ap.add_argument("--click-wait", type=float, default=3.0)
     ap.add_argument("--js", default="", help="页面加载后执行的 JS（例如填表单登录）")
+    ap.add_argument("--js-timeout", type=float, default=60.0,
+                    help="等 --js 里 await 完成的秒数；对话类 JS 要设大（如 300）")
     ap.add_argument("--scroll", type=int, default=0)
     ap.add_argument("--full", action="store_true")
     args = ap.parse_args()

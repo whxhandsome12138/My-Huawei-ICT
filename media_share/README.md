@@ -30,6 +30,15 @@ Nexent 的 `analyze_image` / `analyze_video` 只接受 URL（`http(s)://` 或 `s
 `pose_good.mp4` 与 `pose_stand.jpg` 由 Pexels 免费素材裁切合成，**只用于功能演示**；
 正式演示请换成真人实拍（同一个人、正面、全身入镜、12 秒左右）。
 
+## 真机实测素材（2026-12-09）
+
+两段真实侧弯视频与一张站姿照片的实测证据不在仓库里（`media_share/*` 被 gitignore，
+且视频属于受试者素材），放在工作区 `media_share/capture_test/`，同时镜像到部署副本
+`.../My-Huawei-ICT/media_share/capture_test/`。结论、逐项读数、复现命令与已知问题
+见 `docs/CAPTURE_TEST_EVIDENCE.md`。
+
+同步素材：`python tools\mirror_media.py`（只覆盖+新增，不删部署侧的 reports/uploads）。
+
 ## 边界
 
 - 只读。没有上传、删除、列目录接口。
