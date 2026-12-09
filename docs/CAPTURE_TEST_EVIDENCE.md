@@ -68,8 +68,10 @@
 
 > 说明：`app_run/shots/app_chat_sidebend.png` 是修复前的原始整页截图，里面出现了**同一份回答渲染两遍**。
 > 该问题已于 2026-12-09 在 App 层修好（`docs/APP.md` §2.5：后端只发增量 + 前端 `collapseRepeat` 兜底），
-> 复检 `tools\_live_chat_check.py` 三题字数 1632 / 1501 / 47，开头片段各只出现一次；此图留作「修复前」证据，
-> 对外展示用修复后的 `app_shots/ui_chat_new.png`。
+> 复检 `tools\_live_chat_check.py` 三题字数 1632 / 1501 / 47，开头片段各只出现一次；此图留作「修复前」证据。
+> 修复后的浏览器整链路复检：`app_shots/ui_chat_answer_top.png`（780×1700）
+> 与 `app_shots/ui_chat_answer_new.png`（780×6232 整页），界面标注「完成 · 52.7 秒 · 1644 字 · 工具 3 次」，
+> 回答只出现一次；空白状态展示用 `app_shots/ui_chat_new.png`。
 
 - `agent_run/clinician_case1.pdf` / `layperson_case1.pdf`：工具层 `dual_report` 直接出的
   康复师版 / 居家版报告（背面素材，无照片无语音）。

@@ -209,11 +209,15 @@ def main() -> None:
     ap.add_argument("--click", default="")
     ap.add_argument("--click-wait", type=float, default=3.0)
     ap.add_argument("--js", default="", help="页面加载后执行的 JS（例如填表单登录）")
+    ap.add_argument("--js-file", default="", help="同上，从 UTF-8 文件读，避免多行命令行转义")
     ap.add_argument("--js-timeout", type=float, default=60.0,
                     help="等 --js 里 await 完成的秒数；对话类 JS 要设大（如 300）")
     ap.add_argument("--scroll", type=int, default=0)
     ap.add_argument("--full", action="store_true")
     args = ap.parse_args()
+    if args.js_file:
+        with open(args.js_file, encoding="utf-8") as fh:
+            args.js = fh.read()
     asyncio.run(shoot(args))
 
 

@@ -182,6 +182,7 @@ Nexent 一次运行会发**多段** `final_answer`，每段内容都是「截至
 - 状态语义色不动：合格用绿 `#1a6b4f`，提醒/不合格仍用琥珀与深红——品牌红只用在可点击和强调处，避免和「不合格」混淆。
 - 服务端不发图片，页面不引任何外链资源；`sw.js` 的壳缓存版本随之升到 `lyf-shell-v4`。
 - 换肤验证：`python repo\tools\cdp_shot.py --url http://127.0.0.1:9740/ --out shot.png --width 390 --height 900 --scale 2`（登录屏、对话屏、报告屏各截一张，人工看版式）。
+- 对话屏要截到「整条回答」时，用 `--js-file` 传一段「填邀请码 → 点进入 → 填问题 → 点开始评估 → 轮询 `#chat-hint` 到「完成」再 resolve」的 Promise（`tools/_chat_shot.js`，配合 `--js-timeout 300 --full`），脚本会等答案落地再拍；截图见 `media_share/app_shots/ui_chat_answer_top.png`（780×1700，状态行「完成 · 52.7 秒 · 1644 字 · 工具 3 次」）。
 
 上传后前端只拿到服务器本地路径（如 `E:\...\media_share\uploads\20261207_232521_0f43e2.mp4`）。质检时必须把这个路径写进提问——智能体的媒体工具读的是**服务器本地文件**，不是浏览器的文件对象。
 
