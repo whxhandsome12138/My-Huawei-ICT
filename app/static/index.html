@@ -14,7 +14,17 @@
 <body>
 <header>
   <div class="brand">
+    <span class="mark" aria-hidden="true">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#fff"
+           stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="5.6" r="2.4"></circle>
+        <path d="M12 8.6v6.2"></path>
+        <path d="M6.2 11.6h11.6"></path>
+        <path d="M9 21c0-3.2 1.3-5.4 3-5.4s3 2.2 3 5.4"></path>
+      </svg>
+    </span>
     <h1>聊愈有方</h1>
+    <span class="tag">华为 ICT 2026 · 赛题三</span>
     <span id="health">连接中…</span>
     <span class="who" id="who"></span>
     <button class="ghost tiny" id="logout" hidden>退出</button>
@@ -35,6 +45,13 @@
   <!-- 登录（未登录时只显示这一屏） -->
   <section id="gate" class="gate" hidden>
     <div class="card">
+      <div class="plaque">
+        <div class="bar"></div>
+        <div>
+          <div class="t1">华为 ICT 大赛 2026 · 赛题三</div>
+          <div class="t2">运动健康智能体 · 康复动作评估与随访（参赛作品）</div>
+        </div>
+      </div>
       <h2>邀请码登录</h2>
       <input id="code" type="text" autocomplete="one-time-code" spellcheck="false"
              placeholder="邀请码，如 LYF-7K2M-9QX4">
@@ -135,8 +152,10 @@
   </section>
 </main>
 
-<footer>示例壳：登录用邀请码，授权按受试者编号；不含离线缓存策略与审计导出。
-  · <a href="/download">装到手机（安卓 APK）</a></footer>
+<footer>
+  <span class="host">华为 ICT 大赛 2026 · 赛题三 · 聊愈有方</span>
+  示例壳：邀请码登录 · 按受试者编号授权 · 不含离线缓存与审计导出<br>
+  <a href="/download">装到手机（安卓 APK）</a></footer>
 <div class="toast" id="toast"></div>
 
 <script src="/app.js"></script>

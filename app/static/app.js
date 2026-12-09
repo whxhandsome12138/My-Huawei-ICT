@@ -126,6 +126,34 @@
     return out.join("");
   }
 
+  function collapseRepeat(text) {
+    // 兜底：答案被整段重复时只留一份。
+    // 1) 最长「前缀=后缀」若超过全长的 45%，说明整段是同一个短片段重复，取一个周期；
+    // 2) 否则在段落边界上找「后半段以完整前半段开头」的位置，保留后半段（含结尾那份）。
+    var n = text.length;
+    if (n < 400) return text;
+
+    var pi = new Array(n), k = 0;
+    pi[0] = 0;
+    for (var i = 1; i < n; i++) {
+      while (k && text.charCodeAt(i) !== text.charCodeAt(k)) k = pi[k - 1];
+      if (text.charCodeAt(i) === text.charCodeAt(k)) k++;
+      pi[i] = k;
+    }
+    var border = pi[n - 1];
+    if (border >= n * 0.45) {
+      return text.slice(0, n - border).replace(/\s+$/, "");
+    }
+
+    for (var cut = Math.floor(n * 0.8); cut >= Math.floor(n * 0.3); cut--) {
+      var probe = Math.min(240, n - cut);
+      if (probe >= 120 && text.slice(0, probe) === text.slice(cut, cut + probe)) {
+        return text.slice(0, cut).replace(/\s+$/, "");
+      }
+    }
+    return text;
+  }
+
   function setTab(name) {
     document.querySelectorAll("nav button").forEach(function (b) {
       b.classList.toggle("on", b.dataset.tab === name);
@@ -141,8 +169,11 @@
 
   function loadHealth() {
     fetch("/api/health").then(function (r) { return r.json(); }).then(function (d) {
-      $("health").textContent = (d.key_present ? "已连上" : "缺 API Key") +
+      var full = (d.key_present ? "已连上" : "缺 API Key") +
         " · 报告 " + d.reports + " 份 · 账本 " + d.ledger_records + " 条";
+      // 头部空间有限：只显示「已连上」，完整信息放 title，长按/悬停可看
+      $("health").textContent = d.key_present ? "已连上" : "缺 API Key";
+      $("health").title = full;
     }).catch(function () { $("health").textContent = "后端未启动"; });
   }
 
@@ -220,9 +251,21 @@
               state.tools.push(msg.data.name);
               renderTools();
             } else if (msg.event === "delta") {
-              answer += msg.data.text;
+              // 服务端已把「完整快照」压成增量；这里再挡一层：若这段文字是整份答案
+              // 又发了一遍（以当前累积内容开头且更长），直接替换而不是追加。
+              var piece = msg.data.text || "";
+              if (answer && piece.length > answer.length && piece.indexOf(answer) === 0) {
+                answer = piece;
+              } else {
+                answer += piece;
+              }
               $("answer").innerHTML = mdToHtml(answer);
             } else if (msg.event === "done") {
+              var tidy = collapseRepeat(answer);
+              if (tidy !== answer) {
+                answer = tidy;
+                $("answer").innerHTML = mdToHtml(answer);
+              }
               $("chat-hint").textContent = "完成 · " + (msg.data.elapsed_s || "?") + " 秒 · " +
                 (msg.data.chars || 0) + " 字 · 工具 " + ((msg.data.tools || []).length) + " 次";
               if (!(msg.data.tools || []).length) {

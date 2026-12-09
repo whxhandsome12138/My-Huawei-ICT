@@ -4,10 +4,13 @@
   --line: #e3e0d8;
   --bg: #fafaf8;
   --card: #ffffff;
-  --accent: #1a6b4f;
+  --accent: #cf0a2c;          /* 品牌主色：华为红 */
+  --accent-deep: #8b0018;
+  --accent-soft: #fdeef1;
   --warm: #b08968;
   --warn: #b45309;
   --bad: #b91c1c;
+  --pass: #1a6b4f;
 }
 
 * { box-sizing: border-box; }
@@ -22,6 +25,38 @@ html, body {
   line-height: 1.6;
 }
 
+/* 背景：浅网格 + 右上角 ICT 水印，都是纯 CSS/SVG，不引外部图 */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(to right, rgba(30, 30, 30, 0.035) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(30, 30, 30, 0.035) 1px, transparent 1px),
+    radial-gradient(120% 70% at 100% 0%, rgba(207, 10, 44, 0.07), transparent 62%),
+    radial-gradient(90% 60% at 0% 100%, rgba(207, 10, 44, 0.05), transparent 60%);
+  background-size: 22px 22px, 22px 22px, 100% 100%, 100% 100%;
+}
+
+body::after {
+  content: "ICT";
+  position: fixed;
+  right: -10px;
+  bottom: 6vh;
+  z-index: 0;
+  pointer-events: none;
+  font-family: "Segoe UI", system-ui, sans-serif;
+  font-size: clamp(120px, 34vw, 260px);
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  color: rgba(207, 10, 44, 0.045);
+  line-height: 1;
+}
+
+header, main, footer { position: relative; z-index: 1; }
+
 header {
   position: sticky;
   top: 0;
@@ -29,7 +64,18 @@ header {
   background: rgba(250, 250, 248, 0.94);
   backdrop-filter: blur(8px);
   border-bottom: 1px solid var(--line);
-  padding: 10px 14px;
+  padding: 12px 14px 10px;
+}
+
+/* 顶部赛事色带 */
+header::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 3px;
+  background: linear-gradient(90deg, #cf0a2c 0%, #e8354f 45%, #ff9f86 100%);
 }
 
 .brand {
@@ -38,6 +84,20 @@ header {
   flex-wrap: wrap;
   gap: 6px 8px;
 }
+
+/* 品牌标：红底白线，抽象「人 + 弧」；纯内联 SVG，不用外部图片 */
+.mark {
+  flex: 0 0 auto;
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  background: linear-gradient(145deg, #e8203f, #a30020);
+  display: grid;
+  place-items: center;
+  box-shadow: 0 1px 2px rgba(139, 0, 24, 0.35);
+}
+
+.mark svg { display: block; }
 
 .brand h1 {
   font-size: 17px;
@@ -50,6 +110,18 @@ header {
 .brand span {
   font-size: 12px;
   color: var(--muted);
+}
+
+.tag {
+  font-size: 10.5px;
+  line-height: 1.5;
+  padding: 1px 7px;
+  border-radius: 999px;
+  border: 1px solid rgba(207, 10, 44, 0.4);
+  color: var(--accent);
+  background: rgba(207, 10, 44, 0.06);
+  white-space: nowrap;
+  letter-spacing: 0.02em;
 }
 
 /* 状态长、编号多的时候，先压状态那一行，别把标题挤成两行 */
@@ -93,7 +165,7 @@ nav button {
 nav button.on {
   border-color: var(--accent);
   color: var(--accent);
-  background: #eef5f1;
+  background: var(--accent-soft);
   font-weight: 600;
 }
 
@@ -112,9 +184,10 @@ section.on { display: block; }
 .card {
   background: var(--card);
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: 14px;
   padding: 14px;
   margin-bottom: 12px;
+  box-shadow: 0 1px 2px rgba(30, 30, 30, 0.04), 0 8px 20px -18px rgba(30, 30, 30, 0.35);
 }
 
 h2 {
@@ -139,13 +212,14 @@ textarea { resize: vertical; min-height: 84px; }
 
 button.primary {
   border: none;
-  background: var(--accent);
+  background: linear-gradient(135deg, #e8203f, var(--accent) 55%, #a30020);
   color: #fff;
   padding: 10px 16px;
   border-radius: 10px;
   font: inherit;
   font-weight: 600;
   cursor: pointer;
+  box-shadow: 0 1px 2px rgba(139, 0, 24, 0.25);
 }
 
 button.primary:disabled { opacity: 0.5; cursor: default; }
@@ -287,6 +361,38 @@ button.ghost.tiny {
 
 .gate input { letter-spacing: 0.12em; text-transform: uppercase; }
 
+/* 赛事铭牌：登录页与页脚共用 */
+.plaque {
+  display: flex;
+  gap: 10px;
+  align-items: stretch;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, rgba(207, 10, 44, 0.07), rgba(207, 10, 44, 0.015));
+  border: 1px solid rgba(207, 10, 44, 0.16);
+  margin-bottom: 12px;
+}
+
+.plaque .bar {
+  flex: 0 0 auto;
+  width: 4px;
+  border-radius: 2px;
+  background: linear-gradient(#e8203f, var(--accent-deep));
+}
+
+.plaque .t1 {
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  color: var(--accent-deep);
+}
+
+.plaque .t2 {
+  font-size: 11.5px;
+  color: var(--muted);
+  margin-top: 1px;
+}
+
 body.locked main > section:not(#gate) { display: none; }
 body.locked nav { display: none; }
 body.locked .subject-bar { display: none; }
@@ -296,6 +402,14 @@ footer {
   font-size: 11.5px;
   color: var(--muted);
   padding: 10px 0 28px;
+}
+
+footer .host {
+  display: block;
+  font-size: 10.5px;
+  letter-spacing: 0.06em;
+  color: rgba(207, 10, 44, 0.75);
+  margin-bottom: 4px;
 }
 
 footer a {

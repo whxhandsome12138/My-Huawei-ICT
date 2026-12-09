@@ -160,6 +160,15 @@ def report_file(name: str) -> Path | None:
 # ---------------------------------------------------------------- 北向流
 
 
+def _common_prefix(a: str, b: str) -> int:
+    """两个字符串的公共前缀长度。"""
+    limit = min(len(a), len(b))
+    i = 0
+    while i < limit and a[i] == b[i]:
+        i += 1
+    return i
+
+
 def stream_chat(query: str, timeout: int):
     """向 Nexent 发起一次对话，逐事件 yield (kind, payload)。"""
     key = read_key()
@@ -187,6 +196,7 @@ def stream_chat(query: str, timeout: int):
     buf = b""
     event = ""
     started = time.time()
+    sent = ""  # 已经作为增量发出去的答案，用来把「完整快照」压成增量
     try:
         while True:
             chunk = resp.read1(4096)
@@ -227,8 +237,15 @@ def stream_chat(query: str, timeout: int):
                     piece = payload.get("content")
                     if not isinstance(piece, str):
                         piece = payload.get("answer") if isinstance(payload.get("answer"), str) else ""
-                    if piece:
-                        yield ("delta", {"text": piece})
+                    if not piece:
+                        continue
+                    # Nexent 一次运行会发多段 final_answer，每段都是「到目前为止的完整答案」。
+                    # 直接透传会让前端把同一份答案拼成两份，所以这里只发增量。
+                    tail = piece[_common_prefix(sent, piece):]
+                    if not tail:
+                        continue
+                    sent = sent + tail
+                    yield ("delta", {"text": tail})
     finally:
         conn.close()
         yield ("done", {"elapsed_s": round(time.time() - started, 1)})

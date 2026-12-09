@@ -39,6 +39,10 @@ def wanted(rel: Path) -> bool:
         return False
     if rel.parts[0] in ("data",):
         return False
+    # app/data 是运行期账本（邀请码、会话、用量、语音 key），只属于部署副本，
+    # 从仓库推过去会把线上记录覆盖掉。
+    if rel.parts[:2] == ("app", "data"):
+        return False
     return True
 
 

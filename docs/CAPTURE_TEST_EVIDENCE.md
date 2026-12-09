@@ -66,8 +66,10 @@
   （`/api/upload` + `/api/chat`）拿到的回答原文。
 - `app_run/manifest.json`：两次调用的上传路径、工具序列、耗时。
 
-> 说明：`app_run/shots/app_chat_sidebend.png` 是原始整页截图，里面出现了**同一份回答渲染两遍**，
-> 属于已知问题（见第 5 节），对外用 `app_chat_result.png`（已裁掉重复段）。
+> 说明：`app_run/shots/app_chat_sidebend.png` 是修复前的原始整页截图，里面出现了**同一份回答渲染两遍**。
+> 该问题已于 2026-12-09 在 App 层修好（`docs/APP.md` §2.5：后端只发增量 + 前端 `collapseRepeat` 兜底），
+> 复检 `tools\_live_chat_check.py` 三题字数 1632 / 1501 / 47，开头片段各只出现一次；此图留作「修复前」证据，
+> 对外展示用修复后的 `app_shots/ui_chat_new.png`。
 
 - `agent_run/clinician_case1.pdf` / `layperson_case1.pdf`：工具层 `dual_report` 直接出的
   康复师版 / 居家版报告（背面素材，无照片无语音）。
@@ -98,9 +100,10 @@ python tools\_build_compare.py
 
 ## 5 已知问题
 
-1. **智能体偶尔把回答渲染两遍**（本机见 2177 字 / 2286 字 / 10368 字三种长度，正常一次约 1200 字）。
-   原因是 Nexent 的 `final_answer` 事件在一次运行里可能出多段，App 按增量拼接，于是两份都留下了。
-   试过的修法（收到 `tool` 事件就清空已累积文字）在 10368 字那次无效，已回滚，待定方案。
+1. ~~**智能体偶尔把回答渲染两遍**~~ → **2026-12-09 已修**。根因：Nexent 的 `final_answer` 一次运行会出多段，
+   每段都是「截至目前的完整答案」，App 却按增量拼接。修法在 App 层（`docs/APP.md` §2.5）：
+   后端按公共前缀只发差集，前端 `collapseRepeat` 兜底；复检脚本 `tools\_live_chat_check.py`。
+   修复前 2177 / 2286 / 10368 字，修复后 1632 / 1501 / 47 字，开头片段各只出现一次。
 2. **9702 端口被长期占用的部署版服务占用**：自检要换空闲端口（`--port 9712`），否则连到旧进程。
 3. 中文路径下 mediapipe / OpenCV 打不开模型与图片——已在 `capture_mcp/capture_core.py` 修复
    （`_ascii_copy`、`_read_image`），提交 `47d8fd4`。
