@@ -104,8 +104,9 @@ python tools\_build_compare.py
 2. **9702 端口被长期占用的部署版服务占用**：自检要换空闲端口（`--port 9712`），否则连到旧进程。
 3. 中文路径下 mediapipe / OpenCV 打不开模型与图片——已在 `capture_mcp/capture_core.py` 修复
    （`_ascii_copy`、`_read_image`），提交 `47d8fd4`。
-4. `capture_mcp/regression/golden.json` 与当前阈值有 5 项既有漂移（缺 `blur_frame_ratio`、
-   `crop`、`person` 等新检查项），与上述修复无关，是否重录待定。
+4. ~~`capture_mcp/regression/golden.json` 与当前阈值有 5 项既有漂移~~ → 2026-12-09 已重录为
+   v1.1（带阈值指纹与素材指纹），现为「通过 11 / 不符 0 / 跳过 1」；旧基线存
+   `capture_mcp/regression/golden.v1.json`，口径见 `capture_mcp/regression/README.md`。
 
 ## 6 边界
 
