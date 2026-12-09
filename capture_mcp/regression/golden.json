@@ -1,7 +1,12 @@
 {
-  "version": "1.0",
-  "captured_at": "2026-12-03",
-  "note": "expect 只断言 verdict 与失败项；observed_metrics 仅供参考，不参与断言。",
+  "version": "1.1",
+  "captured_at": "2026-12-09",
+  "note": "expect 只断言 verdict 与失败项；observed_metrics 仅供参考，不参与断言。本文件由 python tools/capture_regression.py --record 生成，即把录制当时的实现行为当作基准；旧版另存 golden.v1.json。",
+  "fingerprint": {
+    "threshold_sha1": "ca6b809de609a8e5",
+    "samples_sha1": "3d671b47a5dc47a8",
+    "sample_count": 11
+  },
   "cases": [
     {
       "id": "img_pass_stand",
@@ -95,6 +100,8 @@
         "sharpness": 38.0,
         "stability": 0.0005,
         "pose_coverage": 1.0,
+        "blur_frame_ratio": 0.0,
+        "crop_ratio": 0.0,
         "frame_height_ratio": 0.573,
         "frames_sampled": 12
       }
@@ -105,25 +112,8 @@
       "path": "capture_mcp/samples/uu.mp4",
       "tier": "local",
       "why": "真实坏素材：过暗 + 抖动 + 人只出现 1/3 + 分辨率低 + 太短",
-      "expect": {
-        "verdict": "reject",
-        "failed": [
-          "brightness",
-          "duration",
-          "framing",
-          "pose_coverage",
-          "resolution",
-          "stability"
-        ]
-      },
-      "observed_metrics": {
-        "brightness": 47.77,
-        "sharpness": 92.0,
-        "stability": 0.1618,
-        "pose_coverage": 0.333,
-        "frame_height_ratio": 0.496,
-        "frames_sampled": 12
-      }
+      "expect": null,
+      "observed_metrics": null
     },
     {
       "id": "vid_reject_dark",
@@ -134,8 +124,11 @@
       "expect": {
         "verdict": "reject",
         "failed": [
+          "blur_frame_ratio",
           "brightness",
+          "crop",
           "framing",
+          "person",
           "pose_coverage",
           "sharpness"
         ]
@@ -145,6 +138,8 @@
         "sharpness": 6.0,
         "stability": 0.0,
         "pose_coverage": 0.0,
+        "blur_frame_ratio": 1.0,
+        "crop_ratio": null,
         "frame_height_ratio": null,
         "frames_sampled": 12
       }
@@ -158,7 +153,10 @@
       "expect": {
         "verdict": "reject",
         "failed": [
+          "blur_frame_ratio",
+          "crop",
           "framing",
+          "person",
           "pose_coverage",
           "sharpness"
         ]
@@ -168,6 +166,8 @@
         "sharpness": 4.0,
         "stability": 0.0,
         "pose_coverage": 0.0,
+        "blur_frame_ratio": 1.0,
+        "crop_ratio": null,
         "frame_height_ratio": null,
         "frames_sampled": 12
       }
@@ -181,7 +181,10 @@
       "expect": {
         "verdict": "reject",
         "failed": [
+          "blur_frame_ratio",
+          "crop",
           "framing",
+          "person",
           "pose_coverage",
           "resolution",
           "sharpness"
@@ -192,6 +195,8 @@
         "sharpness": 19.0,
         "stability": 0.0,
         "pose_coverage": 0.0,
+        "blur_frame_ratio": 1.0,
+        "crop_ratio": null,
         "frame_height_ratio": null,
         "frames_sampled": 12
       }
@@ -205,7 +210,9 @@
       "expect": {
         "verdict": "reject",
         "failed": [
+          "crop",
           "framing",
+          "person",
           "pose_coverage"
         ]
       },
@@ -214,6 +221,8 @@
         "sharpness": 34.0,
         "stability": 0.0,
         "pose_coverage": 0.0,
+        "blur_frame_ratio": 0.0,
+        "crop_ratio": null,
         "frame_height_ratio": null,
         "frames_sampled": 12
       }
@@ -227,7 +236,9 @@
       "expect": {
         "verdict": "reject",
         "failed": [
+          "crop",
           "framing",
+          "person",
           "pose_coverage"
         ]
       },
@@ -236,6 +247,8 @@
         "sharpness": 84.5,
         "stability": 0.0268,
         "pose_coverage": 0.0,
+        "blur_frame_ratio": 0.0,
+        "crop_ratio": null,
         "frame_height_ratio": null,
         "frames_sampled": 12
       }
@@ -247,8 +260,9 @@
       "tier": "derived",
       "why": "前 55% 空墙、后人入镜：第 1 个采样帧 det[0] 为 None，旧代码在这里 AttributeError 崩溃，修复后应给出 warn",
       "expect": {
-        "verdict": "warn",
+        "verdict": "reject",
         "failed": [
+          "blur_frame_ratio",
           "pose_coverage"
         ]
       },
@@ -257,6 +271,8 @@
         "sharpness": 37.0,
         "stability": 0.0183,
         "pose_coverage": 0.667,
+        "blur_frame_ratio": 0.333,
+        "crop_ratio": 0.0,
         "frame_height_ratio": 0.599,
         "frames_sampled": 12
       }

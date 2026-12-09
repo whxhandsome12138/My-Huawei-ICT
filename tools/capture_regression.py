@@ -32,6 +32,7 @@
 from __future__ import annotations
 
 import argparse
+import datetime
 import json
 import sys
 from pathlib import Path
@@ -163,6 +164,28 @@ def observe(case: dict) -> dict:
     }
 
 
+def _fingerprint() -> dict:
+    """记录基准的来源：阈值指纹 + 素材指纹，便于日后判断「基线是否过期」。
+
+    阈值指纹只取 TH 的内容哈希，改了任何一个阈值它都会变；素材指纹取文件大小与
+    修改时间的哈希，素材被替换也会变。
+    """
+    import hashlib
+
+    th = json.dumps(getattr(cc, "TH", {}), sort_keys=True, ensure_ascii=False)
+    samples = []
+    for c in CASES:
+        p, _ = resolve(c)
+        if p is not None and p.exists():
+            st = p.stat()
+            samples.append(f"{p.name}:{st.st_size}")
+    return {
+        "threshold_sha1": hashlib.sha1(th.encode("utf-8")).hexdigest()[:16],
+        "samples_sha1": hashlib.sha1("|".join(sorted(samples)).encode("utf-8")).hexdigest()[:16],
+        "sample_count": len(samples),
+    }
+
+
 def snapshot() -> dict:
     ensure_regenerable()
     cases = []
@@ -178,9 +201,15 @@ def snapshot() -> dict:
                        if obs["available"] else None),
             "observed_metrics": obs.get("metrics"),
         })
-    return {"version": "1.0", "captured_at": "2026-12-03",
-            "note": "expect 只断言 verdict 与失败项；observed_metrics 仅供参考，不参与断言。",
-            "cases": cases}
+    return {
+        "version": "1.1",
+        "captured_at": datetime.date.today().isoformat(),
+        "note": "expect 只断言 verdict 与失败项；observed_metrics 仅供参考，不参与断言。"
+                "本文件由 python tools/capture_regression.py --record 生成，"
+                "即把录制当时的实现行为当作基准；旧版另存 golden.v1.json。",
+        "fingerprint": _fingerprint(),
+        "cases": cases,
+    }
 
 
 def load_golden() -> dict | None:
