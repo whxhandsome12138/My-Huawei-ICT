@@ -41,7 +41,8 @@
 | `analyze_image` / `analyze_video` / `analyze_audio` | 平台内置 | Local | 素材 | 现象描述（不产读数） |
 | `knowledge_base_search` | 平台内置 | Local | `query` | 知识库片段（口径类问题用） |
 
-主智能体绑定 **12 个**：`list_samples、assess_exercise、explain_deviation、query_criteria、knowledge_base_search、analyze_audio、analyze_video、analyze_image、inspect_capability、search_capabilities、record_assessment、subject_history`；
+主智能体绑定 **10 个**（以 `agent/dist/聊愈有方-agent-配置包.zip` 的 `agent.json` 为准）：`list_samples、assess_exercise、explain_deviation、query_criteria、knowledge_base_search、analyze_audio、analyze_video、analyze_image、inspect_capability、search_capabilities`；
+`record_assessment / subject_history` 挂在 MCP 侧，由应用层的复核页与随访页直接调用（`app/server.py` 的 `_history()` 走 `history.history()`，不经平台），不进平台白名单。早期版本快照里主智能体曾挂 12 个，多出来的正是这两个账本工具。
 子智能体 `6` 绑 `check_video_capture / check_image_posture / dual_report`；
 子智能体 `7` 绑 `list_samples / query_criteria / plan_session`。
 
@@ -64,14 +65,14 @@
 ```mermaid
 graph TD
   U[用户 / 外部客户端] -->|HTTPS 3443 或北向 API /nb/v1/chat/run| A[主智能体 yaoheng_assess v78]
-  A -->|12 个工具| T1[list_samples]
+  A -->|10 个工具| T1[list_samples]
   A --> T2[assess_exercise]
   A --> T3[explain_deviation]
   A --> T4[query_criteria]
   A --> T5[search_capabilities / inspect_capability]
-  A --> T6[record_assessment / subject_history]
   A --> T7[knowledge_base_search]
   A --> T8[analyze_image / analyze_video / analyze_audio]
+  APP[应用层 9740 复核页 / 随访页] -->|直连 MCP| T6[record_assessment / subject_history]
   A -->|depth 1| S6[子 6 素材质检员 v3]
   A -->|depth 1| S7[子 7 对比与随访 v3]
   S6 --> C1[check_video_capture]
@@ -152,7 +153,7 @@ graph TD
 
 | 附件 | 怎么用 |
 | :-- | :-- |
-| `agent/dist/聊愈有方-agent-配置包.zip`（60,904 B / `4a9df9af0f10`） | 解压后 `agent.json` 是智能体配置（角色提示词、绑定的 12 个工具），`skills/*/SKILL.md` 是 6 个技能；导入或手工对照均可 |
+| `agent/dist/聊愈有方-agent-配置包.zip`（60,904 B / `4a9df9af0f10`） | 解压后 `agent.json` 是智能体配置（角色提示词、绑定的 10 个工具），`skills/*/SKILL.md` 是 6 个技能；导入或手工对照均可 |
 | `mcp_server/capabilities.json`（74,069 B） | 能力目录：14 工具 / 6 技能 / 17 特征 / 12 类 / 100 条边，`search_capabilities` 的数据源 |
 | `ontology/{ontology,features,shapes}.ttl` | 本体、特征实例、SHACL 约束；`python tools/validate_ontology.py` 可复算 |
 | 知识库 8 个文档 | 见 §3；原始 md 在 `repo/docs/`，PDF 用 `deliver/release_v1.0.1/draftKIMORE.pdf` |

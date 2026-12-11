@@ -1,4 +1,4 @@
-﻿# 智能体
+# 智能体
 
 三智能体结构：主智能体「聊愈有方 · 动作评估」之下挂两个协作智能体。
 
@@ -7,22 +7,24 @@
 | `system-prompt.md` | 主智能体完整系统提示词（v56），贴进 Nexent「模型与提示词 → 系统提示词」 |
 | `subagents/capture_agent.md` | 「素材质检员」提示词（3 工具 + S6，max_steps 8） |
 | `subagents/planner_agent.md` | 「对比与随访」提示词（3 工具 + S3/S4，max_steps 10） |
-| `dist/聊愈有方-agent-配置包.zip` | 可导入的配置包：`agent.json` + `subagents/*.md` + 六个技能共 17 个文件（1.4.0） |
+| `dist/聊愈有方-agent-配置包.zip` | 可导入的配置包：`agent.json` + `subagents/*.md` + 六个技能 + 护栏脚本共 25 个文件（1.4.0） |
 
 ## 三个智能体各拿什么
 
 | 角色 | 工具 | Skill | max_steps |
 | :-- | :-- | :-- | :-- |
-| 主智能体（agent 3） | `list_samples`、`assess_exercise`、`query_criteria`、`explain_deviation`、`knowledge_base_search`、`analyze_image/video/audio`（8） | S1_intake、S2_assess_explain、S5_override | 15 |
+| 主智能体（agent 3） | `list_samples`、`assess_exercise`、`query_criteria`、`explain_deviation`、`search_capabilities`、`inspect_capability`、`knowledge_base_search`、`analyze_image/video/audio`（10） | S1_intake、S2_assess_explain、S5_override | 15 |
 | 素材质检员（agent 6） | `check_video_capture`、`check_image_posture`、`dual_report`（3） | S6_capture_check | 8 |
 | 对比与随访（agent 7） | `plan_session`、`query_criteria`、`list_samples`（3） | S3_plan_compare、S4_followup | 10 |
 
 **评估主线不进子智能体**：`assess_exercise` 必须由主智能体直连，否则 handoff 会打乱
-「数字只能来自工具返回」的链路。12 个工具去重后仍是 12 个（`query_criteria`、`list_samples` 两个角色共用）。
+「数字只能来自工具返回」的链路。三个角色去重后合计 14 个（`query_criteria`、`list_samples`
+两个角色共用，与 `mcp_server/capabilities.json` 的 14 条工具条目对上）；`record_assessment`、
+`subject_history` 两个账本工具不进平台白名单，由应用层的复核页与随访页直连 MCP 调用。
 
 ## 配置包在哪
 
-仓库里就有：`agent/dist/聊愈有方-agent-配置包.zip`（48,208 B，21 个条目）。
+仓库里就有：`agent/dist/聊愈有方-agent-配置包.zip`（60,904 B，25 个条目）。
 Release 上另挂同名旧包，**以仓库里这份为准**（版本号写在 `agent.json.version`）。
 
 `agent.json` 的结构照 Nexent 官方导出格式（`name` / `version` / `model` /
@@ -67,8 +69,8 @@ python tools/build_agent_package.py --check  # 只校验真源是否齐全
 
 3. 名称或变量名冲突时，可选「直接导入（自动加后缀）」或「LLM 重新生成名称」。
 
-导完把两个 MCP 地址改成本机的，点一次工具列表左边的 ⟳ 复验：主智能体 **8 个工具**、
-素材质检员 3 个、对比与随访 3 个，去重后合计 12 个，就算接好。多模态三个工具还需要在
+导完把两个 MCP 地址改成本机的，点一次工具列表左边的 ⟳ 复验：主智能体 **10 个工具**、
+素材质检员 3 个、对比与随访 3 个，去重后合计 14 个，就算接好。多模态三个工具还需要在
 「模型管理」里配好图片理解与视频/音频理解两个槽位，否则会报模型未配置。
 
 ## 一个容易踩的坑
